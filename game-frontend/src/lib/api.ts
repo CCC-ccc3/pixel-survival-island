@@ -1,0 +1,162 @@
+/**
+ * 前端请求层。
+ * 正常路径：/api/* → Next Route Handler → Spring Boot。
+ * 兜底路径：后端不可达（503 BACKEND_UNREACHABLE / 网络错误）时切本地演示后端，
+ * 保证没有 JDK + MySQL 的环境也能完整演示登录与存档。
+ */
+
+import type { AuthPayload, SavePayload, SaveRecord, User } from './types';
+import { getToken } from './auth';
+import {
+  DemoError,
+  demoGetSave,
+  demoLogin,
+  demoMe,
+  demoRegister,
+  demoSave,
+} from './localBackend';
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+class BackendUnavailable extends Error {}
+
+const DEMO_FLAG = 'psi.demoMode';
+
+export function isDemoMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.localStorage.getItem(DEMO_FLAG) === '1';
+}
+
+function setDemoMode(on: boolean): void {
+  if (typeof window === 'undefined') return;
+  const current = isDemoMode();
+  if (on && !current) {
+    window.localStorage.setItem(DEMO_FLAG, '1');
+    window.dispatchEvent(new Event('psi:mode'));
+  }
+  if (!on && current) {
+    window.localStorage.removeItem(DEMO_FLAG);
+    window.dispatchEvent(new Event('psi:mode'));
+  }
+}
+
+function toApiError(error: unknown): ApiError {
+  if (error instanceof ApiError) return error;
+  if (error instanceof DemoError) return new ApiError(error.status, error.message);
+  if (error instanceof Error) return new ApiError(0, error.message);
+  return new ApiError(0, '未知错误');
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = getToken();
+  const headers: Record<string, string> = {
+    ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...((init.headers as Record<string, string> | undefined) ?? {}),
+  };
+
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, { ...init, headers, cache: 'no-store' });
+  } catch {
+    throw new BackendUnavailable();
+  }
+
+  const text = await response.text();
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+  }
+
+  if (response.status === 503 && (data as { error?: string } | null)?.error === 'BACKEND_UNREACHABLE') {
+    throw new BackendUnavailable();
+  }
+
+  if (!response.ok) {
+    const message = (data as { message?: string } | null)?.message ?? `请求失败（${response.status}）`;
+    throw new ApiError(response.status, message);
+  }
+
+  return data as T;
+}
+
+/** 统一的降级包装：后端不可达时执行 fallback，并标记为本地演示模式 */
+async function withFallback<T>(live: () => Promise<T>, fallback: () => T): Promise<T> {
+  try {
+    const result = await live();
+    setDemoMode(false);
+    return result;
+  } catch (error) {
+    if (error instanceof BackendUnavailable) {
+      setDemoMode(true);
+      try {
+        return fallback();
+      } catch (demoError) {
+        throw toApiError(demoError);
+      }
+    }
+    throw toApiError(error);
+  }
+}
+
+export function register(input: { username: string; email: string; password: string }): Promise<AuthPayload> {
+  return withFallback(
+    () => request<AuthPayload>('/auth/register', { method: 'POST', body: JSON.stringify(input) }),
+    () => demoRegister(input),
+  );
+}
+
+export function login(input: { username: string; password: string }): Promise<AuthPayload> {
+  return withFallback(
+    () => request<AuthPayload>('/auth/login', { method: 'POST', body: JSON.stringify(input) }),
+    () => demoLogin(input),
+  );
+}
+
+export function fetchMe(): Promise<User> {
+  return withFallback(() => request<User>('/auth/me'), () => demoMe(getToken()));
+}
+
+export function logout(): Promise<void> {
+  return withFallback(
+    async () => {
+      await request<void>('/auth/logout', { method: 'POST' });
+    },
+    () => {
+      // 本地演示：token 由前端丢弃即可，无需服务端处理
+    },
+  );
+}
+
+/**
+ * 已经是演示会话时，直接走本地，避免每次存档都先撞一次 503。
+ * 登录 / 当前用户仍会尝试真实后端，后端恢复后重新登录即可回到真实模式。
+ */
+function demoSession(): boolean {
+  const token = getToken();
+  return isDemoMode() && Boolean(token && token.startsWith('demo.'));
+}
+
+export function fetchSave(): Promise<SaveRecord> {
+  if (demoSession()) return Promise.resolve(demoGetSave(getToken()));
+  return withFallback(() => request<SaveRecord>('/saves/current'), () => demoGetSave(getToken()));
+}
+
+export function saveGame(payload: SavePayload): Promise<SaveRecord> {
+  if (demoSession()) return Promise.resolve(demoSave(getToken(), payload));
+  return withFallback(
+    () => request<SaveRecord>('/saves/current', { method: 'POST', body: JSON.stringify(payload) }),
+    () => demoSave(getToken(), payload),
+  );
+}

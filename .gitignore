@@ -1,0 +1,22 @@
+# 依赖与构建产物
+node_modules/
+.next/
+out/
+build/
+target/
+*.tsbuildinfo
+
+# 环境变量（按 .env.example / .env.local.example 自行创建）
+.env
+.env.local
+.env.*.local
+
+# 日志与系统文件
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/

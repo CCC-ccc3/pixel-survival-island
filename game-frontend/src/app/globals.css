@@ -1,0 +1,218 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #080d14;
+  --color-deep: #0e1620;
+  --color-panel: #131e2b;
+  --color-panel-2: #1a2836;
+  --color-line: #2b3f52;
+  --color-line-soft: #1f2e3d;
+  --color-sand: #f2dfb9;
+  --color-muted: #8ba1b4;
+  --color-amber: #f2b544;
+  --color-danger: #e0574c;
+  --color-good: #6fbf73;
+  --color-sea: #55a8c2;
+  --color-mirror: #a9c7d8;
+
+  --font-pixel: ui-monospace, "Consolas", "Menlo", "PingFang SC", "Microsoft YaHei", monospace;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background-color: var(--color-ink);
+  color: var(--color-sand);
+  font-family: var(--font-pixel);
+  font-size: 15px;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 全局氛围：海雾 + 扫描线，不干扰阅读 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(900px 500px at 15% -10%, rgba(85, 168, 194, 0.16), transparent 65%),
+    radial-gradient(700px 420px at 95% 10%, rgba(242, 181, 68, 0.08), transparent 60%),
+    linear-gradient(180deg, rgba(8, 13, 20, 0) 40%, rgba(8, 13, 20, 0.85) 100%);
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.35;
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.035) 0px,
+    rgba(255, 255, 255, 0.035) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+
+main {
+  position: relative;
+  z-index: 1;
+}
+
+::selection {
+  background: rgba(242, 181, 68, 0.35);
+  color: #fff;
+}
+
+/* ------------------------------ 像素风构件 ------------------------------ */
+
+.pixel-panel {
+  background-color: var(--color-panel);
+  border: 2px solid var(--color-line);
+  box-shadow:
+    0 0 0 2px var(--color-ink),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04),
+    0 6px 0 0 rgba(0, 0, 0, 0.35);
+}
+
+.pixel-panel-soft {
+  background-color: var(--color-panel-2);
+  border: 2px solid var(--color-line-soft);
+}
+
+.pixel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 2px solid var(--color-line);
+  background-color: var(--color-panel-2);
+  color: var(--color-sand);
+  padding: 0.55rem 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  box-shadow: 0 4px 0 0 rgba(0, 0, 0, 0.45);
+  transition: transform 80ms steps(2), box-shadow 80ms steps(2), background-color 120ms;
+  cursor: pointer;
+}
+
+.pixel-btn:hover:not(:disabled) {
+  background-color: #22344a;
+  border-color: var(--color-sea);
+}
+
+.pixel-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 0 rgba(0, 0, 0, 0.45);
+}
+
+.pixel-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.pixel-btn-primary {
+  background-color: var(--color-amber);
+  border-color: #a97a20;
+  color: #1a1206;
+  box-shadow: 0 4px 0 0 #7a5512;
+}
+
+.pixel-btn-primary:hover:not(:disabled) {
+  background-color: #ffc85c;
+  border-color: #a97a20;
+}
+
+.pixel-btn-danger {
+  background-color: transparent;
+  border-color: #6c2f2b;
+  color: var(--color-danger);
+  box-shadow: 0 4px 0 0 rgba(0, 0, 0, 0.4);
+}
+
+.pixel-btn-danger:hover:not(:disabled) {
+  background-color: rgba(224, 87, 76, 0.12);
+  border-color: var(--color-danger);
+}
+
+.pixel-input {
+  width: 100%;
+  background-color: #0b141d;
+  border: 2px solid var(--color-line);
+  color: var(--color-sand);
+  padding: 0.55rem 0.75rem;
+  outline: none;
+  transition: border-color 120ms;
+}
+
+.pixel-input::placeholder {
+  color: #5d7386;
+}
+
+.pixel-input:focus {
+  border-color: var(--color-amber);
+  box-shadow: 0 0 0 3px rgba(242, 181, 68, 0.12);
+}
+
+.pixel-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 2px solid var(--color-line);
+  background-color: rgba(85, 168, 194, 0.08);
+  padding: 0.1rem 0.5rem;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--color-muted);
+}
+
+.pixel-divider {
+  height: 2px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--color-line) 0px,
+    var(--color-line) 6px,
+    transparent 6px,
+    transparent 10px
+  );
+}
+
+.pixel-avatar {
+  image-rendering: pixelated;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.text-shadow-hard {
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.65);
+}
+
+/* 深色滚动条 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--color-line);
+}
+
+@media (max-width: 420px) {
+  body {
+    font-size: 14px;
+  }
+}

@@ -1,0 +1,250 @@
+# 像素生存岛 · 接口契约（api.md）
+
+> 前后端唯一契约。任何字段变动必须先改本文件。后端实现于 `pixel-survival-backend`，前端通过 Next.js Route Handler（`/api/*`）转发，浏览器不直接访问 Spring Boot，避免跨域。
+
+## 0. 通用约定
+
+| 项 | 约定 |
+| --- | --- |
+| Base URL（前端同源） | `http://localhost:3000/api` |
+| Base URL（后端直连） | `http://localhost:8080/api`，Swagger：`/swagger-ui/index.html` |
+| 编码 | `Content-Type: application/json; charset=utf-8` |
+| 认证 | `Authorization: Bearer <jwt>` |
+| 时间格式 | ISO-8601 UTC，如 `2026-12-04T09:30:00Z` |
+| 命名 | JSON 字段统一小驼峰 |
+
+### 0.1 统一错误体
+
+```json
+{
+  "timestamp": "2026-12-04T09:30:00Z",
+  "status": 400,
+  "error": "Bad Request",
+  "message": "用户名已存在",
+  "path": "/api/auth/register"
+}
+```
+
+| 状态码 | 场景 |
+| --- | --- |
+| 400 | 参数校验失败（空字段、密码 <6 位、邮箱格式错） |
+| 401 | 未携带 token / token 过期 / 密码错误 |
+| 403 | token 有效但无权访问该资源（存档非本人） |
+| 404 | 资源不存在（无存档、用户不存在） |
+| 409 | 用户名或邮箱已被占用 |
+
+### 0.2 JWT 载荷
+
+```json
+{ "sub": "12", "username": "naiva", "iat": 1765000000, "exp": 1765086400 }
+```
+
+`sub` 即 `user_id`。有效期 24 小时，HS256 签名，密钥来自 `.env` 的 `JWT_SECRET`。
+
+---
+
+## 1. 认证接口
+
+### 1.1 注册
+
+`POST /api/auth/register`
+
+请求：
+
+```json
+{ "username": "naiva", "email": "naiva@example.com", "password": "123456" }
+```
+
+| 字段 | 类型 | 必填 | 约束 |
+| --- | --- | --- | --- |
+| username | string | 是 | 3–20 字符，字母数字下划线，唯一 |
+| email | string | 是 | 邮箱格式，唯一 |
+| password | string | 是 | 6–32 字符，服务端 BCrypt 摘要后落库 |
+
+响应 `201 Created`：
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiJ9...",
+  "user": { "id": 12, "username": "naiva", "email": "naiva@example.com", "createdAt": "2026-12-04T09:30:00Z" }
+}
+```
+
+> 注册成功直接签发 token，前端可免二次登录。响应**永不返回** `passwordHash`。
+
+错误：`409` 用户名/邮箱占用；`400` 校验失败。
+
+### 1.2 登录
+
+`POST /api/auth/login`
+
+```json
+{ "username": "naiva", "password": "123456" }
+```
+
+`username` 支持用户名或邮箱。
+
+响应 `200`：同 1.1 响应体。
+
+错误：`401` 用户名或密码错误（不区分哪个错，防用户枚举）。
+
+### 1.3 当前用户
+
+`GET /api/auth/me`　需认证
+
+响应 `200`：
+
+```json
+{ "id": 12, "username": "naiva", "email": "naiva@example.com", "createdAt": "2026-12-04T09:30:00Z" }
+```
+
+错误：`401` token 缺失/失效。
+
+### 1.4 退出
+
+`POST /api/auth/logout`　需认证
+
+响应 `204 No Content`。
+
+> JWT 无状态，服务端仅校验 token 有效；前端负责清除本地 token。若需强制失效，扩展为 token 黑名单（Redis 或 `revoked_tokens` 表）。
+
+---
+
+## 2. 存档接口
+
+### 2.1 数据结构
+
+```json
+{
+  "id": 8,
+  "day": 3,
+  "phase": "day",
+  "route": "signal",
+  "stateJson": "{\"day\":3,\"phase\":\"day\",\"food\":4,...}",
+  "updatedAt": "2026-12-04T09:35:00Z"
+}
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| id | 存档主键 |
+| day | 1–5，冗余字段，供菜单直接展示，不必解析 stateJson |
+| phase | `day` / `night` / `ending` |
+| route | `signal` / `raft` / `null` |
+| stateJson | 完整 `GameState` 序列化字符串（结构见 2.4），原样存取，后端不解析业务 |
+| updatedAt | 最后保存时间 |
+
+### 2.2 读取当前存档
+
+`GET /api/saves/current`　需认证
+
+响应 `200`：见 2.1 结构。
+错误：`404` 该用户暂无存档（前端据此置灰"继续游戏"）。
+
+### 2.3 保存（新建或覆盖）
+
+`POST /api/saves/current`　需认证
+
+请求：
+
+```json
+{
+  "day": 3,
+  "phase": "day",
+  "route": "signal",
+  "stateJson": "{\"day\":3,...}"
+}
+```
+
+| 字段 | 类型 | 必填 | 约束 |
+| --- | --- | --- | --- |
+| day | int | 是 | 1–5 |
+| phase | string | 是 | `day`/`night`/`ending` |
+| route | string\|null | 否 | `signal`/`raft`/null |
+| stateJson | string | 是 | ≤ 64KB，必须能通过前端 `GameState` 类型校验 |
+
+行为：按 `user_id` 查现有记录 → 有则更新，无则插入（`UNIQUE(user_id)` + 事务），`user_id` 一律取自 JWT，忽略请求体中的任何用户标识。
+
+响应 `200`：见 2.1 结构（含 `updatedAt`）。
+
+错误：`400` 字段非法 / `401` 未认证。
+
+### 2.4 stateJson 结构（GameState）
+
+```json
+{
+  "version": 1,
+  "day": 3,
+  "phase": "day",
+  "route": "signal",
+  "food": 4,
+  "water": 3,
+  "stamina": 11,
+  "bandage": 2,
+  "morale": 72,
+  "hp": 10,
+  "inventory": { "wood": 2, "vine": 0, "mirror": 1 },
+  "injury": false,
+  "shelter": true,
+  "signalProgress": 1,
+  "raftProgress": 0,
+  "flags": { "highRiskSail": false, "raftReinforced": false, "diarrhea": false, "signalStable": false },
+  "seed": 1738283921,
+  "rngCalls": 37,
+  "log": [
+    { "id": "d1-day-a", "day": 1, "phase": "day", "kind": "action", "title": "前往树林搜寻野果与木材", "text": "奶粉钻进树林里翻找……", "deltas": [{ "label": "食物", "value": 3 }] }
+  ],
+  "endingId": null
+}
+```
+
+> `log` 仅保留最近 60 条，防止 stateJson 超出 64KB。
+
+### 2.5 删除存档（扩展）
+
+`DELETE /api/saves/current`　需认证 → `204`。当前 UI 未使用，接口预留。
+
+---
+
+## 3. 前端转发层
+
+`game-frontend/src/app/api/[...path]/route.ts` 把 `/api/*` 原样转发到 `${BACKEND_URL}/api/*`：
+
+- 透传 `Authorization`、`Content-Type`；
+- 透传上游状态码与响应体；
+- 上游不可达时返回 `503` + `{"error":"BACKEND_UNREACHABLE"}`，前端 `api.ts` 捕获后切换到**本地演示模式**（localStorage 存用户与存档），并在界面右上角显示"本地演示模式"角标；
+- 后端恢复后下一次请求自动回到真实接口，无需重启前端。
+
+环境变量：
+
+| 文件 | 变量 | 示例 |
+| --- | --- | --- |
+| `game-frontend/.env.local` | `BACKEND_URL` | `http://localhost:8080` |
+| `pixel-survival-backend/.env` | `DB_URL` `DB_USERNAME` `DB_PASSWORD` `JWT_SECRET` `SERVER_PORT` `CORS_ORIGINS` | 见 `.env.example` |
+
+---
+
+## 4. 数据库
+
+```sql
+CREATE TABLE users (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(32) NOT NULL UNIQUE,
+  email VARCHAR(120) NOT NULL UNIQUE,
+  password_hash VARCHAR(100) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE saves (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT NOT NULL UNIQUE,
+  state_json TEXT NOT NULL,
+  day INT NOT NULL,
+  phase VARCHAR(10) NOT NULL,
+  route VARCHAR(10) NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_saves_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+```
+
+`UNIQUE(user_id)` 保证"每个用户一条当前存档，重复保存覆盖"。
