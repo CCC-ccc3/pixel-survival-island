@@ -25,3 +25,8 @@ Thumbs.db
 pixel-survival-backend/data/
 *.mv.db
 *.trace.db
+
+# Pygame 版：字节码缓存与本地存档
+__pycache__/
+*.py[cod]
+pygame-edition/save.json
