@@ -30,7 +30,8 @@
 | 400 | 参数校验失败（空字段、密码 <6 位、邮箱格式错） |
 | 401 | 未携带 token / token 过期 / 密码错误 |
 | 403 | token 有效但无权访问该资源（存档非本人） |
-| 404 | 资源不存在（无存档、用户不存在） |
+| 404 | 资源不存在（用户不存在等） |
+| 204 | 请求成功但无内容（读取存档时该用户还没有存档） |
 | 409 | 用户名或邮箱已被占用 |
 
 ### 0.2 JWT 载荷
@@ -220,11 +221,13 @@
 | 文件 | 变量 | 示例 |
 | --- | --- | --- |
 | `game-frontend/.env.local` | `BACKEND_URL` | `http://localhost:8080` |
-| `pixel-survival-backend/.env` | `DB_URL` `DB_USERNAME` `DB_PASSWORD` `JWT_SECRET` `SERVER_PORT` `CORS_ORIGINS` | 见 `.env.example` |
+| `pixel-survival-backend/.env` | `DB_HOST` `DB_PORT` `DB_NAME` `DB_USER` `DB_PASSWORD` `JWT_SECRET` `SERVER_PORT` `CORS_ORIGINS` | 见 `.env.example` |
 
 ---
 
 ## 4. 数据库
+
+MySQL 8，库名 `pixel_survival`，建库建表脚本 `pixel-survival-backend/db/schema-mysql.sql`（`mysql -uroot -p < db/schema-mysql.sql` 一次执行完）。
 
 ```sql
 CREATE TABLE users (
@@ -232,19 +235,23 @@ CREATE TABLE users (
   username VARCHAR(32) NOT NULL UNIQUE,
   email VARCHAR(120) NOT NULL UNIQUE,
   password_hash VARCHAR(100) NOT NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE saves (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   user_id BIGINT NOT NULL UNIQUE,
   state_json TEXT NOT NULL,
-  day INT NOT NULL,
+  cur_day INT NOT NULL,
   phase VARCHAR(10) NOT NULL,
   route VARCHAR(10) NULL,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
   CONSTRAINT fk_saves_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ```
 
 `UNIQUE(user_id)` 保证"每个用户一条当前存档，重复保存覆盖"。
+
+天数列表名是 `cur_day`：`day` 是 MySQL / H2 的保留字，直接当列名会报语法错；对外的 JSON 字段仍叫 `day`。
+
+Hibernate 侧配 `ddl-auto=validate`，只校验实体与表结构是否一致，不自动改表——表结构以脚本为准。需要免安装环境时可用 `--spring.profiles.active=h2` 切到内嵌 H2 文件库（`ddl-auto=update`，自动建表）。

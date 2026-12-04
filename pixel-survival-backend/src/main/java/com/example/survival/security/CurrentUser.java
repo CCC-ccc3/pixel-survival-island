@@ -16,9 +16,9 @@ public final class CurrentUser {
 
     public static Long id() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !(authentication.getPrincipal() instanceof Long userId)) {
+        if (authentication == null || !(authentication.getPrincipal() instanceof Long)) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "未登录或登录已过期");
         }
-        return userId;
+        return (Long) authentication.getPrincipal();
     }
 }

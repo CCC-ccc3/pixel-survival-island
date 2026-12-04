@@ -4,7 +4,7 @@
 
 - 单局 3～6 分钟，强调快速重玩
 - 2 条主线（求救信号 / 自制木筏），6 种主结局 + 2 种判定补充结局
-- 前端 Next.js 16（App Router + TS + Tailwind v4），后端 Spring Boot 3（JWT + JPA + MySQL）
+- 前端 Next.js 16（App Router + TS + Tailwind v4），后端 Spring Boot 2.7（Java 8 + JWT + JPA + MySQL 8，可退内嵌 H2）
 
 ## 快速开始
 
@@ -18,30 +18,46 @@ npm run dev          # http://localhost:3000
 
 后端没启动时，前端会自动切到**本地演示模式**（右上角有角标）：注册、登录、存档、读档全部可用，用户与存档存在浏览器 localStorage。适合演示玩法与 UI。
 
-### 方式二：完整前后端
+### 方式二：完整前后端（MySQL 8）
 
-1. 数据库（DBeaver 里执行 `pixel-survival-backend/src/main/resources/schema.sql`）
+后端技术栈按本机环境定为 **Java 8 + Spring Boot 2.7.18**（Boot 3 要求 JDK 17+，本机 JDK 1.8.0_131 跑不了）。
+数据库用本机 MySQL 8（`127.0.0.1:3306`），库名 `pixel_survival`，连接参数走 `.env`（已在 `.gitignore`，不提交）。
 
-```sql
-CREATE DATABASE pixel_survival DEFAULT CHARSET utf8mb4 COLLATE utf8mb4_general_ci;
-```
-
-2. 后端（需要 **JDK 21**、Maven）
+**1. 建库建表**（脚本自带 `CREATE DATABASE`，可重复执行）：
 
 ```bash
 cd pixel-survival-backend
-cp .env.example .env      # 填 DB_PASSWORD 与 JWT_SECRET（≥32 字符）
-mvn spring-boot:run       # http://localhost:8080，Swagger: /swagger-ui.html
+mysql -uroot -p < db/schema-mysql.sql
 ```
 
-3. 前端
+**2. 填连接信息**：把 `.env.example` 复制成 `.env`，改掉 `DB_PASSWORD`（其余默认就是 `127.0.0.1:3306 / pixel_survival / root`）。
+
+**3. 启动后端**（默认 profile 就是 `mysql`，不用额外加参数）：
+
+```bash
+mvn spring-boot:run       # http://localhost:8080，Swagger: /swagger-ui.html
+# 或：java -jar target/pixel-survival-backend-1.0.0.jar
+```
+
+启动日志里能看到 `The following 1 profile is active: "mysql"` 和 `survival-pool - Start completed.`
+即表示连库成功；`ddl-auto=validate` 会校验实体与表结构，不一致会直接启动失败（避免表和代码悄悄错位）。
+
+前端另开终端：
 
 ```bash
 cd game-frontend
-npm run dev
+npm run dev               # http://localhost:3000
 ```
 
 `.env.local` 里的 `BACKEND_URL` 指向上面的后端地址（默认 `http://localhost:8080`）。浏览器的所有请求都打到 `localhost:3000/api/*`，由 Next 的 Route Handler 转发，浏览器不直接访问 8080，因此没有跨域问题。
+
+#### 不想装 MySQL：退回内嵌 H2
+
+```bash
+java -jar target/pixel-survival-backend-1.0.0.jar --spring.profiles.active=h2
+```
+
+数据落在 `pixel-survival-backend/data/pixel-survival.mv.db`，H2 控制台 <http://localhost:8080/h2-console>（JDBC URL `jdbc:h2:file:./data/pixel-survival`，用户名 `sa`、密码空）。删掉 `data` 目录即复位。
 
 ## 玩法
 
@@ -71,8 +87,10 @@ pixel-survival-island/
 ├── api.md                      # 接口契约（认证 + 存档）
 ├── test-plan.md / test-report.md
 ├── .trae/rules/project_rules.md
-├── pixel-survival-backend/     # Spring Boot 3 + JWT + JPA + MySQL
-│   ├── pom.xml  .env.example
+├── pixel-survival-backend/     # Spring Boot 2.7（Java 8）+ JWT + JPA + MySQL 8（默认）/ H2
+│   ├── pom.xml  .env.example  .env(本地，不提交)
+│   ├── db/schema-mysql.sql     # MySQL 8 建库建表脚本
+│   ├── scripts/smoke-backend.mjs # 接口冒烟脚本
 │   └── src/main/java/com/example/survival/
 │       ├── config/    SecurityConfig, OpenApiConfig
 │       ├── controller/AuthController, SaveController
@@ -130,7 +148,7 @@ node e2e/playthrough.mjs      # 端到端 9 项，截图输出到 e2e/shots/
 
 ```bash
 cd pixel-survival-backend
-mvn test                      # 需要 JDK 21
+mvn test                      # 需要 JDK 8+；16 条（8 服务单测 + 8 接口集成，测试用 H2 内存库，不依赖本机 MySQL）
 ```
 
 ## 与剧本的两处差异

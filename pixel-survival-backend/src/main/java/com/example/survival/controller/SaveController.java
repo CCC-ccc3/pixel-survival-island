@@ -6,7 +6,7 @@ import com.example.survival.security.CurrentUser;
 import com.example.survival.service.SaveService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
+import javax.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -25,9 +25,11 @@ public class SaveController {
     private final SaveService saveService;
 
     @GetMapping("/current")
-    @Operation(summary = "读取当前存档", description = "无存档返回 404，前端据此置灰“继续游戏”")
-    public SaveResponse current() {
-        return saveService.getCurrent(CurrentUser.id());
+    @Operation(summary = "读取当前存档", description = "无存档返回 204（空响应），前端据此置灰“继续游戏”")
+    public ResponseEntity<SaveResponse> current() {
+        return saveService.getCurrent(CurrentUser.id())
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @PostMapping("/current")

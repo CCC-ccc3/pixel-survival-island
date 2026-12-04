@@ -120,12 +120,10 @@ export function demoMe(token: string | null): User {
   return publicUser(user);
 }
 
-export function demoGetSave(token: string | null): SaveRecord {
+export function demoGetSave(token: string | null): SaveRecord | null {
   const id = userIdFromToken(token);
   if (!id) throw new DemoError(401, '未登录');
-  const save = readSaves()[String(id)];
-  if (!save) throw new DemoError(404, '暂无存档');
-  return save;
+  return readSaves()[String(id)] ?? null;
 }
 
 export function demoSave(token: string | null, payload: SavePayload): SaveRecord {

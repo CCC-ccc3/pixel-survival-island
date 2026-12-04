@@ -36,6 +36,10 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       cache: 'no-store',
     });
     const text = await upstream.text();
+    // 204/304 这类状态码不允许带响应体，传空字符串会直接抛 TypeError（进而被下面的 catch 误判为后端挂了）
+    if (upstream.status === 204 || upstream.status === 304 || text.length === 0) {
+      return new NextResponse(null, { status: upstream.status });
+    }
     return new NextResponse(text, {
       status: upstream.status,
       headers: {

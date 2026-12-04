@@ -155,9 +155,13 @@ function demoSession(): boolean {
   return isDemoMode() && Boolean(token && token.startsWith('demo.'));
 }
 
-export function fetchSave(): Promise<SaveRecord> {
+/** 无存档时后端返回 204（空响应），这里统一成 null，不用靠 404 判空 */
+export function fetchSave(): Promise<SaveRecord | null> {
   if (demoSession()) return Promise.resolve(demoGetSave(getToken()));
-  return withFallback(() => request<SaveRecord>('/saves/current'), () => demoGetSave(getToken()));
+  return withFallback(
+    () => request<SaveRecord | null>('/saves/current'),
+    () => demoGetSave(getToken()),
+  );
 }
 
 export function saveGame(payload: SavePayload): Promise<SaveRecord> {

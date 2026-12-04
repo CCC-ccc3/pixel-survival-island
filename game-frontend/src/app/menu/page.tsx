@@ -6,7 +6,7 @@ import { CHARACTERS } from '@/game/data/characters';
 import CharacterAvatar from '@/components/CharacterAvatar';
 import PixelIcon from '@/components/PixelIcon';
 import { clearSession, getStoredUser, hasSession, saveUser } from '@/lib/auth';
-import { ApiError, fetchMe, fetchSave, isDemoMode, logout, saveGame } from '@/lib/api';
+import { fetchMe, fetchSave, isDemoMode, logout, saveGame } from '@/lib/api';
 import { clearRun, saveRun } from '@/lib/runStore';
 import { createRun } from '@/game/engine';
 import { randomSeed } from '@/game/rng';
@@ -29,14 +29,9 @@ export default function MenuPage() {
 
   const loadSave = useCallback(async () => {
     try {
-      const record = await fetchSave();
-      setSave(record);
+      setSave(await fetchSave());
     } catch (err) {
-      if (err instanceof ApiError && err.status === 404) {
-        setSave(null);
-      } else {
-        setError(err instanceof Error ? err.message : '读取存档失败');
-      }
+      setError(err instanceof Error ? err.message : '读取存档失败');
     } finally {
       setDemo(isDemoMode());
     }
@@ -92,6 +87,7 @@ export default function MenuPage() {
     setError(null);
     try {
       const record = await fetchSave();
+      if (!record) throw new Error('没有可继续的存档');
       const state = JSON.parse(record.stateJson) as GameState;
       if (!state || state.version !== 1) throw new Error('存档格式不兼容');
       saveRun(state, null);

@@ -1,4 +1,12 @@
 package com.example.survival.dto;
 
-public record AuthResponse(String token, UserResponse user) {
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
+@Getter
+@AllArgsConstructor
+public class AuthResponse {
+
+    private final String token;
+    private final UserResponse user;
 }

@@ -1,0 +1,24 @@
+# 默认数据源：MySQL 8（本机已装并运行在 3306）
+# 建库 + 建表：mysql -uroot -p < db/schema-mysql.sql（脚本内含 CREATE DATABASE，会自己 USE）
+# 口令等连接参数放项目根目录的 .env（见 .env.example），不提交到 git
+spring:
+  datasource:
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:pixel_survival}?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      pool-name: survival-pool
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 5000
+
+  jpa:
+    hibernate:
+      # 表结构由 db/schema-mysql.sql 决定，Hibernate 只做校验，不动表
+      ddl-auto: validate
+    database-platform: org.hibernate.dialect.MySQL8Dialect
+
+  h2:
+    console:
+      enabled: false

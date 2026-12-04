@@ -2,7 +2,11 @@
 
 ## 技术选型（不得随意替换）
 - 前端：Next.js App Router + TypeScript + Tailwind CSS v4 + `next/image`；包管理用 npm。
-- 后端：Java 21 + Spring Boot 3 + Spring Web + Spring Data JPA + Spring Security + JWT + BCrypt + MySQL 8 + springdoc-openapi。
+- 后端：**Java 8**（本机 JDK 1.8.0_131）+ **Spring Boot 2.7.18** + Spring Web + Spring Data JPA + Spring Security 5.7 + JJWT 0.11.5 + BCrypt + springdoc-openapi 1.7。
+  - 禁止使用 record / var / 文本块 / switch 表达式 / `List.of` / `Map.of` / `String.isBlank()` 等 Java 9+ 语法，导入包名是 `javax.*` 而不是 `jakarta.*`。
+  - 数据库默认 MySQL 8（本机 `127.0.0.1:3306`，库 `pixel_survival`，连接参数读 `.env`，`application-mysql.yml`），Hibernate 用 `ddl-auto=validate` 只校验不改表；建库建表脚本在 `db/schema-mysql.sql`（放 classpath 外面，否则会被 Spring 自动执行）。免安装场景用 `--spring.profiles.active=h2` 退回内嵌 H2 文件库（`pixel-survival-backend/data/`，不提交，`ddl-auto=update`）。
+  - 实体里天数列表用 `cur_day`：`day` 是 MySQL / H2 的保留字。
+  - 单元/集成测试一律用 `test` profile 的 H2 内存库（`application-test.yml`），不得连本机 MySQL，避免 `ddl-auto` 误伤真实数据。
 - 前端不得直连数据库，不得在 Route Handler 里写业务规则；业务规则只在 `src/game/` 与 `pixel-survival-backend`。
 - 人物图片作为前端静态资源放 `public/images/characters/`，每角色两张：`<id>.png` 全身立绘（透明背景、竖版、900 高）+ `<id>-bust.png` 头部特写（256 方图，供小头像用）。素材必须真透明，JPG 抠图统一走 `scripts/prepare-characters.mjs`。
 

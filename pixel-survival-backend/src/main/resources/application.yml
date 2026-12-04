@@ -1,20 +1,29 @@
 server:
   port: ${SERVER_PORT:8080}
+  error:
+    include-message: always
 
 spring:
   application:
     name: pixel-survival-backend
-  datasource:
-    url: ${DB_URL:jdbc:mysql://localhost:3306/pixel_survival?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
-    username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:}
+
+  # 默认连 MySQL 8（连接参数见 application-mysql.yml，口令从 .env 读）。
+  # 想退回免安装的内嵌 H2 文件库：--spring.profiles.active=h2
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:mysql}
+
+  # 读取项目根目录的 .env（可选），这样数据库口令不用写进代码或提交到 git
+  config:
+    import: optional:file:.env[.properties]
+
   jpa:
-    hibernate:
-      ddl-auto: update
     open-in-view: false
     properties:
       hibernate:
         format_sql: true
+        jdbc:
+          time_zone: Asia/Shanghai
+
   jackson:
     default-property-inclusion: non_null
 

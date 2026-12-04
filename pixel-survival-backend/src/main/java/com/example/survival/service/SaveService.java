@@ -10,17 +10,20 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
+
 @Service
 @RequiredArgsConstructor
 public class SaveService {
 
     private final SaveGameRepository saveGameRepository;
 
+    /**
+     * 无存档返回 empty：HTTP 层用 204 表示，避免新账号一进菜单就在浏览器控制台留一条 404。
+     */
     @Transactional(readOnly = true)
-    public SaveResponse getCurrent(Long userId) {
-        return saveGameRepository.findByUserId(userId)
-                .map(SaveResponse::from)
-                .orElseThrow(() -> ApiException.notFound("暂无存档"));
+    public Optional<SaveResponse> getCurrent(Long userId) {
+        return saveGameRepository.findByUserId(userId).map(SaveResponse::from);
     }
 
     /**
@@ -34,14 +37,14 @@ public class SaveService {
             save = new SaveGame();
             save.setUserId(userId);
         }
-        save.touch(request.stateJson(), request.day(), request.phase(), normalizeRoute(request.route()));
+        save.touch(request.getStateJson(), request.getDay(), request.getPhase(), normalizeRoute(request.getRoute()));
         try {
             return SaveResponse.from(saveGameRepository.save(save));
         } catch (DataIntegrityViolationException ex) {
             // 并发首次保存撞上 UNIQUE(user_id)：回读并覆盖
             SaveGame existing = saveGameRepository.findByUserId(userId)
                     .orElseThrow(() -> ApiException.conflict("存档写入冲突，请重新保存"));
-            existing.touch(request.stateJson(), request.day(), request.phase(), normalizeRoute(request.route()));
+            existing.touch(request.getStateJson(), request.getDay(), request.getPhase(), normalizeRoute(request.getRoute()));
             return SaveResponse.from(saveGameRepository.save(existing));
         }
     }
@@ -52,6 +55,10 @@ public class SaveService {
     }
 
     private String normalizeRoute(String route) {
-        return (route == null || route.isBlank()) ? null : route;
+        if (route == null) {
+            return null;
+        }
+        String trimmed = route.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 }

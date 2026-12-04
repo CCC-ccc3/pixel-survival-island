@@ -20,3 +20,8 @@ Thumbs.db
 # IDE
 .idea/
 .vscode/
+
+# 后端本地数据（H2 文件库）
+pixel-survival-backend/data/
+*.mv.db
+*.trace.db

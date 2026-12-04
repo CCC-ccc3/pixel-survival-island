@@ -1,19 +1,20 @@
 # 测试报告（test-report.md）
 
-执行时间：2026-12-04　|　环境：Windows 11 / Node 22.22 / Next 16.5 / npm 10.9
+执行时间：2026-12-04　|　环境：Windows 11 / Node 22.22 / Next 16.5 / npm 10.9 / **JDK 1.8.0_131 + Maven 3.9.16** / **MySQL 8.0.42**
 
 ## 0. 结论速览
 
 | 层 | 用例数 | PASS | FAIL | BLOCKED | 备注 |
 | --- | --- | --- | --- | --- | --- |
 | 前端引擎单测（Vitest） | 26 | 26 | 0 | 0 | 含 3000 局随机模拟 |
-| 端到端（Playwright） | 9 | 9 | 0 | 0 | 本地演示模式（后端未启动） |
+| 端到端（Playwright） | 9 | 9 | 0 | 0 | **真实后端**（Spring Boot 8080 + MySQL 8），控制台零报错 |
 | 构建与类型检查 | 2 | 2 | 0 | 0 | `next build` + `tsc --noEmit` |
-| 后端单测（JUnit） | 9 | — | — | 9 | **本机只有 JDK 8，Spring Boot 3 需要 17+，无法编译执行** |
-| 接口联调（Swagger） | 6 | — | — | 6 | 依赖 MySQL 与 JDK 21，未在本机执行 |
+| 后端单测（JUnit + Mockito） | 8 | 8 | 0 | 0 | JDK 8 实跑 |
+| 接口集成测试（MockMvc + H2） | 8 | 8 | 0 | 0 | 注册/鉴权/存档/校验全链路 |
+| 真实进程联调 | 6 | 6 | 0 | 0 | `java -jar` 起 Tomcat，前端走 3000 → 8080 真实请求 |
 
-> 后端代码已完整实现并有单测源码（`pixel-survival-backend/src/test`），在有 JDK 21 + MySQL 的机器上执行
-> `mvn test` 与 `mvn spring-boot:run` 即可补齐 BLOCKED 项。这一项**没有被验证过**，交付时按"未运行"处理。
+> 后端已从 Spring Boot 3（JDK 17+）降级到 **Spring Boot 2.7.18 + Java 8**，与本机 JDK 1.8.0_131 对齐，
+> 数据库跑本机 **MySQL 8.0.42**（`pixel_survival` 库）；测试用 `test` profile 的 H2 内存库，与真实库隔离。
 
 ## 1. 前端引擎单测
 
@@ -80,7 +81,33 @@ PASS 375–390px 宽度无横向滚动 — overflow=0px
 | 3 | 场景标题与顶部天数不一致 | 夜晚结算后天数已 +1，标题仍属前一天 | `Scene` 增加 `day` 字段，顶部标题以场景为准 |
 | 4 | 桌面端状态栏 3 列挤成"体 力" | 侧栏宽 290px 却用了 `sm:grid-cols-3` | 改为固定 2 列 |
 
-## 3. 人工验收
+## 3. 后端测试（JDK 1.8.0_131 实跑）
+
+命令：`cd pixel-survival-backend && mvn test`
+
+```
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0 - ApiIntegrationTest
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0 - AuthServiceTest
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0 - SaveServiceTest
+```
+
+- `AuthServiceTest`（4）：用户名重复 409、密码存 BCrypt 摘要而非明文、错误口令统一提示、邮箱登录可用。
+- `SaveServiceTest`（4）：首次保存插入并绑定 JWT 用户、已有存档覆盖不新增、无存档返回空、空字符串路线归一为 null。
+- `ApiIntegrationTest`（8）：用 MockMvc + H2 内存库把整条链路跑通——注册 201 并返回 JWT、重复用户名 409、参数校验 400、
+  未登录 401、带 token 读当前用户（且响应不含 passwordHash）、无存档 204、保存后读回并可覆盖、请求体塞 `userId` 也不影响归属。
+
+真实进程联调（`java -jar target/pixel-survival-backend-1.0.0.jar`）：
+
+| 检查 | 结果 |
+| --- | --- |
+| Tomcat 8080 启动 / Swagger `/v3/api-docs` | 200 |
+| 未带 token 访问 `/api/saves/current` | 401（JSON 错误体） |
+| 前端 3000 经 Route Handler 转发到 8080 | 注册 201、`/auth/me` 200、存档 204/200 |
+| 前端"本地演示模式"角标 | 消失，确认走真实后端 |
+| MySQL 8 表 `users` / `saves` | 注册与存档真实落库，`state_json` 原文完整 |
+| 重启后端进程后重新登录读档 | 存档仍在（`day=4 / raft`），确认不是内存态 |
+
+## 4. 人工验收
 
 | 项 | 结果 | 说明 |
 | --- | --- | --- |
@@ -89,11 +116,13 @@ PASS 375–390px 宽度无横向滚动 — overflow=0px
 | 资源 chips 与状态栏一致 | PASS | 每个场景自动对比前后状态生成 |
 | 人物图片替换 | PASS | 换 `public/images/characters/*.png` 与 `*-bust.png` 同名文件即可，或跑 `scripts/prepare-characters.mjs` 自动抠图 |
 | 刷新后进度不丢 | PASS | `psi.run` 快照 + 每晚自动存档 |
-| 存档跨登录恢复 | PASS（演示后端） | 真实后端未联调，BLOCKED |
+| 存档跨登录恢复 | PASS | 注册→存档→重新登录换新 token→读回，数据一致；重启后端进程后依旧可读 |
 
-## 4. 已知问题与限制
+## 5. 已知问题与限制
 
-1. **后端未编译验证**：本机 JDK 8，无法运行 Spring Boot 3.3（要求 17+）。代码按 JDK 21 编写，需在目标机 `mvn test` 复核。
+1. **MySQL 已实机验证**：MySQL 8.0.42 @ `127.0.0.1:3306`，库 `pixel_survival`，`db/schema-mysql.sql` 建表后 Hibernate `ddl-auto=validate` 校验通过；接口冒烟、端到端 9 项、重启后读档均在真实 MySQL 上跑通。
+   - 补充说明：测试用 `test` profile 的 H2 内存库（`application-test.yml`），跑 `mvn test` 不会碰真实库。
+   - 免安装场景可 `--spring.profiles.active=h2` 退回内嵌 H2，已实测可启动。
 2. **难度偏高**：按剧本数值，Day1 若完全不取水，Day2 夜必定脱水；Day1～Day4 共 4 晚固定消耗食物 4、淡水 4，而初始只有 3 食物 2 淡水，必须靠行动补给。这是剧本设定，已在 `spec.md` 5.9 记录两处必要的平衡调整。
 3. **本地演示模式**：没有 JDK + MySQL 时自动启用，用户与存档存在 localStorage，口令只做简单散列，**不可用于生产**。
 4. **单存档**：每用户一条记录，多槽位属扩展项。

@@ -1,20 +1,20 @@
 package com.example.survival.entity;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import javax.persistence.Column;
+import javax.persistence.Entity;
+import javax.persistence.GeneratedValue;
+import javax.persistence.GenerationType;
+import javax.persistence.Id;
+import javax.persistence.Table;
 import java.time.Instant;
 
 /**
  * 存档表 saves。
- * user_id 唯一：每个用户只有一条"当前存档"，重复保存直接覆盖。
+ * user_id 唯一：每个用户只有一条“当前存档”，重复保存直接覆盖。
  * state_json 原样保存前端 GameState，后端不解析业务字段。
  */
 @Entity
@@ -34,7 +34,7 @@ public class SaveGame {
     @Column(name = "state_json", nullable = false, columnDefinition = "TEXT")
     private String stateJson;
 
-    @Column(nullable = false)
+    @Column(name = "cur_day", nullable = false)
     private Integer day;
 
     @Column(nullable = false, length = 10)
