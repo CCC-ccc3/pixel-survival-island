@@ -125,6 +125,13 @@ export function login(input: { username: string; password: string }): Promise<Au
 }
 
 export function fetchMe(): Promise<User> {
+  if (demoSession()) {
+    try {
+      return Promise.resolve(demoMe(getToken()));
+    } catch (error) {
+      return Promise.reject(toApiError(error));
+    }
+  }
   return withFallback(() => request<User>('/auth/me'), () => demoMe(getToken()));
 }
 
