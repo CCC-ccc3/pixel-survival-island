@@ -48,7 +48,7 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col justify-center px-4 py-8 lg:px-8">
+    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col justify-start px-4 py-8 lg:justify-center lg:px-8">
       <div className="grid items-center gap-8 lg:grid-cols-[1.05fr_0.95fr]">
         {/* 左侧：标题与三位角色 */}
         <section className="order-2 lg:order-1">

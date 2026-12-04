@@ -72,7 +72,7 @@ export default function EndingPage() {
   return (
     <>
       <PixelBackdrop weather={good ? 'day' : 'storm'} />
-      <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col justify-center px-4 py-10">
+      <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col justify-start px-4 py-10 lg:justify-center">
       <div className="pixel-panel overflow-hidden">
         {/* 结局插图：与剧情弹窗同一套像素图 */}
         <div className="relative h-44 w-full overflow-hidden border-b-2 border-line-soft bg-[#0a1119] sm:h-56">

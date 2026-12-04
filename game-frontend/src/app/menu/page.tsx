@@ -96,7 +96,7 @@ export default function MenuPage() {
   };
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col justify-center px-4 py-6 lg:px-8">
+    <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col justify-start px-4 py-6 lg:justify-center lg:px-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <CharacterAvatar character={LEADER} size={52} />

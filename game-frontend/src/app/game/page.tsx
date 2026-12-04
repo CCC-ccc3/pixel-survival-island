@@ -204,10 +204,10 @@ export default function GamePage() {
               {crewOf(state.members).map((character) => (
                 <li
                   key={character.id}
-                  className="flex flex-col items-center gap-1.5 lg:flex-row lg:items-center lg:gap-2.5"
+                  className="flex min-w-0 flex-col items-center gap-1.5 lg:flex-row lg:items-center lg:gap-2.5"
                 >
                   <CharacterAvatar character={character} size={48} />
-                  <div className="min-w-0 text-center lg:text-left">
+                  <div className="w-full min-w-0 text-center lg:w-auto lg:text-left">
                     <p className="truncate text-xs font-bold text-sand">{character.name}</p>
                     <p className="truncate text-[10px] text-muted">{character.role}</p>
                     {character.id === 'naiva' ? (
