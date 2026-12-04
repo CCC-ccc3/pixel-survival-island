@@ -27,7 +27,7 @@ from ui.scenes import TitleScene
 class App:
     def __init__(self, size=(theme.SCREEN_W, theme.SCREEN_H), fullscreen=False):
         pygame.init()
-        pygame.display.set_caption("像素生存岛 · 五天生存抉择")
+        pygame.display.set_caption("像素生存岛 · 七天生存抉择")
         self.windowed = size
         flags = pygame.FULLSCREEN if fullscreen else 0
         self.screen = pygame.display.set_mode(size, flags)

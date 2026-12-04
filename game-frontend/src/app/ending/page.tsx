@@ -6,14 +6,12 @@ import CharacterAvatar from '@/components/CharacterAvatar';
 import PixelIcon from '@/components/PixelIcon';
 import PixelBackdrop from '@/components/PixelBackdrop';
 import { ENDING_ILLUST } from '@/game/data/illusts';
-import { CHARACTERS } from '@/game/data/characters';
+import { crewOf } from '@/game/data/characters';
 import { ROUTE_LABEL } from '@/game/data/days';
-import { createRun, describeEnding } from '@/game/engine';
-import { randomSeed } from '@/game/rng';
-import { loadRun, saveRun } from '@/lib/runStore';
-import { saveGame } from '@/lib/api';
+import { describeEnding } from '@/game/engine';
+import { loadRun } from '@/lib/runStore';
 import { hasSession } from '@/lib/auth';
-import type { GameState } from '@/game/state';
+import { TOTAL_DAYS, type GameState } from '@/game/state';
 
 interface EndingView {
   id: keyof typeof ENDING_ILLUST;
@@ -50,18 +48,11 @@ export default function EndingPage() {
     setEnding(describeEnding(snapshot.state));
   }, [router]);
 
-  const restart = async () => {
+  /** 再来一局：回到选人页，重新抽一份队伍（沿用同一套开局流程） */
+  const restart = () => {
     if (busy) return;
     setBusy(true);
-    try {
-      const next = createRun(randomSeed());
-      await saveGame({ day: next.day, phase: next.phase, route: next.route, stateJson: JSON.stringify(next) });
-      saveRun(next, null);
-      router.push('/game');
-    } catch (error) {
-      console.error(error);
-      setBusy(false);
-    }
+    router.push('/crew');
   };
 
   if (!state || !ending) {
@@ -106,7 +97,7 @@ export default function EndingPage() {
               {good ? 'GOOD ENDING' : 'BAD ENDING'}
             </span>
             <span className="pixel-tag">{ending.main ? '主结局' : '判定补充结局'}</span>
-            <span className="text-[10px] tracking-wider text-muted">第 {Math.min(state.day, 5)} 天结束</span>
+            <span className="text-[10px] tracking-wider text-muted">第 {Math.min(state.day, TOTAL_DAYS)} 天结束</span>
           </div>
           <h1 className="text-shadow-hard mt-2 text-3xl font-black tracking-[0.12em]" style={{ color: accent }}>
             {ending.title}
@@ -121,7 +112,7 @@ export default function EndingPage() {
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[
-              { label: '存活', value: `${Math.min(state.day, 5)} 天` },
+              { label: '存活', value: `${Math.min(state.day, TOTAL_DAYS)} 天` },
               { label: '路线', value: state.route ? ROUTE_LABEL[state.route] : '未选定' },
               { label: '剩余食物', value: `${state.food}` },
               { label: '剩余淡水', value: `${state.water}` },
@@ -156,12 +147,18 @@ export default function EndingPage() {
             触发条件：{ending.hint}
           </p>
 
-          <div className="mt-4 flex items-center gap-2">
-            {CHARACTERS.map((character) => (
-              <CharacterAvatar key={character.id} character={character} size={36} framed={false} className="opacity-70" />
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {crewOf(state.members).map((character) => (
+              <div key={character.id} className="flex items-center gap-1.5">
+                <CharacterAvatar character={character} size={36} framed={false} className="opacity-80" />
+                <div className="leading-tight">
+                  <p className="text-[10px] font-bold text-sand">{character.name}</p>
+                  <p className="text-[9px] text-[#5d7386]">{character.id === 'naiva' ? '队长' : character.role}</p>
+                </div>
+              </div>
             ))}
-            <p className="ml-1 text-[10px] leading-relaxed text-muted">
-              {good ? '三个人都活着。回主菜单可以再试另一条路线。' : '这一局到此为止。换一条路，也许结果不一样。'}
+            <p className="ml-1 basis-full text-[10px] leading-relaxed text-muted sm:basis-auto">
+              {good ? '这一局的三个人都活了下来。回主菜单可以再试另一条路线。' : '这一局到此为止。换一条路、换一套队伍，结果可能完全不同。'}
             </p>
           </div>
         </div>

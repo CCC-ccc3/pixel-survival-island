@@ -129,7 +129,7 @@
 | 字段 | 说明 |
 | --- | --- |
 | id | 存档主键 |
-| day | 1–5，冗余字段，供菜单直接展示，不必解析 stateJson |
+| day | 1–7，冗余字段，供菜单直接展示，不必解析 stateJson |
 | phase | `day` / `night` / `ending` |
 | route | `signal` / `raft` / `null` |
 | stateJson | 完整 `GameState` 序列化字符串（结构见 2.4），原样存取，后端不解析业务 |
@@ -159,7 +159,7 @@
 
 | 字段 | 类型 | 必填 | 约束 |
 | --- | --- | --- | --- |
-| day | int | 是 | 1–5 |
+| day | int | 是 | 1–7（v2.0 起为 7 天，旧值 1–5 会被拒绝） |
 | phase | string | 是 | `day`/`night`/`ending` |
 | route | string\|null | 否 | `signal`/`raft`/null |
 | stateJson | string | 是 | ≤ 64KB，必须能通过前端 `GameState` 类型校验 |
@@ -193,7 +193,7 @@
   "seed": 1738283921,
   "rngCalls": 37,
   "log": [
-    { "id": "d1-day-a", "day": 1, "phase": "day", "kind": "action", "title": "前往树林搜寻野果与木材", "text": "奶粉钻进树林里翻找……", "deltas": [{ "label": "食物", "value": 3 }] }
+    { "id": "1-day-1", "day": 1, "phase": "day", "kind": "action", "title": "林子比看上去慷慨", "text": "奶粉钻进树林里翻找……", "deltas": [{ "label": "食物", "value": 3 }] }
   ],
   "endingId": null
 }

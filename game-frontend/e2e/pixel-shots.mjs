@@ -1,6 +1,6 @@
 /**
  * 像素视觉验收截图（Playwright）。
- * 覆盖：白天背景 → 行动弹窗（打字中/打完）→ 夜晚背景 → 风暴背景 → 结局页。
+ * 覆盖：选人页 → 白天背景 → 行动弹窗（打字中/打完）→ 夜晚背景 → 风暴背景 → 结局页。
  * 后端未启动时自动走本地演示模式，无需 JDK + MySQL。
  *
  * 用法：先 npm run dev，然后 node e2e/pixel-shots.mjs
@@ -40,12 +40,16 @@ await page.getByRole('button', { name: /注 册 并 登 录/ }).click();
 await page.waitForURL('**/menu', { timeout: 15000 });
 
 await page.getByRole('button', { name: /新游戏/ }).click();
+await page.waitForURL('**/crew', { timeout: 15000 });
+await page.waitForTimeout(900);
+await shot('00-crew-select');
+await page.getByRole('button', { name: /就这样出发/ }).click();
 await page.waitForURL('**/game', { timeout: 15000 });
 await page.waitForTimeout(1200);
 await shot('01-day-backdrop');
 
 console.log('2) 行动弹窗（淡入 + 打字）');
-const water = page.locator('button:visible:not([disabled])', { hasText: '前往水潭处理水源' }).first();
+const water = page.locator('button:visible:not([disabled])', { hasText: '去水潭取水' }).first();
 if ((await water.count()) === 0) throw new Error('没找到取水行动');
 await water.click();
 await page.waitForTimeout(260);
@@ -54,7 +58,7 @@ await page.waitForTimeout(900);
 await shot('03-dialog-typing');
 
 // 点击弹窗正文区域 → 直接出全文
-const dialog = page.locator('[role="dialog"]');
+const dialog = page.locator('.story-layer');
 await dialog.click({ position: { x: 900, y: 300 } });
 await page.waitForTimeout(280);
 await shot('04-dialog-full-text');
@@ -64,22 +68,22 @@ const seenDays = new Set();
 let nightDialogShot = false;
 let guard = 0;
 
-while (guard < 60 && !page.url().includes('/ending')) {
+while (guard < 160 && !page.url().includes('/ending')) {
   guard += 1;
 
-  const dialogs = await page.locator('[role="dialog"]').count();
+  const dialogs = await page.locator('.story-layer').count();
   if (dialogs > 0) {
     // 夜晚弹窗：遮罩下面就是夜晚背景，单独存一张
     if (!nightDialogShot) {
-      const tag = await page.locator('[role="dialog"] .pixel-tag').first().innerText().catch(() => '');
-      const title = await page.locator('[role="dialog"] h2').first().innerText().catch(() => '');
+      const tag = await page.locator('.story-layer .pixel-tag').first().innerText().catch(() => '');
+      const title = await page.locator('.story-layer h2').first().innerText().catch(() => '');
       if (title.includes('夜晚')) {
         await shot('06-night-dialog');
         nightDialogShot = true;
       }
       void tag;
     }
-    await page.locator('[role="dialog"] button.pixel-btn-primary').first().click();
+    await page.locator('.story-layer button.pixel-btn-primary').first().click();
     await page.waitForTimeout(520);
     continue;
   }
@@ -100,13 +104,13 @@ while (guard < 60 && !page.url().includes('/ending')) {
     await page.waitForTimeout(460);
     continue;
   }
-  const routeCard = page.locator('button:visible:not([disabled])', { hasText: /优先准备求救信号|优先建造木筏/ }).first();
+  const routeCard = page.locator('button:visible:not([disabled])', { hasText: /爬上高地，发出求救信号|砍树扎筏，自己划出去/ }).first();
   if ((await routeCard.count()) > 0) {
     await routeCard.click();
     await page.waitForTimeout(520);
     continue;
   }
-  const water = page.locator('button:visible:not([disabled])', { hasText: '前往水潭处理水源' }).first();
+  const water = page.locator('button:visible:not([disabled])', { hasText: '去水潭取水' }).first();
   if ((await water.count()) > 0) {
     await water.click();
     await page.waitForTimeout(520);
@@ -142,13 +146,19 @@ await page.setViewportSize({ width: 390, height: 844 });
 await page.goto(`${BASE}/game`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(600);
 
-// 如果上一局已经结束，/game 会重定向到 /ending，这里点「再来一局」回到新一局
+// 如果上一局已经结束，/game 会重定向到 /ending；「再来一局」先去选人页，选完才进 /game
 if (page.url().includes('/ending')) {
   const again = page.getByRole('button', { name: /再来一局/ }).first();
   if ((await again.count()) > 0) {
     await again.click();
-    await page.waitForURL('**/game', { timeout: 15000 }).catch(() => {});
-    await page.waitForTimeout(1200);
+    await page.waitForURL('**/crew', { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(600);
+    const go = page.getByRole('button', { name: /就这样出发/ });
+    if ((await go.count()) > 0) {
+      await go.click();
+      await page.waitForURL('**/game', { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(1200);
+    }
   }
 }
 await shot('10-mobile');

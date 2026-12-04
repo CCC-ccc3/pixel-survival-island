@@ -2,14 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CHARACTERS } from '@/game/data/characters';
+import { CANDIDATES, LEADER } from '@/game/data/characters';
+import { ABILITIES, MEMBER_BY_ID } from '@/game/data/roster';
 import CharacterAvatar from '@/components/CharacterAvatar';
 import PixelIcon from '@/components/PixelIcon';
 import { clearSession, getStoredUser, hasSession, saveUser } from '@/lib/auth';
-import { fetchMe, fetchSave, isDemoMode, logout, saveGame } from '@/lib/api';
+import { fetchMe, fetchSave, isDemoMode, logout } from '@/lib/api';
 import { clearRun, saveRun } from '@/lib/runStore';
-import { createRun } from '@/game/engine';
-import { randomSeed } from '@/game/rng';
 import type { GameState } from '@/game/state';
 import type { SaveRecord, User } from '@/lib/types';
 
@@ -58,27 +57,11 @@ export default function MenuPage() {
     })();
   }, [router, loadSave]);
 
-  const startNewGame = async () => {
+  const startNewGame = () => {
     if (busy) return;
     if (save && !window.confirm('已有存档，开始新游戏会覆盖当前存档，确定继续吗？')) return;
-    setBusy('new');
-    setError(null);
-    try {
-      const state: GameState = createRun(randomSeed());
-      const record = await saveGame({
-        day: state.day,
-        phase: 'day',
-        route: state.route,
-        stateJson: JSON.stringify(state),
-      });
-      saveRun(state, null);
-      setSave(record);
-      router.push('/game');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '创建新游戏失败');
-    } finally {
-      setBusy(null);
-    }
+    // 先去选人页挑两名队员，队伍定下来才创建存档
+    router.push('/crew');
   };
 
   const continueGame = async () => {
@@ -89,7 +72,7 @@ export default function MenuPage() {
       const record = await fetchSave();
       if (!record) throw new Error('没有可继续的存档');
       const state = JSON.parse(record.stateJson) as GameState;
-      if (!state || state.version !== 1) throw new Error('存档格式不兼容');
+      if (!state || state.version !== 2) throw new Error('存档格式不兼容');
       saveRun(state, null);
       router.push('/game');
     } catch (err) {
@@ -116,7 +99,7 @@ export default function MenuPage() {
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col justify-center px-4 py-6 lg:px-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <CharacterAvatar character={CHARACTERS[0]} size={52} />
+          <CharacterAvatar character={LEADER} size={52} />
           <div>
             <p className="text-[10px] tracking-[0.3em] text-muted">SURVIVOR</p>
             <p className="text-lg font-bold text-sand">{user ? user.username : '…'}</p>
@@ -138,31 +121,41 @@ export default function MenuPage() {
       <section className="mt-8">
         <h1 className="text-shadow-hard text-3xl font-black tracking-[0.12em] text-sand sm:text-4xl">像素生存岛</h1>
         <p className="mt-2 text-sm text-muted">
-          风暴还有五天抵达。选一条路，或者，先想办法活到第五天。
+          风暴还有七天抵达。先挑两个能帮上忙的队员，再选一条路——或者，先想办法活到第七天。
         </p>
       </section>
 
-      {/* 角色卡 */}
-      <section className="mt-6 grid gap-3 sm:grid-cols-3">
-        {CHARACTERS.map((character) => (
-          <article key={character.id} className="pixel-panel flex gap-3 p-3">
-            <CharacterAvatar character={character} size={64} />
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-sand">
-                {character.name}
-                <span className="ml-1.5 text-[10px] font-normal tracking-wider text-muted">{character.role}</span>
-              </p>
-              <p className="mt-0.5 text-[11px] text-[#8fb2c6]">{character.tagline}</p>
-              <ul className="mt-1 space-y-0.5">
-                {character.traits.map((trait) => (
-                  <li key={trait} className="text-[10px] leading-relaxed text-muted">
-                    · {trait}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </article>
-        ))}
+      {/* 角色卡：队长 + 6 名候选队员 */}
+      <section className="mt-6 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        <article className="pixel-panel flex gap-3 p-3">
+          <CharacterAvatar character={LEADER} size={56} />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold text-sand">
+              {LEADER.name}
+              <span className="ml-1.5 text-[10px] font-normal tracking-wider text-muted">{LEADER.role}</span>
+            </p>
+            <p className="mt-0.5 text-[11px] text-[#8fb2c6]">{LEADER.tagline}</p>
+            <p className="mt-1 text-[10px] text-[#5d7386]">· 没有专属能力，唯一的牌是拍板</p>
+          </div>
+        </article>
+        {CANDIDATES.map((character) => {
+          const ability = ABILITIES[MEMBER_BY_ID[character.id as keyof typeof MEMBER_BY_ID].ability];
+          return (
+            <article key={character.id} className="pixel-panel flex gap-3 p-3">
+              <CharacterAvatar character={character} size={56} />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-sand">
+                  {character.name}
+                  <span className="ml-1.5 text-[10px] font-normal tracking-wider text-muted">{character.role}</span>
+                </p>
+                <p className="mt-0.5 text-[11px] leading-snug text-amber">
+                  {ability.name} · {ability.brief}
+                </p>
+                <p className="mt-0.5 line-clamp-2 text-[10px] leading-relaxed text-[#8fb2c6]">{character.tagline}</p>
+              </div>
+            </article>
+          );
+        })}
       </section>
 
       {/* 存档槽 + 操作 */}
@@ -177,7 +170,7 @@ export default function MenuPage() {
           ) : save ? (
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="pixel-tag text-amber">Day {save.day} / 5</span>
+                <span className="pixel-tag text-amber">Day {save.day} / 7</span>
                 <span className="pixel-tag">{save.phase === 'night' ? '夜晚' : save.phase === 'ending' ? '已结束' : '白天'}</span>
                 {save.route && <span className="pixel-tag">{ROUTE_TEXT[save.route]}</span>}
               </div>
@@ -194,7 +187,7 @@ export default function MenuPage() {
         <div className="pixel-panel flex flex-col justify-center gap-3 p-4">
           <button type="button" onClick={startNewGame} disabled={busy !== null} className="pixel-btn pixel-btn-primary py-2.5 text-sm">
             <PixelIcon name="day" size={14} />
-            {busy === 'new' ? '正在创建…' : '新游戏'}
+            {'新游戏'}
           </button>
           <button
             type="button"
@@ -218,7 +211,7 @@ export default function MenuPage() {
       </section>
 
       <footer className="pt-8 text-center text-[10px] text-[#4f6373]">
-        像素生存岛 · 课程设计 v1.0 · 5 天 / 2 条路线 / 6 种主结局
+        像素生存岛 · 课程设计 v2.0 · 7 天 / 6 名候选队员 / 6 种能力 / 2 条路线 / 8 种结局
       </footer>
     </main>
   );

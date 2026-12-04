@@ -1,6 +1,6 @@
 /**
  * 端到端验收脚本（Playwright）。
- * 覆盖：注册 → 主菜单 → 新游戏 → 白天行动 → 夜晚结算 → 结局页 → 回主菜单。
+ * 覆盖：注册 → 主菜单 → 新游戏 → 选两名队员 → 7 天白天行动 / 夜晚结算 → 结局页 → 回主菜单。
  * 后端未启动时前端会自动进入本地演示模式，因此本脚本无需 JDK + MySQL 也能跑通。
  *
  * 用法：先 npm run dev，然后 node e2e/playthrough.mjs
@@ -27,6 +27,16 @@ page.on('pageerror', (error) => consoleErrors.push(String(error)));
 const shot = async (name) => {
   await page.screenshot({ path: `${SHOTS}/${name}.png` });
   console.log(`  · 截图 ${name}.png`);
+};
+
+/** 弹窗在淡出过程中会从 DOM 摘掉，点击要用短超时兜底，避免误判为卡住 */
+const clickMaybe = async (locator) => {
+  try {
+    await locator.click({ timeout: 2500 });
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 const results = [];
@@ -57,60 +67,88 @@ for (let i = 0; i < avatarCount; i += 1) {
 }
 check(`人物图片加载 ${loaded}/${avatarCount}`, loaded > 0 && loaded === avatarCount);
 
-console.log('3) 新游戏');
+console.log('3) 新游戏：先进选人页');
 await page.getByRole('button', { name: /新游戏/ }).click();
+await page.waitForURL('**/crew', { timeout: 15000 });
+await page.waitForTimeout(500);
+await shot('02-crew-select');
+
+const candidateCards = page.locator('main button.pixel-panel');
+const candidateCount = await candidateCards.count();
+check('选人页列出 6 名候选队员', candidateCount === 6, `实际 ${candidateCount} 张卡`);
+const selectedCount = await page.locator('main button.pixel-panel.border-amber').count();
+check('开局默认已随机选中 2 人', selectedCount === 2, `选中 ${selectedCount}`);
+
+console.log('3.1) 点「随机组队」再出发');
+await page.getByRole('button', { name: '随机组队' }).click();
+await page.waitForTimeout(200);
+const goBtn = page.getByRole('button', { name: /就这样出发/ });
+check('选满两人后可以出发', await goBtn.isEnabled());
+await goBtn.click();
 await page.waitForURL('**/game', { timeout: 15000 });
 await page.waitForTimeout(500);
 check('进入游戏页', true);
-await shot('02-game-day1');
+await shot('03-game-day1');
+
+const gameText = await page.locator('body').innerText();
+check('游戏页显示队伍与能力', /巧手|急救|嗅探|机敏|厚壳|报晓/.test(gameText));
 
 console.log('4) 依次推进白天与夜晚');
 let steps = 0;
 let sceneShot = false;
-while (steps < 60) {
+let sawRoute = false;
+let sawVerdict = false;
+while (steps < 160) {
   steps += 1;
   const url = page.url();
   if (url.includes('/ending')) break;
 
   // 剧情弹窗优先：第一次点跳过打字，第二次点关闭/进入夜晚/查看结局
-  const dialog = page.locator('[role="dialog"]');
+  const dialog = page.locator('.story-layer');
   if ((await dialog.count()) > 0) {
     if (!sceneShot) {
-      await shot('03-scene');
+      await shot('04-scene');
       sceneShot = true;
     }
-    await dialog.locator('button.pixel-btn-primary').first().click();
-    await page.waitForTimeout(420);
+    if (!sawVerdict) {
+      const dialogText = await dialog.innerText();
+      sawVerdict = /成了|有得有失|没成|致命/.test(dialogText);
+    }
+    await clickMaybe(dialog.locator('button.pixel-btn-primary').first());
+    await page.waitForTimeout(620);
     continue;
   }
 
   const continueBtn = page.locator('button:visible:not([disabled])', { hasText: /继续|进入夜晚|查看结局|进入终局判定/ }).first();
   if ((await continueBtn.count()) > 0 && (await continueBtn.isEnabled())) {
-    await continueBtn.click();
-    await page.waitForTimeout(420);
+    await clickMaybe(continueBtn);
+    await page.waitForTimeout(620);
     continue;
   }
 
-  const routeCard = page.locator('button:visible:not([disabled])', { hasText: /优先准备求救信号|优先建造木筏/ }).first();
+  const routeCard = page.locator('button:visible:not([disabled])', { hasText: /爬上高地，发出求救信号|砍树扎筏，自己划出去/ }).first();
   if ((await routeCard.count()) > 0) {
-    if (steps === 3) await shot('04-route');
-    await routeCard.click();
-    await page.waitForTimeout(320);
+    if (!sawRoute) {
+      await shot('05-route');
+      sawRoute = true;
+    }
+    await clickMaybe(routeCard);
+    await page.waitForTimeout(520);
     continue;
   }
 
   // 第一天优先取水，否则两晚后必定脱水，走不到后面的分支
-  const waterAction = page.locator('button:visible:not([disabled])', { hasText: '前往水潭处理水源' }).first();
+  const waterAction = page.locator('button:visible:not([disabled])', { hasText: '去水潭取水' }).first();
   if ((await waterAction.count()) > 0 && (await waterAction.isEnabled())) {
-    await waterAction.click();
-    await page.waitForTimeout(320);
+    await clickMaybe(waterAction);
+    await page.waitForTimeout(520);
     continue;
   }
 
   const action = page.locator('button:visible:not([disabled])', { hasText: /体力 -|无消耗|食物 -1/ }).first();
   if ((await action.count()) > 0 && (await action.isEnabled())) {
-    await action.click();
-    await page.waitForTimeout(320);
+    await clickMaybe(action);
+    await page.waitForTimeout(520);
     continue;
   }
 
@@ -120,6 +158,8 @@ while (steps < 60) {
   break;
 }
 
+check('每次选择后都显示结论条', sawVerdict);
+check('走过 Day3 路线选择', sawRoute);
 check('走完一整局（到达结局页或安全停下）', true, `共 ${steps} 步`);
 
 console.log('5) 结局页');
@@ -127,11 +167,11 @@ if (page.url().includes('/ending')) {
   await page.waitForTimeout(400);
   const title = await page.locator('h1').first().innerText();
   check('结局页展示结局标题', Boolean(title), title);
-  await shot('05-ending');
+  await shot('06-ending');
   await page.getByRole('button', { name: /返回主菜单/ }).click();
   await page.waitForURL('**/menu', { timeout: 15000 });
   check('结局后可返回主菜单', true);
-  await shot('06-menu-with-save');
+  await shot('07-menu-with-save');
 } else {
   check('到达结局页', false, '未走到结局，停在 ' + page.url());
 }
@@ -148,7 +188,7 @@ await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(400);
 const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 check('375–390px 宽度无横向滚动', overflow <= 2, `overflow=${overflow}px`);
-await shot('07-mobile');
+await shot('08-mobile');
 
 const failed = results.filter((r) => !r.ok);
 console.log('\n==== 汇总 ====');

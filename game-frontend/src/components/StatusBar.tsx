@@ -1,7 +1,7 @@
 'use client';
 
 import type { GameState } from '@/game/state';
-import { CAPS } from '@/game/state';
+import { CAPS, TOTAL_DAYS } from '@/game/state';
 import PixelIcon, { type PixelIconName } from './PixelIcon';
 
 interface StatusBarProps {
@@ -35,7 +35,7 @@ export default function StatusBar({ state }: StatusBarProps) {
           队伍状态
         </h2>
         <div className="flex flex-wrap items-center gap-2 text-[11px]">
-          <span className="pixel-tag">Day {Math.min(state.day, 5)} / 5</span>
+          <span className="pixel-tag">Day {Math.min(state.day, TOTAL_DAYS)} / {TOTAL_DAYS}</span>
           <span className="pixel-tag">{state.phase === 'night' ? '夜晚' : state.phase === 'ending' ? '已结算' : '白天'}</span>
           {state.route && (
             <span className="pixel-tag border-amber/60 text-amber">
@@ -44,6 +44,9 @@ export default function StatusBar({ state }: StatusBarProps) {
           )}
           {state.shelter && <span className="pixel-tag text-good">庇护棚</span>}
           {state.injury && <span className="pixel-tag border-danger/60 text-danger">有伤势</span>}
+          {state.flags.fever && <span className="pixel-tag border-danger/60 text-danger">高烧</span>}
+          {state.flags.signalStable && <span className="pixel-tag border-amber/60 text-amber">装置已加固</span>}
+          {state.flags.raftReinforced && <span className="pixel-tag border-amber/60 text-amber">木筏已加固</span>}
         </div>
       </header>
 

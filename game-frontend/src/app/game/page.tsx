@@ -10,19 +10,19 @@ import SaveButton from '@/components/SaveButton';
 import PixelIcon from '@/components/PixelIcon';
 import PixelBackdrop, { type Weather } from '@/components/PixelBackdrop';
 import StoryDialog from '@/components/StoryDialog';
-import { CHARACTERS } from '@/game/data/characters';
+import { crewOf } from '@/game/data/characters';
 import { DAY_META, ROUTE_LABEL, dayIntro } from '@/game/data/days';
 import {
-  ROUTE_CHOICES,
   availableActions,
   judgeFinal,
   lockRoute,
   performAction,
   resolveNight,
+  routeChoices,
   type Scene,
   type StepResult,
 } from '@/game/engine';
-import type { GameState } from '@/game/state';
+import { TOTAL_DAYS, type GameState } from '@/game/state';
 import { loadRun, saveRun } from '@/lib/runStore';
 import { isDemoMode, saveGame } from '@/lib/api';
 import { hasSession } from '@/lib/auth';
@@ -147,11 +147,11 @@ export default function GamePage() {
   };
 
   const actions = useMemo(() => (state ? availableActions(state) : []), [state]);
-  const meta = state ? DAY_META[Math.min(state.day, 5)] : null;
+  const meta = state ? DAY_META[Math.min(state.day, TOTAL_DAYS)] : null;
   // 夜晚场景在结算后天数已经 +1，标题仍属于前一天的夜晚，这里以场景为准
-  const headerMeta = state ? (DAY_META[Math.min(scene?.day ?? state.day, 5)] ?? meta) : null;
+  const headerMeta = state ? (DAY_META[Math.min(scene?.day ?? state.day, TOTAL_DAYS)] ?? meta) : null;
   const atRouteChoice = Boolean(state && state.day === 3 && state.route === null && state.phase === 'day');
-  const atFinalJudge = Boolean(state && state.day >= 5 && state.phase === 'day');
+  const atFinalJudge = Boolean(state && state.day >= TOTAL_DAYS && state.phase === 'day');
 
   if (!ready || !state || !meta) {
     return (
@@ -196,14 +196,25 @@ export default function GamePage() {
         {/* 左：人物栏 + 状态 */}
         <aside className="space-y-3">
           <section className="pixel-panel p-3">
-            <h2 className="mb-2 text-sm font-bold tracking-[0.2em] text-muted">队伍</h2>
+            <div className="mb-2 flex items-baseline justify-between">
+              <h2 className="text-sm font-bold tracking-[0.2em] text-muted">队伍</h2>
+              <span className="text-[10px] text-[#5d7386]">队长固定，队员开局选定</span>
+            </div>
             <ul className="grid grid-cols-3 gap-2 sm:grid-cols-3 lg:grid-cols-1 lg:gap-2.5">
-              {CHARACTERS.map((character) => (
-                <li key={character.id} className="flex flex-col items-center gap-1.5 lg:flex-row lg:items-center lg:gap-2.5">
+              {crewOf(state.members).map((character) => (
+                <li
+                  key={character.id}
+                  className="flex flex-col items-center gap-1.5 lg:flex-row lg:items-center lg:gap-2.5"
+                >
                   <CharacterAvatar character={character} size={48} />
-                  <div className="text-center lg:text-left">
-                    <p className="text-xs font-bold text-sand">{character.name}</p>
-                    <p className="text-[10px] text-muted">{character.role}</p>
+                  <div className="min-w-0 text-center lg:text-left">
+                    <p className="truncate text-xs font-bold text-sand">{character.name}</p>
+                    <p className="truncate text-[10px] text-muted">{character.role}</p>
+                    {character.id === 'naiva' ? (
+                      <p className="text-[10px] text-[#5d7386]">无能力</p>
+                    ) : (
+                      <p className="truncate text-[10px] text-amber">{character.traits[0]}</p>
+                    )}
                   </div>
                 </li>
               ))}
@@ -231,9 +242,9 @@ export default function GamePage() {
             <article className="pixel-panel p-5">
               <h2 className="text-lg font-black tracking-wider text-sand">夜幕降临</h2>
               <p className="mt-2 text-[13px] leading-[1.9] text-[#d9d2c2]">
-                天色彻底暗下来，海浪声一阵比一阵近。夜晚固定消耗食物与淡水，身体状况也会在休息中恢复一点。
+                天色彻底暗下来，海浪声一阵比一阵近。夜晚固定消耗食物与淡水，身体状况也会在休息中恢复一点。撑过今夜就是 Day {state.day}。
               </p>
-              <p className="mt-2 text-[11px] text-[#8fb2c6]">夜间固定消耗：食物 -1，淡水 -1，体力 +3</p>
+              <p className="mt-2 text-[11px] text-[#8fb2c6]">夜间固定消耗：食物 -1，淡水 -1，体力 +4（报晓 +2）</p>
               <div className="mt-4 flex justify-end">
                 <button type="button" onClick={handleContinue} disabled={busy} className="pixel-btn pixel-btn-primary text-sm">
                   进入夜晚 ▶
@@ -253,7 +264,7 @@ export default function GamePage() {
               {atRouteChoice ? (
                 <section className="space-y-2">
                   <p className="px-1 text-[11px] tracking-[0.2em] text-muted">必须二选一，选定后不可回退</p>
-                  {ROUTE_CHOICES.map((choice, index) => (
+                  {routeChoices(state).map((choice, index) => (
                     <button
                       key={choice.route}
                       type="button"

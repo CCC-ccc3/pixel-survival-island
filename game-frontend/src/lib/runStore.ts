@@ -26,7 +26,8 @@ export function loadRun(): RunSnapshot | null {
   if (!raw) return null;
   try {
     const snapshot = JSON.parse(raw) as RunSnapshot;
-    if (!snapshot?.state || snapshot.state.version !== 1) return null;
+    // 旧版本存档（7 天剧本之前）直接丢弃，避免读进缺字段的状态
+    if (!snapshot?.state || snapshot.state.version !== 2) return null;
     return snapshot;
   } catch {
     return null;

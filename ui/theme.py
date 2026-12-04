@@ -8,7 +8,7 @@ import pygame
 
 # ---------------------------------------------------------------- 尺寸
 SCREEN_W, SCREEN_H = 1280, 720
-HUD_H = 88
+HUD_H = 96
 CARD_W, CARD_H = 384, 176
 
 # ---------------------------------------------------------------- 调色板
@@ -32,6 +32,23 @@ TONE_COLORS = {
     "bad": BAD,
     "neutral": NEUTRAL,
     "grim": GRIM,
+}
+
+# 每次选择之后的"结论"配色：成了 / 有得有失 / 没成 / 致命
+VERDICT_COLORS = {
+    "success": GOOD,
+    "mixed": ACCENT,
+    "fail": BAD,
+    "fatal": GRIM,
+    "neutral": (128, 150, 166),
+}
+
+VERDICT_LABEL = {
+    "success": "成了",
+    "mixed": "有得有失",
+    "fail": "没成",
+    "fatal": "致命",
+    "neutral": "提示",
 }
 
 # ---------------------------------------------------------------- 字体

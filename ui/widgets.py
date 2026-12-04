@@ -6,6 +6,9 @@ import os
 
 import pygame
 
+from game.roster import ABILITIES, MEMBERS, ability_key
+from game.state import CAPS, TOTAL_DAYS
+
 from . import theme
 
 ASSET_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
@@ -153,8 +156,86 @@ class RouteCard:
             by += 22
 
 
+class CrewCard:
+    """开局选人卡：一名候选队员，可点选/取消。"""
+
+    W, H = 372, 196
+
+    def __init__(self, rect, member_id, portrait, index):
+        self.rect = pygame.Rect(rect)
+        self.member = MEMBERS[member_id]
+        self.ability = ABILITIES[ability_key(member_id)]
+        self.portrait = portrait
+        self.index = index
+        self.selected = False
+        self.hover = False
+        self.appear = 0.0
+
+    def update(self, dt, mouse_pos):
+        self.appear = min(1.0, self.appear + dt * 3.0)
+        self.hover = self.rect.collidepoint(mouse_pos)
+
+    def hit(self, pos) -> bool:
+        return self.rect.collidepoint(pos)
+
+    def draw(self, surface):
+        x, y, w, h = self.rect
+        y += int((1 - theme.ease_out_cubic(self.appear)) * 16)
+        color = self.member["color"]
+
+        fill = (30, 40, 54) if (self.hover and not self.selected) else theme.PANEL
+        line = color if self.selected else (theme.PANEL_LINE if not self.hover else (96, 128, 148))
+        theme.panel(surface, (x, y, w, h), fill, line, radius=12, alpha=244, border=3 if self.selected else 2)
+
+        # 立绘：限宽 118，避免宽体角色压到右侧文字列
+        if self.portrait:
+            img = self.portrait
+            surface.blit(img, (x + 12 + (118 - img.get_width()) // 2, y + h - img.get_height() - 6))
+
+        # 名字 + 身份
+        nf = theme.font(22, bold=True)
+        theme.draw_text(surface, self.member["name"], nf, theme.TEXT, (x + 144, y + 14))
+        tf = theme.font(12)
+        theme.draw_text(surface, self.member["title"], tf, theme.TEXT_FAINT,
+                        (x + 148 + nf.size(self.member["name"])[0], y + 22), shadow=False)
+
+        # 能力条
+        ab = pygame.Rect(x + 142, y + 48, w - 158, 26)
+        theme.rounded_rect(surface, ab, (18, 24, 33), radius=7, alpha=230)
+        theme.rounded_rect(surface, (ab.x, ab.y, 4, ab.height), color, radius=2)
+        theme.draw_text(surface, self.ability["name"], theme.font(14, bold=True), color, (ab.x + 12, ab.y + 5), shadow=False)
+        brief = self.ability["brief"]
+        bf = theme.font(12)
+        while bf.size(brief)[0] > ab.width - 84 and len(brief) > 4:
+            brief = brief[:-2] + "…"
+        theme.draw_text(surface, brief, bf, theme.TEXT_DIM, (ab.x + 64, ab.y + 7), shadow=False)
+
+        # 性格一句
+        qf = theme.font(12)
+        lines = theme.wrap_text(self.member["tagline"], qf, w - 158)[:2]
+        qy = y + 84
+        for line in lines:
+            theme.draw_text(surface, line, qf, theme.TEXT_DIM, (x + 144, qy), shadow=False)
+            qy += 17
+
+        # 语音：按可用宽度截断，避免顶到卡片右边
+        vf = theme.font(12)
+        voice = "「%s」" % self.member["voice"]
+        while vf.size(voice)[0] > w - 156 and len(voice) > 4:
+            voice = voice[:-2] + "」"
+        theme.draw_text(surface, voice, vf, theme.TEXT_FAINT, (x + 144, y + h - 30), shadow=False)
+
+        # 选中角标
+        if self.selected:
+            badge = pygame.Rect(x + w - 34, y + 12, 22, 22)
+            theme.rounded_rect(surface, badge, color, radius=11)
+            pygame.draw.lines(surface, (16, 20, 28), False,
+                              [(badge.x + 6, badge.centery), (badge.centerx - 1, badge.bottom - 7),
+                               (badge.right - 5, badge.y + 6)], 3)
+
+
 class HUD:
-    """顶部状态栏：天数、六项资源、主线、三个头像。"""
+    """顶部状态栏：天数、六项资源、主线进度、队伍（含能力标签）。"""
 
     CHIPS = [
         ("food", "食物"),
@@ -167,7 +248,7 @@ class HUD:
 
     def __init__(self):
         self.busts = {}
-        for cid in ("naiva", "nacha", "naifen"):
+        for cid in ("naiva",) + tuple(MEMBERS.keys()):
             path = os.path.join(ASSET_DIR, "chars", "%s-bust.png" % cid)
             if os.path.exists(path):
                 img = pygame.image.load(path).convert_alpha()
@@ -181,9 +262,11 @@ class HUD:
             return theme.BAD if value <= 20 else theme.NEUTRAL
         if key in ("food", "water"):
             return theme.BAD if value <= 1 else theme.TEXT
+        if key == "stamina":
+            return theme.BAD if value <= 2 else theme.TEXT
         return theme.TEXT
 
-    def draw(self, surface, state, phase_text):
+    def draw(self, surface, state, phase_text, day_override=None):
         bar = pygame.Surface((theme.SCREEN_W, theme.HUD_H), pygame.SRCALPHA)
         bar.fill((10, 15, 22, 218))
         pygame.draw.line(bar, (52, 76, 92, 220), (0, theme.HUD_H - 1), (theme.SCREEN_W, theme.HUD_H - 1), 1)
@@ -191,9 +274,10 @@ class HUD:
 
         # 天数
         df = theme.font(30, bold=True)
-        theme.draw_text(surface, "DAY %d" % min(state.day, 5), df, theme.ACCENT, (22, 14))
+        shown_day = day_override or state.day
+        theme.draw_text(surface, "DAY %d" % min(shown_day, TOTAL_DAYS), df, theme.ACCENT, (22, 12))
         sf = theme.font(15)
-        theme.draw_text(surface, "/ 5", sf, theme.TEXT_FAINT, (116, 27))
+        theme.draw_text(surface, "/ %d" % TOTAL_DAYS, sf, theme.TEXT_FAINT, (132, 25))
         theme.draw_text(surface, phase_text, sf, theme.TEXT_DIM, (22, 54))
 
         # 资源
@@ -201,58 +285,65 @@ class HUD:
             "food": state.food, "water": state.water, "stamina": state.stamina,
             "bandage": state.bandage, "morale": state.morale, "hp": state.hp,
         }
-        x = 186
+        x = 170
         vf = theme.font(22, bold=True)
         lf = theme.font(12)
-        caps = {"food": 20, "water": 20, "stamina": 15, "bandage": 10, "morale": 100, "hp": 10}
         for key, label in self.CHIPS:
             value = values[key]
-            cap = caps[key]
+            cap = CAPS[key]
             color = self._chip_color(key, value, cap)
-            theme.rounded_rect(surface, (x, 12, 104, 60), (21, 29, 40), radius=9, alpha=228)
-            theme.draw_icon(surface, key, (x + 10, 24, 18, 18), theme.ACCENT_DIM)
-            theme.draw_text(surface, str(value), vf, color, (x + 34, 18))
-            theme.draw_text(surface, label, lf, theme.TEXT_FAINT, (x + 35, 44), shadow=False)
+            theme.rounded_rect(surface, (x, 12, 100, 58), (21, 29, 40), radius=9, alpha=228)
+            theme.draw_icon(surface, key, (x + 10, 23, 18, 18), theme.ACCENT_DIM)
+            theme.draw_text(surface, str(value), vf, color, (x + 34, 16))
+            theme.draw_text(surface, label, lf, theme.TEXT_FAINT, (x + 35, 42), shadow=False)
             ratio = max(0.0, min(1.0, value / cap))
-            pygame.draw.rect(surface, (34, 44, 58), (x + 8, 66, 88, 3), border_radius=2)
-            pygame.draw.rect(surface, color, (x + 8, 66, int(88 * ratio), 3), border_radius=2)
-            x += 112
+            pygame.draw.rect(surface, (34, 44, 58), (x + 8, 63, 84, 3), border_radius=2)
+            pygame.draw.rect(surface, color, (x + 8, 63, int(84 * ratio), 3), border_radius=2)
+            x += 106
 
         # 主线徽章
-        badge = pygame.Rect(866, 18, 166, 50)
+        badge = pygame.Rect(812, 16, 160, 52)
         route = state.route
         color = theme.NEUTRAL if route else theme.TEXT_FAINT
         text = {"signal": "求救信号线", "raft": "自制木筏线"}.get(route, "路线未定")
         theme.rounded_rect(surface, badge, (21, 29, 40), radius=9, alpha=225)
-        theme.rounded_rect(surface, (badge.x + 10, badge.y + 12, 6, 24), color, radius=3)
+        theme.rounded_rect(surface, (badge.x + 10, badge.y + 13, 6, 24), color, radius=3)
         bf = theme.font(17, bold=True)
-        theme.draw_text(surface, text, bf, color, (badge.x + 26, badge.y + 8))
+        theme.draw_text(surface, text, bf, color, (badge.x + 26, badge.y + 7))
         if route == "signal":
-            extra = "信号 %d/1" % state.signal_progress
+            extra = "装置 %d/2%s" % (state.signal_progress, " · 已加固" if state.signal_stable else "")
         elif route == "raft":
-            extra = "木筏 %d/2" % state.raft_progress
+            extra = "木筏 %d/3%s" % (state.raft_progress, " · 已加固" if state.raft_reinforced else "")
         else:
-            extra = "Day3 决定"
-        theme.draw_text(surface, extra, lf, theme.TEXT_FAINT, (badge.x + 27, badge.y + 30))
+            extra = "Day 3 决定"
+        theme.draw_text(surface, extra, lf, theme.TEXT_FAINT, (badge.x + 27, badge.y + 32))
 
-        # 头像
-        bx = 1046
-        for cid in ("naiva", "nacha", "naifen"):
-            frame = pygame.Rect(bx, 16, 56, 56)
-            theme.rounded_rect(surface, frame, (21, 29, 40), radius=10, alpha=228)
+        # 队伍：奶娃 + 两名队员，头像下面挂能力名
+        bx = 984
+        for cid in ["naiva"] + list(state.members)[:2]:
+            frame = pygame.Rect(bx, 10, 52, 52)
+            theme.rounded_rect(surface, frame, (21, 29, 40), radius=9, alpha=228)
             img = self.busts.get(cid)
             if img:
-                dim = state.morale <= 25
-                if dim:
+                if state.morale <= 25:
                     img = img.copy()
                     img.fill((150, 150, 150, 255), special_flags=pygame.BLEND_RGBA_MULT)
-                surface.blit(img, (bx + 2, 18))
-            bx += 62
+                surface.blit(img, (bx + 1, 11))
+            pygame.draw.rect(surface, MEMBERS[cid]["color"] if cid in MEMBERS else theme.ACCENT, frame, 2, border_radius=9)
 
-        # 背包（木材 / 藤蔓 / 镜面）：放在左侧日期下方，避开右侧太阳
+            if cid == "naiva":
+                tag, tcolor = "队长", theme.ACCENT
+            else:
+                key = ability_key(cid)
+                tag, tcolor = ABILITIES[key]["name"], MEMBERS[cid]["color"]
+            tf = theme.font(11, bold=True)
+            theme.draw_text(surface, tag, tf, tcolor, (bx + 26 - tf.size(tag)[0] // 2, 66), shadow=False)
+            bx += 74
+
+        # 背包（木材 / 藤蔓 / 镜面）
         inv = [("wood", "木材", state.wood), ("vine", "藤蔓", state.vine), ("mirror", "镜面", state.mirror)]
         ix = 24
-        iy = 168
+        iy = 176
         small = theme.font(15, bold=True)
         tiny = theme.font(12)
         for key, label, value in inv:

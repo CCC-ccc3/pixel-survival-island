@@ -1,8 +1,13 @@
-"""剧情弹窗：插图 + 文字 + 打字机 + 淡入淡出。
+"""剧情弹窗：结论条 + 插图 + 文字 + 后果清单，带淡入淡出与打字机。
 
-淡入：0.30s 透明度 0→255，同时整体上浮 18px；
-淡出：0.22s 透明度 →0 再回收。
-长文本自动分页，点击/空格先补完本页文字，再翻页，最后一页关闭。
+布局（相对 DIALOG_RECT）：
+    y+20   标题 + 天数
+    y+66   结论条：成了 / 有得有失 / 没成 / 致命 + 一句话结果
+    y+112  左：插图        右：正文（打字机、分页）
+    y+392  左：结果与代价   右：数值变化 chips
+
+淡入 0.30s 透明度 0→255 且整体上浮 18px；淡出 0.22s。
+长文本自动分页，点击/空格先补完本页，再翻页，最后一页关闭。
 """
 
 from __future__ import annotations
@@ -11,15 +16,16 @@ import pygame
 
 from . import theme
 
-DIALOG_RECT = pygame.Rect(96, 86, 1088, 520)
-ILLUSTR_RECT = pygame.Rect(122, 176, 480, 300)
-TEXT_RECT = pygame.Rect(632, 176, 520, 330)
-NOTES_RECT = pygame.Rect(122, 486, 480, 44)
+DIALOG_RECT = pygame.Rect(88, 56, 1104, 576)
+ILLUSTR_RECT = pygame.Rect(112, 168, 480, 300)
+TEXT_RECT = pygame.Rect(620, 168, 540, 300)
+NOTES_RECT = pygame.Rect(112, 490, 480, 86)
+DELTA_RECT = pygame.Rect(620, 502, 540, 62)
 
 FADE_IN = 0.30
 FADE_OUT = 0.22
 CHARS_PER_SEC = 46.0
-LINE_H = 34
+LINE_H = 32
 
 
 class StoryDialog:
@@ -181,42 +187,82 @@ class StoryDialog:
         tone = theme.TONE_COLORS.get(scene.tone, theme.NEUTRAL)
 
         # 左侧竖色条 + 标题
-        pygame.draw.rect(layer, tone, (rect.x + 24, rect.y + 26, 5, 34), border_radius=3)
-        theme.draw_text(layer, scene.title, theme.font(27, bold=True), theme.TEXT, (rect.x + 40, rect.y + 24))
-        sub = "Day %d" % scene.day
-        theme.draw_text(layer, sub, theme.font(15), theme.TEXT_FAINT, (rect.right - 84, rect.y + 34))
-        pygame.draw.line(layer, (52, 74, 90), (rect.x + 26, rect.y + 76), (rect.right - 26, rect.y + 76), 1)
+        pygame.draw.rect(layer, tone, (rect.x + 22, rect.y + 20, 5, 34), border_radius=3)
+        title = scene.title
+        tf = theme.font(28, bold=True)
+        while tf.size(title)[0] > rect.width - 240 and len(title) > 6:
+            title = title[:-2] + "…"
+        theme.draw_text(layer, title, tf, theme.TEXT, (rect.x + 38, rect.y + 18))
+        theme.draw_text(layer, "Day %d / 7" % scene.day, theme.font(14), theme.TEXT_FAINT,
+                        (rect.right - 108, rect.y + 30))
 
-        # 插图 + 像素风描边
-        ill_rect = ILLUSTR_RECT.move(0, offset)
+        self._draw_verdict(layer, rect)
+        self._draw_illustration(layer, rect, tone)
+        self._draw_notes(layer, rect)
+        self._draw_text(layer, rect)
+        self._draw_deltas(layer, rect)
+        self._draw_footer(layer, rect)
+
+    def _draw_verdict(self, layer, rect) -> None:
+        scene = self.scene
+        level = getattr(scene, "verdict", "neutral") or "neutral"
+        color = theme.VERDICT_COLORS.get(level, theme.VERDICT_COLORS["neutral"])
+        label = theme.VERDICT_LABEL.get(level, "提示")
+
+        strip = pygame.Rect(rect.x + 24, rect.y + 66, rect.width - 48, 36)
+        theme.rounded_rect(layer, strip, (16, 22, 30), radius=9, alpha=225)
+        theme.rounded_rect(layer, (strip.x, strip.y, 5, strip.height), color, radius=2)
+
+        lf = theme.font(15, bold=True)
+        theme.draw_text(layer, label, lf, color, (strip.x + 16, strip.y + 9), shadow=False)
+        theme.draw_text(layer, "·", lf, theme.TEXT_FAINT, (strip.x + 16 + lf.size(label)[0] + 6, strip.y + 9), shadow=False)
+
+        hf = theme.font(17)
+        x = strip.x + 16 + lf.size(label)[0] + 22
+        head = getattr(scene, "headline", "") or ""
+        if not head:
+            head = scene.notes[0] if scene.notes else ""
+        max_w = strip.right - 18 - x
+        while hf.size(head)[0] > max_w and len(head) > 4:
+            head = head[:-2] + "…"
+        theme.draw_text(layer, head, hf, (214, 224, 230), (x, strip.y + 7), shadow=False)
+
+    def _draw_illustration(self, layer, rect, tone) -> None:
+        ill_rect = ILLUSTR_RECT.move(0, rect.y - DIALOG_RECT.y)
         pygame.draw.rect(layer, (12, 17, 24), ill_rect.inflate(8, 8), border_radius=4)
-        ill = self.illustrations.get(scene.illust, ILLUSTR_RECT.size)
+        ill = self.illustrations.get(self.scene.illust, ILLUSTR_RECT.size)
         layer.blit(ill, ill_rect.topleft)
+
+        # 底部压暗，压住像素图下缘，让边框更稳
+        shade = pygame.Surface((ill_rect.width, 46), pygame.SRCALPHA)
+        for i in range(46):
+            shade.fill((8, 12, 18, int(70 * (i / 46.0))), (0, i, ill_rect.width, 1))
+        layer.blit(shade, (ill_rect.x, ill_rect.bottom - 46))
+
         pygame.draw.rect(layer, (58, 82, 98), ill_rect.inflate(8, 8), 2, border_radius=4)
-        # 四角装饰
         for cx, cy in ((ill_rect.left - 4, ill_rect.top - 4), (ill_rect.right + 4, ill_rect.top - 4),
                        (ill_rect.left - 4, ill_rect.bottom + 4), (ill_rect.right + 4, ill_rect.bottom + 4)):
             pygame.draw.rect(layer, tone, (cx - 3, cy - 3, 7, 7))
 
-        self._draw_deltas(layer, rect)
-        self._draw_text(layer, rect)
-        self._draw_footer(layer, rect)
+    def _draw_notes(self, layer, rect) -> None:
+        notes = [n for n in self.scene.notes if n]
+        if not notes:
+            return
+        nr = NOTES_RECT.move(0, rect.y - DIALOG_RECT.y)
 
-    def _draw_deltas(self, layer, rect) -> None:
-        notes_rect = NOTES_RECT.move(0, rect.y - DIALOG_RECT.y)
-        f = theme.font(15)
-        x, y = notes_rect.x, notes_rect.y
-        for label, value in self.scene.deltas:
-            text = "%s %+d" % (label, value)
-            color = theme.GOOD if value > 0 else theme.BAD
-            w = f.size(text)[0] + 20
-            if x + w > notes_rect.right:
-                x = notes_rect.x
-                y += 30
-            theme.rounded_rect(layer, (x, y, w, 25), (22, 30, 40), radius=7, alpha=235)
-            pygame.draw.rect(layer, color, (x, y, 3, 25), border_radius=2)
-            theme.draw_text(layer, text, f, color, (x + 9, y + 4), shadow=False)
-            x += w + 8
+        theme.draw_text(layer, "结果与代价", theme.font(13, bold=True), theme.TEXT_FAINT,
+                        (nr.x, nr.y), shadow=False)
+        pygame.draw.line(layer, (44, 62, 76), (nr.x + 78, nr.y + 9), (nr.right, nr.y + 9), 1)
+
+        f = theme.font(14)
+        y = nr.y + 22
+        for note in notes[:4]:
+            color = theme.ACCENT if note.startswith("【") else (188, 200, 210)
+            for line in theme.wrap_text("· " + note, f, nr.width)[:2]:
+                if y + 19 > nr.bottom:
+                    return
+                theme.draw_text(layer, line, f, color, (nr.x, y), shadow=False)
+                y += 19
 
     def _draw_text(self, layer, rect) -> None:
         text_rect = TEXT_RECT.move(0, rect.y - DIALOG_RECT.y)
@@ -234,6 +280,38 @@ class StoryDialog:
                 theme.draw_text(layer, piece, f, (222, 230, 236), (text_rect.x, y), shadow=False)
             y += LINE_H
 
+    def _draw_deltas(self, layer, rect) -> None:
+        dr = DELTA_RECT.move(0, rect.y - DIALOG_RECT.y)
+        deltas = list(self.scene.deltas)
+        if not deltas:
+            return
+
+        # 紧跟正文下沿：正文短的时候不留一大片空白，长的时候再落到面板底部
+        lines = len(self.pages[self.page]) if self.pages else 1
+        flow_y = TEXT_RECT.y + lines * LINE_H + 26
+        top = min(flow_y, dr.y)
+        top = max(top, TEXT_RECT.y + 120)
+
+        pygame.draw.line(layer, (44, 62, 76), (dr.x, top - 26), (dr.right, top - 26), 1)
+        theme.draw_text(layer, "数值变化", theme.font(13, bold=True), theme.TEXT_FAINT,
+                        (dr.x, top - 20), shadow=False)
+
+        f = theme.font(15)
+        x, y = dr.x, top
+        for label, value in deltas:
+            text = "%s %+d" % (label, value)
+            color = theme.GOOD if value > 0 else theme.BAD
+            w = f.size(text)[0] + 22
+            if x + w > dr.right:
+                x = dr.x
+                y += 30
+                if y > dr.bottom + 40:
+                    return
+            theme.rounded_rect(layer, (x, y, w, 25), (22, 30, 40), radius=7, alpha=235)
+            pygame.draw.rect(layer, color, (x, y, 3, 25), border_radius=2)
+            theme.draw_text(layer, text, f, color, (x + 10, y + 4), shadow=False)
+            x += w + 8
+
     def _draw_footer(self, layer, rect) -> None:
         f = theme.font(14)
         page_text = "%d / %d" % (self.page + 1, len(self.pages))
@@ -243,9 +321,11 @@ class StoryDialog:
         if done:
             label = "点击 / 空格 继续" if self.page < len(self.pages) - 1 else "点击 / 空格 关闭"
             color = theme.TEXT_DIM if int(self.blink * 2) % 2 == 0 else theme.TEXT_FAINT
-            theme.draw_text(layer, label, f, color, (TEXT_RECT.x, rect.bottom - 32), shadow=False)
+            tx = TEXT_RECT.x
+            ty = rect.bottom - 32
+            theme.draw_text(layer, label, f, color, (tx, ty), shadow=False)
             if int(self.blink * 2) % 2 == 0:
-                ax = TEXT_RECT.x + f.size(label)[0] + 12
-                pygame.draw.polygon(layer, theme.ACCENT, [(ax, rect.bottom - 26), (ax + 10, rect.bottom - 26), (ax + 5, rect.bottom - 18)])
+                ax = tx + f.size(label)[0] + 12
+                pygame.draw.polygon(layer, theme.ACCENT, [(ax, ty + 6), (ax + 10, ty + 6), (ax + 5, ty + 14)])
         else:
             theme.draw_text(layer, "…", f, theme.TEXT_FAINT, (TEXT_RECT.x, rect.bottom - 32), shadow=False)

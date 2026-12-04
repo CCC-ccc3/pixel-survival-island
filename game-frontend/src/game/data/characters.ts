@@ -1,5 +1,9 @@
+import { MEMBERS, MEMBER_BY_ID, ABILITIES, type MemberId } from './roster';
+
+export type CharacterId = 'naiva' | MemberId;
+
 export interface Character {
-  id: 'naiva' | 'naifen' | 'nacha';
+  id: CharacterId;
   name: string;
   role: string;
   /** 全身立绘（透明背景，竖版） */
@@ -14,43 +18,48 @@ export interface Character {
 
 /**
  * 人物图片资产：把同名 PNG 放进 public/images/characters/ 即可替换，代码不用改。
- * 要求：透明背景、竖版全身像、三张高度一致（默认 900px 高），
+ * 要求：透明背景、竖版全身像、七张高度一致（默认 900px 高），
  * 背景必须真透明（不能是烘焙进 JPG 的棋盘格），否则深色面板上会露出白底。
  * 换上新的原始素材后可用 `node scripts/prepare-characters.mjs <src.jpg> <name>` 自动抠图。
+ *
+ * 主角奶娃固定在场且没有特殊能力；其余 6 人是候选队员，开局选 2 个。
  */
-export const CHARACTERS: Character[] = [
-  {
-    id: 'naiva',
-    name: '奶娃',
-    role: '队长 / 玩家',
-    image: '/images/characters/naiva.png',
-    bust: '/images/characters/naiva-bust.png',
-    tagline: '所有抉择由你做出',
-    traits: ['没有专属技能', '每一次选择都决定所有人的生死与信任'],
-    glow: '#f2cf5b',
-  },
-  {
-    id: 'naifen',
-    name: '奶粉',
-    role: '队员一',
-    image: '/images/characters/naifen.png',
-    bust: '/images/characters/naifen-bust.png',
-    tagline: '动手能力强，但胆子不大',
-    traits: ['擅长收集物资、加工材料、搭建物件', '撞见野兽、受伤遇险时容易慌乱'],
-    glow: '#f0a9b4',
-  },
-  {
-    id: 'nacha',
-    name: '奶察',
-    role: '队员二',
-    image: '/images/characters/nacha.png',
-    bust: '/images/characters/nacha-bust.png',
-    tagline: '观察敏锐，抗压很差',
-    traits: ['懂基础包扎急救，心思细腻谨慎', '接连遭遇坏事时士气掉得更快'],
-    glow: '#6fa8d6',
-  },
-];
 
-export const CHARACTER_BY_ID = Object.fromEntries(
-  CHARACTERS.map((character) => [character.id, character]),
-) as Record<Character['id'], Character>;
+/** 主角：没有被动，唯一的"能力"是拍板 */
+export const LEADER: Character = {
+  id: 'naiva',
+  name: '奶娃',
+  role: '队长 / 玩家',
+  image: '/images/characters/naiva.png',
+  bust: '/images/characters/naiva-bust.png',
+  tagline: '所有抉择由你做出',
+  traits: ['没有专属能力', '每一次选择都决定所有人的生死与信任'],
+  glow: '#f2cf5b',
+};
+
+/** 6 名候选队员：角色信息取自 roster，图片按 id 拼路径 */
+export const CANDIDATES: Character[] = MEMBERS.map((member) => {
+  const ability = ABILITIES[member.ability];
+  return {
+    id: member.id,
+    name: member.name,
+    role: `${member.title} / ${ability.name}`,
+    image: `/images/characters/${member.id}.png`,
+    bust: `/images/characters/${member.id}-bust.png`,
+    tagline: member.tagline,
+    traits: [ability.brief, member.voice],
+    glow: member.color,
+  };
+});
+
+export const CHARACTERS: Character[] = [LEADER, ...CANDIDATES];
+
+export const CHARACTER_BY_ID = Object.fromEntries(CHARACTERS.map((item) => [item.id, item])) as Record<
+  CharacterId,
+  Character
+>;
+
+/** 按当前队伍拼出「队长 + 两名队员」的展示列表 */
+export function crewOf(members: MemberId[]): Character[] {
+  return [LEADER, ...members.map((id) => CHARACTER_BY_ID[MEMBER_BY_ID[id].id])];
+}

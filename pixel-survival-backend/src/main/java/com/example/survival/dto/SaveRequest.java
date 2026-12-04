@@ -19,8 +19,8 @@ import javax.validation.constraints.Size;
 public class SaveRequest {
 
     @NotNull(message = "day 不能为空")
-    @Min(value = 1, message = "day 范围为 1–5")
-    @Max(value = 5, message = "day 范围为 1–5")
+    @Min(value = 1, message = "day 范围为 1–7")
+    @Max(value = 7, message = "day 范围为 1–7")
     private Integer day;
 
     @NotBlank(message = "phase 不能为空")
