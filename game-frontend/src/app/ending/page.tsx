@@ -6,6 +6,7 @@ import CharacterAvatar from '@/components/CharacterAvatar';
 import PixelIcon from '@/components/PixelIcon';
 import PixelBackdrop from '@/components/PixelBackdrop';
 import { ENDING_ILLUST } from '@/game/data/illusts';
+import { asset } from '@/lib/asset';
 import { crewOf } from '@/game/data/characters';
 import { ROUTE_LABEL } from '@/game/data/days';
 import { describeEnding } from '@/game/engine';
@@ -77,7 +78,7 @@ export default function EndingPage() {
         <div className="relative h-44 w-full overflow-hidden border-b-2 border-line-soft bg-[#0a1119] sm:h-56">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={`/images/illust/${illust}.png`}
+            src={asset(`/images/illust/${illust}.png`)}
             alt=""
             className="h-full w-full object-cover"
             style={{ imageRendering: 'pixelated', filter: 'brightness(1.55) contrast(1.08) saturate(1.05)' }}

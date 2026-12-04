@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Scene } from '@/game/engine';
 import type { Delta, Verdict } from '@/game/state';
+import { asset } from '@/lib/asset';
 
 const CHARS_PER_PAGE = 170;
 /** 46 字/秒 ≈ 每 22ms 一个字 */
@@ -212,7 +213,7 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
               {/* 像素图用原生 img，保留最近邻放大的颗粒感 */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={`/images/illust/${scene.illust}.png`}
+                src={asset(`/images/illust/${scene.illust}.png`)}
                 alt=""
                 className="h-full w-full object-cover"
                 style={{ imageRendering: 'pixelated' }}

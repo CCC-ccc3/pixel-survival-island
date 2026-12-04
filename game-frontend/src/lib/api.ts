@@ -69,6 +69,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new BackendUnavailable();
   }
 
+  // 静态托管（GitHub Pages 等）没有 /api 路由，错误响应是 HTML 页面而不是 JSON；
+  // 这种情况按「后端不可达」处理，交给下面的本地演示后端兜底，而不是抛 404。
+  const contentType = response.headers.get('content-type') ?? '';
+  if (!response.ok && !contentType.includes('application/json')) {
+    throw new BackendUnavailable();
+  }
+
   const text = await response.text();
   let data: unknown = null;
   if (text) {

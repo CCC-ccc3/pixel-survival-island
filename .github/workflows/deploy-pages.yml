@@ -1,0 +1,63 @@
+name: Deploy game to GitHub Pages
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: game-frontend/package-lock.json
+
+      # 静态站点没有 Node 运行时，Route Handler 无法导出。
+      # 在线版由前端自动降级到浏览器本地存档（见 src/lib/api.ts）。
+      - name: 移除仅服务端可用的 API 代理
+        working-directory: game-frontend
+        run: rm -rf src/app/api
+
+      - name: 安装依赖
+        working-directory: game-frontend
+        run: npm ci
+
+      - name: 构建静态站点
+        working-directory: game-frontend
+        env:
+          STATIC_EXPORT: "1"
+          NEXT_PUBLIC_BASE_PATH: /pixel-survival-island
+        run: npm run build
+
+      - name: 关闭 Jekyll 处理（下划线开头的资源才不会被吞掉）
+        run: touch game-frontend/out/.nojekyll
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: game-frontend/out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

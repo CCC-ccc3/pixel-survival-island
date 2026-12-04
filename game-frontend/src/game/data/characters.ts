@@ -1,4 +1,5 @@
 import { MEMBERS, MEMBER_BY_ID, ABILITIES, type MemberId } from './roster';
+import { asset } from '@/lib/asset';
 
 export type CharacterId = 'naiva' | MemberId;
 
@@ -30,8 +31,8 @@ export const LEADER: Character = {
   id: 'naiva',
   name: '奶娃',
   role: '队长 / 玩家',
-  image: '/images/characters/naiva.png',
-  bust: '/images/characters/naiva-bust.png',
+  image: asset('/images/characters/naiva.png'),
+  bust: asset('/images/characters/naiva-bust.png'),
   tagline: '所有抉择由你做出',
   traits: ['没有专属能力', '每一次选择都决定所有人的生死与信任'],
   glow: '#f2cf5b',
@@ -44,8 +45,8 @@ export const CANDIDATES: Character[] = MEMBERS.map((member) => {
     id: member.id,
     name: member.name,
     role: `${member.title} / ${ability.name}`,
-    image: `/images/characters/${member.id}.png`,
-    bust: `/images/characters/${member.id}-bust.png`,
+    image: asset(`/images/characters/${member.id}.png`),
+    bust: asset(`/images/characters/${member.id}-bust.png`),
     tagline: member.tagline,
     traits: [ability.brief, member.voice],
     glow: member.color,

@@ -1,5 +1,7 @@
 'use client';
 
+import { asset } from '@/lib/asset';
+
 /**
  * 像素背景：白天 / 夜晚 / 风暴三态，交叉淡入切换。
  *
@@ -14,9 +16,9 @@
 export type Weather = 'day' | 'night' | 'storm';
 
 const BG: Record<Weather, string> = {
-  day: '/images/bg/day.png',
-  night: '/images/bg/night.png',
-  storm: '/images/bg/storm.png',
+  day: asset('/images/bg/day.png'),
+  night: asset('/images/bg/night.png'),
+  storm: asset('/images/bg/storm.png'),
 };
 
 /** 确定性伪随机：同一个 index 永远得到同一个值，避免 SSR/CSR 不一致 */
