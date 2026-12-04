@@ -8,6 +8,8 @@ import ActionCard from '@/components/ActionCard';
 import EventLog from '@/components/EventLog';
 import SaveButton from '@/components/SaveButton';
 import PixelIcon from '@/components/PixelIcon';
+import PixelBackdrop, { type Weather } from '@/components/PixelBackdrop';
+import StoryDialog from '@/components/StoryDialog';
 import { CHARACTERS } from '@/game/data/characters';
 import { DAY_META, ROUTE_LABEL, dayIntro } from '@/game/data/days';
 import {
@@ -20,50 +22,35 @@ import {
   type Scene,
   type StepResult,
 } from '@/game/engine';
-import type { Delta, GameState } from '@/game/state';
+import type { GameState } from '@/game/state';
 import { loadRun, saveRun } from '@/lib/runStore';
 import { isDemoMode, saveGame } from '@/lib/api';
 import { hasSession } from '@/lib/auth';
 
-function DeltaChips({ deltas }: { deltas: Delta[] }) {
-  if (deltas.length === 0) return null;
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {deltas.map((delta) => {
-        const positive = delta.value > 0;
-        return (
-          <span
-            key={delta.label}
-            className="border-2 px-1.5 py-0.5 text-[11px] font-bold tabular-nums"
-            style={{
-              color: positive ? '#6fbf73' : '#e0574c',
-              borderColor: positive ? '#2f4a33' : '#4a2b29',
-              backgroundColor: positive ? 'rgba(111,191,115,0.08)' : 'rgba(224,87,76,0.08)',
-            }}
-          >
-            {delta.label} {positive ? `+${delta.value}` : delta.value}
-          </span>
-        );
-      })}
-    </div>
-  );
+/** 背景三态：白天 / 夜晚 / 风暴。与桌面像素版的触发规则一致 */
+function weatherOf(state: GameState, sceneKind: string | null, endingId: string | null): Weather {
+  if (sceneKind === 'ending') {
+    return endingId === 'rescue' || endingId === 'raft_escape' ? 'day' : 'storm';
+  }
+  if (sceneKind === 'night' || state.phase === 'night') return 'night';
+  return state.day >= 4 ? 'storm' : 'day';
 }
-
-const TONE_BORDER: Record<Scene['tone'], string> = {
-  good: '#3f6b46',
-  bad: '#6b3a35',
-  grim: '#6b3a35',
-  neutral: '#2b3f52',
-};
 
 export default function GamePage() {
   const router = useRouter();
   const [state, setState] = useState<GameState | null>(null);
   const [scene, setScene] = useState<Scene | null>(null);
+  const [sceneSeq, setSceneSeq] = useState(0);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [demo, setDemo] = useState(false);
   const [ready, setReady] = useState(false);
+
+  // 有像素背景时压淡全局氛围层，否则整幅画会发灰
+  useEffect(() => {
+    document.body.classList.add('backdrop-on');
+    return () => document.body.classList.remove('backdrop-on');
+  }, []);
 
   useEffect(() => {
     if (!hasSession()) {
@@ -81,6 +68,7 @@ export default function GamePage() {
     }
     setState(snapshot.state);
     setScene(snapshot.scene);
+    setSceneSeq(1);
     setDemo(isDemoMode());
     setReady(true);
   }, [router]);
@@ -99,6 +87,7 @@ export default function GamePage() {
   const apply = useCallback((result: StepResult) => {
     setState(result.state);
     setScene(result.scene);
+    setSceneSeq((value) => value + 1);
     saveRun(result.state, result.scene);
   }, []);
 
@@ -174,9 +163,12 @@ export default function GamePage() {
 
   const continueLabel =
     state.phase === 'ending' ? '查看结局' : state.phase === 'night' ? '进入夜晚' : `继续 · Day ${state.day}`;
+  const weather = weatherOf(state, scene?.kind ?? null, state.endingId ?? null);
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-3 py-4 sm:px-4 lg:px-8">
+    <>
+      <PixelBackdrop weather={weather} />
+      <main className="mx-auto w-full max-w-6xl px-3 py-4 sm:px-4 lg:px-8">
       {/* 顶部信息条 */}
       <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
@@ -223,50 +215,7 @@ export default function GamePage() {
 
         {/* 右：剧情 / 行动 */}
         <section className="space-y-3">
-          {scene ? (
-            <article
-              className="pixel-panel p-4 sm:p-5"
-              style={{ borderColor: TONE_BORDER[scene.tone] }}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <h2 className="text-lg font-black tracking-wider text-sand">{scene.title}</h2>
-                <span className="pixel-tag shrink-0">
-                  {scene.kind === 'night' ? '夜晚结算' : scene.kind === 'ending' ? '本局结束' : scene.kind === 'route' ? '路线锁定' : '白天行动'}
-                </span>
-              </div>
-
-              <div className="mt-3 space-y-2.5">
-                {scene.paragraphs.map((paragraph, index) => (
-                  <p key={index} className="whitespace-pre-line text-[13px] leading-[1.9] text-[#d9d2c2]">
-                    {paragraph}
-                  </p>
-                ))}
-              </div>
-
-              {scene.deltas.length > 0 && (
-                <div className="mt-4 border-t-2 border-line-soft pt-3">
-                  <p className="mb-1.5 text-[10px] tracking-[0.2em] text-muted">资源变动</p>
-                  <DeltaChips deltas={scene.deltas} />
-                </div>
-              )}
-
-              {scene.notes.length > 0 && (
-                <ul className="mt-2 space-y-0.5">
-                  {scene.notes.map((note, index) => (
-                    <li key={index} className="text-[11px] text-[#8fb2c6]">
-                      · {note}
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              <div className="mt-4 flex justify-end">
-                <button type="button" onClick={handleContinue} disabled={busy} className="pixel-btn pixel-btn-primary text-sm">
-                  {continueLabel} ▶
-                </button>
-              </div>
-            </article>
-          ) : atFinalJudge ? (
+          {scene ? null : atFinalJudge ? (
             <article className="pixel-panel p-5">
               <h2 className="text-lg font-black tracking-wider text-sand">风暴降临</h2>
               <p className="mt-2 whitespace-pre-line text-[13px] leading-[1.9] text-[#d9d2c2]">
@@ -348,6 +297,18 @@ export default function GamePage() {
           <EventLog entries={state.log} />
         </section>
       </div>
-    </main>
+      </main>
+
+      {scene && (
+        <StoryDialog
+          key={sceneSeq}
+          scene={scene}
+          onContinue={handleContinue}
+          continueLabel={continueLabel}
+          busy={busy}
+          footnote={state.phase === 'night' ? '点击 / 空格 进入夜晚' : undefined}
+        />
+      )}
+    </>
   );
 }

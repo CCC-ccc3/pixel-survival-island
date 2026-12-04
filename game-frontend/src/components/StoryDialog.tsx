@@ -1,0 +1,257 @@
+'use client';
+
+/**
+ * 剧情弹窗：淡入淡出 + 上浮 + 打字机 + 分页。
+ *
+ * 对齐桌面像素版 `ui/dialog.py` 的观感：
+ *   - 淡入 300ms，透明度 0→1，整块从下方浮起 18px，背后遮罩同步变浓；
+ *   - 淡出 220ms 反向收缩，播完才通知父组件继续，避免上一幕闪一下就被下一幕盖掉；
+ *   - 正文 46 字/秒逐字显示，打完才允许翻页；打字过程中点一下直接出全文；
+ *   - 一页装满自动分页，底部提示「点击 / 空格 继续」。
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Scene } from '@/game/engine';
+import type { Delta } from '@/game/state';
+
+const CHARS_PER_PAGE = 170;
+/** 46 字/秒 ≈ 每 22ms 一个字 */
+const CHAR_INTERVAL_MS = 22;
+const FADE_OUT_MS = 220;
+
+const TONE_BORDER: Record<Scene['tone'], string> = {
+  good: '#3f6b46',
+  bad: '#6b3a35',
+  grim: '#6b3a35',
+  neutral: '#2b3f52',
+};
+
+const KIND_LABEL: Record<Scene['kind'], string> = {
+  action: '白天行动',
+  night: '夜晚结算',
+  route: '路线锁定',
+  ending: '本局结束',
+  system: '剧情',
+};
+
+/** 按段落切页：优先在段落边界断开，单段超长才硬切 */
+function paginate(paragraphs: string[], maxChars: number): string[] {
+  const pages: string[] = [];
+  let buffer = '';
+  const flush = () => {
+    if (buffer.trim()) pages.push(buffer.trim());
+    buffer = '';
+  };
+  for (const raw of paragraphs) {
+    const para = raw.trim();
+    if (!para) continue;
+    if (para.length > maxChars) {
+      flush();
+      for (let i = 0; i < para.length; i += maxChars) {
+        pages.push(para.slice(i, i + maxChars));
+      }
+      continue;
+    }
+    if (buffer.length + para.length + 2 > maxChars) flush();
+    buffer = buffer ? `${buffer}\n\n${para}` : para;
+  }
+  flush();
+  return pages.length > 0 ? pages : [''];
+}
+
+function DeltaChips({ deltas }: { deltas: Delta[] }) {
+  if (deltas.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {deltas.map((delta) => {
+        const positive = delta.value > 0;
+        return (
+          <span
+            key={delta.label}
+            className="border-2 px-1.5 py-0.5 text-[11px] font-bold tabular-nums"
+            style={{
+              color: positive ? '#6fbf73' : '#e0574c',
+              borderColor: positive ? '#2f4a33' : '#4a2b29',
+              backgroundColor: positive ? 'rgba(111,191,115,0.08)' : 'rgba(224,87,76,0.08)',
+            }}
+          >
+            {delta.label} {positive ? `+${delta.value}` : delta.value}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+interface StoryDialogProps {
+  scene: Scene;
+  /** 关闭动画播完后调用：由父组件决定是进夜晚、看结局，还是回到选择界面 */
+  onContinue: () => void;
+  continueLabel: string;
+  busy?: boolean;
+  /** 弹窗压住整屏时的额外提示（例如"终局判定"） */
+  footnote?: string;
+}
+
+export default function StoryDialog({ scene, onContinue, continueLabel, busy, footnote }: StoryDialogProps) {
+  const [phase, setPhase] = useState<'in' | 'out'>('in');
+  const [pageIndex, setPageIndex] = useState(0);
+  const [typed, setTyped] = useState(0);
+  const closingRef = useRef(false);
+
+  const pages = useMemo(() => paginate(scene.paragraphs, CHARS_PER_PAGE), [scene.paragraphs]);
+  const page = pages[Math.min(pageIndex, pages.length - 1)] ?? '';
+  const typing = typed < page.length;
+  const lastPage = pageIndex >= pages.length - 1;
+
+  // 换页时重新计时
+  useEffect(() => {
+    setPageIndex(0);
+    setTyped(0);
+  }, [scene]);
+
+  // 打字机：达到本页字数后自己停下
+  useEffect(() => {
+    let timer = 0;
+    timer = window.setInterval(() => {
+      setTyped((value) => {
+        if (value >= page.length) {
+          window.clearInterval(timer);
+          return value;
+        }
+        return value + 1;
+      });
+    }, CHAR_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [page, pageIndex]);
+
+  // 弹窗打开时锁住页面滚动
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, []);
+
+  const close = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    setPhase('out');
+    window.setTimeout(() => onContinue(), FADE_OUT_MS);
+  }, [onContinue]);
+
+  /** 空格 / 点击：打字中先出全文，否则翻页，最后一页则关闭 */
+  const advance = useCallback(() => {
+    if (closingRef.current || busy) return;
+    if (typing) {
+      setTyped(page.length);
+      return;
+    }
+    if (!lastPage) {
+      setPageIndex((value) => value + 1);
+      return;
+    }
+    close();
+  }, [busy, close, lastPage, page.length, typing]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === ' ' || event.key === 'Enter') {
+        event.preventDefault();
+        advance();
+      } else if (event.key === 'Escape') {
+        close();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [advance, close]);
+
+  return (
+    <div
+      className="story-layer fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
+      data-phase={phase}
+      role="dialog"
+      aria-modal="true"
+      aria-label={scene.title}
+    >
+      {/* 遮罩：浓度随弹窗一起变化，形成"剧情浮上来"的层次 */}
+      <div className="story-veil absolute inset-0 bg-[#06090e]/62 backdrop-blur-[1.5px]" data-phase={phase} onClick={advance} />
+
+      <div
+        className="story-dialog relative max-h-[92vh] w-full max-w-5xl overflow-y-auto border-2 bg-panel shadow-[0_0_0_2px_var(--color-ink),0_18px_0_0_rgba(0,0,0,0.45)]"
+        style={{ borderColor: TONE_BORDER[scene.tone] }}
+        data-phase={phase}
+      >
+        {/* 标题栏 */}
+        <div className="flex items-start justify-between gap-3 border-b-2 border-line-soft px-4 py-3 sm:px-5">
+          <div className="min-w-0">
+            <h2 className="truncate text-base font-black tracking-wider text-sand sm:text-lg">{scene.title}</h2>
+            <p className="text-[10px] tracking-[0.2em] text-muted">
+              Day {scene.day} · {KIND_LABEL[scene.kind]}
+            </p>
+          </div>
+          <span className="pixel-tag shrink-0">{pages.length > 1 ? `${pageIndex + 1} / ${pages.length}` : '剧情'}</span>
+        </div>
+
+        <div className="grid gap-0 sm:grid-cols-[minmax(0,44%)_minmax(0,1fr)]">
+          {/* 左：剧情插图 */}
+          <div className="relative border-b-2 border-line-soft sm:border-b-0 sm:border-r-2">
+            <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0a1119]">
+              {/* 像素图用原生 img，保留最近邻放大的颗粒感 */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`/images/illust/${scene.illust}.png`}
+                alt=""
+                className="h-full w-full object-cover"
+                style={{ imageRendering: 'pixelated' }}
+                draggable={false}
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0a1119]/55 via-transparent to-transparent" />
+            </div>
+            {scene.notes.length > 0 && (
+              <ul className="space-y-0.5 px-4 py-2.5">
+                {scene.notes.map((note, index) => (
+                  <li key={index} className="text-[11px] leading-relaxed text-[#8fb2c6]">
+                    · {note}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* 右：正文 + 数值变化 */}
+          <div className="flex min-h-[170px] flex-col px-4 py-3.5 sm:px-5">
+            <p className="whitespace-pre-line text-[13px] leading-[1.95] text-[#d9d2c2] sm:text-[14px]">
+              {page.slice(0, typed)}
+              {typing && <span className="story-caret" />}
+            </p>
+
+            {scene.deltas.length > 0 && (
+              <div className="mt-3 border-t-2 border-line-soft pt-2.5">
+                <p className="mb-1.5 text-[10px] tracking-[0.2em] text-muted">资源变动</p>
+                <DeltaChips deltas={scene.deltas} />
+              </div>
+            )}
+
+            <div className="mt-auto flex items-center justify-between gap-3 pt-3">
+              <button type="button" onClick={advance} className="text-[10px] tracking-[0.2em] text-muted hover:text-amber">
+                {typing ? '点击 / 空格 直接出全文' : lastPage ? footnote ?? '点击 / 空格 继续' : '点击 / 空格 下一段'}
+                {!typing && <span className="story-hint ml-1 inline-block">▶</span>}
+              </button>
+              <button
+                type="button"
+                onClick={advance}
+                disabled={busy}
+                className="pixel-btn pixel-btn-primary shrink-0 text-xs sm:text-sm"
+              >
+                {typing ? '跳过打字' : continueLabel} ▶
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

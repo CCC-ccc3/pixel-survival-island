@@ -66,16 +66,28 @@ await shot('02-game-day1');
 
 console.log('4) 依次推进白天与夜晚');
 let steps = 0;
-while (steps < 40) {
+let sceneShot = false;
+while (steps < 60) {
   steps += 1;
   const url = page.url();
   if (url.includes('/ending')) break;
 
+  // 剧情弹窗优先：第一次点跳过打字，第二次点关闭/进入夜晚/查看结局
+  const dialog = page.locator('[role="dialog"]');
+  if ((await dialog.count()) > 0) {
+    if (!sceneShot) {
+      await shot('03-scene');
+      sceneShot = true;
+    }
+    await dialog.locator('button.pixel-btn-primary').first().click();
+    await page.waitForTimeout(420);
+    continue;
+  }
+
   const continueBtn = page.locator('button:visible:not([disabled])', { hasText: /继续|进入夜晚|查看结局|进入终局判定/ }).first();
   if ((await continueBtn.count()) > 0 && (await continueBtn.isEnabled())) {
     await continueBtn.click();
-    await page.waitForTimeout(320);
-    if (steps === 2) await shot('03-scene');
+    await page.waitForTimeout(420);
     continue;
   }
 

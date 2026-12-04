@@ -12,6 +12,8 @@
 | 后端单测（JUnit + Mockito） | 8 | 8 | 0 | 0 | JDK 8 实跑 |
 | 接口集成测试（MockMvc + H2） | 8 | 8 | 0 | 0 | 注册/鉴权/存档/校验全链路 |
 | 真实进程联调 | 6 | 6 | 0 | 0 | `java -jar` 起 Tomcat，前端走 3000 → 8080 真实请求 |
+| 像素视觉验收（Playwright） | 3 | 3 | 0 | 0 | 三态背景 + 弹窗动画 + 移动端，11 张截图，控制台零报错 |
+| 桌面像素版（Pygame） | 3 | 3 | 0 | 0 | 自检 + 20 局无头点击 + 2000 局纯逻辑跑分 |
 
 > 后端已从 Spring Boot 3（JDK 17+）降级到 **Spring Boot 2.7.18 + Java 8**，与本机 JDK 1.8.0_131 对齐，
 > 数据库跑本机 **MySQL 8.0.42**（`pixel_survival` 库）；测试用 `test` profile 的 H2 内存库，与真实库隔离。
@@ -126,3 +128,54 @@ Tests run: 4, Failures: 0, Errors: 0, Skipped: 0 - SaveServiceTest
 2. **难度偏高**：按剧本数值，Day1 若完全不取水，Day2 夜必定脱水；Day1～Day4 共 4 晚固定消耗食物 4、淡水 4，而初始只有 3 食物 2 淡水，必须靠行动补给。这是剧本设定，已在 `spec.md` 5.9 记录两处必要的平衡调整。
 3. **本地演示模式**：没有 JDK + MySQL 时自动启用，用户与存档存在 localStorage，口令只做简单散列，**不可用于生产**。
 4. **单存档**：每用户一条记录，多槽位属扩展项。
+
+## 6. 像素视觉与桌面版验收
+
+### 6.1 网页版像素视觉
+
+命令：`cd game-frontend && node e2e/pixel-shots.mjs`（需先 `npm run dev`）
+
+```
+· 01-day-backdrop.png      白天背景 + 浮尘粒子
+· 02-dialog-fade-in.png    弹窗淡入中途（260ms）
+· 03-dialog-typing.png     打字机进行中
+· 04-dialog-full-text.png  点击后直接出全文
+· 06-night-dialog.png      夜晚弹窗（夜景 + 篝火暖光）
+· day2/day3/day4-backdrop  逐天背景（Day4 已转风暴）
+· 09-ending.png            结局页（插图 + 风暴背景）
+· 10-mobile.png            390×844 手机布局
+· 11-mobile-dialog.png     手机端弹窗（单列，插图在上）
+
+横向溢出 0px
+控制台错误 0 条
+```
+
+| 项 | 结果 | 说明 |
+| --- | --- | --- |
+| 背景三态切换 | PASS | 900ms 交叉叠化，Day4 起转风暴，夜晚结算切夜晚，坏结局停在风暴 |
+| 粒子层 | PASS | 浮尘 / 余烬 / 双层斜雨，按天气切换；位置用确定性哈希，无 hydration 警告 |
+| 弹窗淡入淡出 | PASS | 300ms 淡入 + 上浮 18px，220ms 淡出后才切下一幕 |
+| 打字机与分页 | PASS | 46 字/秒；点击直接出全文；170 字/页，优先段落边界断开 |
+| 剧情插图 | PASS | 18 个行动 / 16 个事件 / 8 个结局 / 2 条路线全部有图，映射集中在 `game/data/illusts.ts` |
+| 键盘操作 | PASS | 空格 / 回车推进，Esc 关闭，与桌面版一致 |
+| 移动端 | PASS | 390px 无横向滚动；弹窗 `max-h-[92vh]` 内部滚动，按钮可点 |
+| 无障碍降级 | PASS | `prefers-reduced-motion` 下动画降为 1ms、粒子与闪烁全关 |
+
+### 6.2 桌面像素版（Pygame）
+
+命令：`python main.py --selftest` / `python tools/smoke.py 20` / `python tools/simulate.py 2000`
+
+```
+selftest ok: window 1280x720          （pygame-ce 2.5.8, SDL 2.32.10）
+通过 20/20 局，分布：{'dehydration': 15, 'signal_lost': 3, 'starvation': 2}
+2000 局随机：好结局约 0.4%，8 种结局全部出现
+```
+
+| 项 | 结果 | 说明 |
+| --- | --- | --- |
+| 启动链路 | PASS | `start.bat desktop` 自动找 `py -3` / `python`，缺 pygame 时提示安装 |
+| 背景三态 | PASS | `ui/background.py` 0.9s 交叉淡入 + 粒子 + 暗角 |
+| 弹窗动画 | PASS | `ui/dialog.py` 四态状态机，淡入 0.30s / 淡出 0.22s，打字机 + 分页 + 避头尾断行 |
+| 无头回归 | PASS | `smoke.py` 20 局点击跑通；三张卡全锁死会断言报错，避免死局 |
+| 存档 | PASS | 进天 / 行动 / 锁线各存一次到根目录 `save.json`，走结局或重开局清空 |
+| 视觉验收 | PASS | `tools/capture.py` 11 张截图逐张目视校验 |

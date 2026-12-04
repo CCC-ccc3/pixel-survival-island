@@ -4,6 +4,7 @@
 
 - 单局 3～6 分钟，强调快速重玩
 - 2 条主线（求救信号 / 自制木筏），6 种主结局 + 2 种判定补充结局
+- 同一套剧本与数值，两种呈现：**网页版**（Next.js + Spring Boot + MySQL，带账号与云存档）与 **桌面像素版**（Python + Pygame，纯本地、开箱即跑）
 - 前端 Next.js 16（App Router + TS + Tailwind v4），后端 Spring Boot 2.7（Java 8 + JWT + JPA + MySQL 8，可退内嵌 H2）
 
 ## 快速开始
@@ -14,9 +15,13 @@
 
 | 操作 | 命令 | 说明 |
 | --- | --- | --- |
-| 启动 | `start.bat` | 默认连 MySQL（`pixel_survival`） |
-| 启动（免 MySQL） | `start.bat h2` | 退回内嵌 H2 文件库 |
-| 停止 | `stop.bat` | 杀掉占用 8080 / 3000 的进程 |
+| 启动网页版 | `start.bat` | 默认连 MySQL（`pixel_survival`） |
+| 启动网页版（免 MySQL） | `start.bat h2` | 退回内嵌 H2 文件库 |
+| 启动桌面像素版 | `start.bat desktop` | Pygame 窗口 1280×720，不需要 Java / Node / MySQL |
+| 启动桌面像素版（全屏） | `start.bat desktop-full` | 同上，全屏启动 |
+| 停止网页版 | `stop.bat` | 杀掉占用 8080 / 3000 的进程 |
+
+`start.bat desktop` 只需要一个装了 Pygame 的 Python：脚本会先找 `py -3` 或 `python`，缺 `pygame` 时问你一句要不要装（`pygame-ce`，API 与原版 `pygame` 完全兼容），然后直接进游戏。整个桌面版不连数据库、不起服务。
 
 已经在跑的服务会被识别并跳过，重复双击不会起两份；关掉启动器窗口不影响服务，停服务用 `stop.bat` 或直接关那两个黑窗口。
 
@@ -102,8 +107,9 @@ pixel-survival-island/
 ├── test-plan.md / test-report.md
 ├── .trae/rules/project_rules.md
 ├── start.bat / stop.bat        # 一键启动 / 停止（双击即可，转调 start.ps1）
-├── start.ps1                   # 启动逻辑：环境检查、起后端与前端、等端口、开浏览器
-├── pixel-survival-backend/     # Spring Boot 2.7（Java 8）+ JWT + JPA + MySQL 8（默认）/ H2
+├── start.ps1                   # 启动逻辑：网页版（MySQL/H2）与桌面像素版共用一个入口
+│
+├── pixel-survival-backend/     # 【网页版·后端】Spring Boot 2.7（Java 8）+ JWT + JPA + MySQL 8（默认）/ H2
 │   ├── pom.xml  .env.example  .env(本地，不提交)
 │   ├── db/schema-mysql.sql     # MySQL 8 建库建表脚本
 │   ├── scripts/smoke-backend.mjs # 接口冒烟脚本
@@ -112,14 +118,38 @@ pixel-survival-island/
 │       ├── controller/AuthController, SaveController
 │       ├── service/   AuthService, SaveService
 │       ├── repository/ entity/ dto/ exception/ security/
-├── game-frontend/
+│
+├── game-frontend/              # 【网页版·前端】Next.js 16
 │   ├── src/app/                # 登录页 / 主菜单 / 游戏页 / 结局页 / api 转发
-│   ├── src/components/         # CharacterAvatar StatusBar ActionCard EventLog SaveButton PixelIcon
-│   ├── src/game/               # state.ts engine.ts rng.ts + data/*.ts（资源、天数、事件、结局）
+│   ├── src/components/         # CharacterAvatar StatusBar ActionCard EventLog SaveButton
+│   │                           # PixelIcon PixelBackdrop（背景三态）StoryDialog（剧情弹窗）
+│   ├── src/game/               # state.ts engine.ts rng.ts + data/*.ts（资源、天数、事件、结局、插图映射）
 │   ├── src/lib/                # api.ts auth.ts runStore.ts localBackend.ts
 │   ├── e2e/playthrough.mjs     # Playwright 端到端验收
+│   ├── e2e/pixel-shots.mjs     # 像素视觉截图（逐天背景 + 弹窗 + 移动端）
 │   ├── scripts/prepare-characters.mjs   # 立绘抠图 / 裁特写
-│   └── public/images/characters/  naiva|naifen|nacha{.png,-bust.png}
+│   └── public/images/          # characters/ 头像，bg/ 三态背景，illust/ 14 张剧情插图
+│
+├── main.py                     # 【桌面像素版】入口：窗口、主循环、转场、全屏、--selftest
+├── requirements.txt            # 只有一个依赖：pygame-ce
+├── game/                       # 桌面版纯逻辑层
+│   ├── data.py                 # 全部剧本：日常事件、夜间事件、24 个行动、8 个结局
+│   ├── engine.py               # 行动结算、路线锁定、夜晚结算、结局判定
+│   ├── state.py                # GameState、资源上限、受伤机制、日志
+│   ├── rng.py                  # 确定性随机（与 rng.ts 同一哈希，同种子同结果）
+│   └── save.py                 # JSON 存档（项目根 save.json）
+├── ui/                         # 桌面版表现层
+│   ├── theme.py                # 尺寸、配色、字体、中文避头尾断行、圆角面板、矢量图标
+│   ├── background.py           # 背景三态交叉淡入 + 粒子层 + 插图缓存
+│   ├── dialog.py               # 淡入淡出图文弹窗（打字机 + 分页）
+│   ├── widgets.py              # 按钮、行动卡、路线卡、HUD 资源条
+│   └── scenes.py               # 标题页 / 游戏页 / 结局页
+├── assets/                     # 桌面版素材，全部由脚本程序化生成
+│   ├── bg/                     # day.png night.png storm.png（640×360）
+│   ├── illust/                 # 14 张剧情插图（320×200）
+│   └── chars/                  # 三位队友立绘（与网页版同一套 PNG）
+├── tools/                      # 桌面版工具：make_assets / simulate / smoke / capture
+└── shots/                      # 桌面版 11 张流程截图
 ```
 
 ### 引擎设计
@@ -127,6 +157,75 @@ pixel-survival-island/
 - `engine.ts` 全是纯函数：`performAction / resolveNight / lockRoute / judgeFinal` 都返回 `{ state, scene }`，React 只负责保存与渲染。
 - 随机数不用 `Math.random()`，而是 `rng.ts` 里 `(seed, 抽取次数)` 的确定性哈希，因此**存档恢复后继续抽取不会漂移**，同一局可复现。
 - 资源增减不手写，由 `diffDeltas(before, after)` 自动对比生成，避免"文案说 +3、实际 +2"。
+- 桌面版 `game/engine.py` 是同一套逻辑的 Python 实现，`rng.py` 复用同一个哈希算法，所以两个版本在同一 seed 下会走出同一条路。
+
+## 画面与动效（网页版）
+
+网页版不是"一堆深色卡片堆文字"，背景、插图、弹窗都做了动效：
+
+**背景三态，交叉淡入**（`components/PixelBackdrop.tsx`）。白天 / 夜晚 / 风暴三张像素图（640×360，与桌面版同一套）同时挂载，切换时靠 900ms 的 opacity 过渡叠化——新图淡入的同时旧图淡出，中间不会黑屏或闪白。触发规则：Day 1–3 白天，Day 4 起风暴，夜晚结算切夜晚，好结局回到白天、坏结局停在风暴。图用 `<img>` + `image-rendering: pixelated` 渲染，放大后是硬边色块而不是被浏览器糊成一团。
+
+配套粒子层按天气换：白天是缓慢上浮的浮尘，夜晚是篝火暖光加向上飘的余烬，风暴是两层速度不同的斜雨（形成景深）。粒子位置用确定性哈希生成（`sin(i*127.1 + salt*311.7)` 取小数），服务端与客户端算出来一致，不会 hydration 报错。
+
+**剧情弹窗，淡入淡出**（`components/StoryDialog.tsx`）。四态交替：打开时 300ms 内透明度 0→1、整块从下方浮起 18px（`cubic-bezier(0.16,1,0.3,1)`），背后遮罩同步变浓；关闭时 220ms 反向收缩，播完才通知页面切换下一幕——这样上一幕不会闪一下就被下一幕盖掉。
+
+正文用打字机逐字显示（46 字/秒，等于桌面版的节奏），打完才能翻页；打字过程中点一下直接出全文。一页约 170 字，优先在段落边界断开，超长段才硬切。底部提示「点击 / 空格 继续」，`空格`/`回车` 推进、`Esc` 关闭，和桌面版键位一致。
+
+左侧是剧情插图：每个行动、夜间事件、结局都映射到固定的图，映射表集中在 `game/data/illusts.ts`，数据层不关心表现层。右侧是正文 + 资源变动（`+3 淡水` 这种）+ 状态备注。
+
+结局页同样接入：顶部一张结局插图（按结局 id 选图），背景好结局转白天、坏结局停在风暴。
+
+> 改图只需重跑 `python tools/make_assets.py --force`，再把 `assets/bg` 与 `assets/illust` 同步到 `game-frontend/public/images/` 下同名目录。
+
+## 桌面像素版
+
+网页版之外，仓库里还有一个 **Python + Pygame** 的实现。它不连数据库、不起服务，双击 `start.bat desktop` 就能玩，适合课堂演示、离线跑，或者单纯想看看像素画面。
+
+### 操作
+
+| 按键 / 操作 | 作用 |
+| --- | --- |
+| 鼠标左键 / `空格` / `回车` | 推进弹窗文字（打字中先出全文，再翻下一页，最后关闭） |
+| `1` `2` `3` 或点击卡片 | 选择今天的行动 |
+| 鼠标点击 | 选择逃生路线（Day 3 的路线卡） |
+| `F11` | 窗口 / 全屏切换 |
+| `Esc` | 回到标题页（进度已自动存档，可从「继续游戏」进入） |
+
+每进入一天、每次行动结算后都会自动存档到根目录的 `save.json`；走到结局或点「重新开始」时清空。想手动重置就删掉这个文件。
+
+### 两个重点效果
+
+**背景三态切换**（`ui/background.py`）：`day` / `night` / `storm` 三张像素背景不是硬切，而是 0.9 秒**交叉淡入**——新图以缓动叠在旧图之上，完全铺满才卸下旧图，中间不会有黑屏或闪白。粒子层跟着状态换类型：白天浮尘、夜晚余烬、风暴斜雨，再统一叠一层暗角压暗四角，保证 UI 卡片上的文字始终可读。触发规则：Day 1–3 白天，Day 4 起风暴，夜晚事件切夜晚，坏结局停在风暴。
+
+**带淡入淡出的图文弹窗**（`ui/dialog.py`）：四态状态机 `hidden → in → active → out`。
+
+- 淡入 0.30 秒：透明度 0 → 255，整块从下往上浮 18px（`ease_out_cubic`），背后遮罩的浓度同步联动，形成"剧情浮上来"的层次；淡出 0.22 秒反向收缩，播完才真正隐藏，避免上一幕闪一下就被下一幕盖掉。
+- 左侧剧情插图（320×200 最近邻放大，保持像素颗粒），右侧正文 + 数值变化（`+2 食物`）+ 状态备注。
+- 打字机 46 字/秒逐字显示，一页装满自动分页，"点击 / 空格 继续"提示闪烁；打字过程中按一下直接出全文。
+- 中文按字断行、英文按词断行，并做了**避头尾**处理（逗号、句号、右括号不出现在行首）。
+
+### 素材与自检
+
+全部图片由 `tools/make_assets.py` 用 Pillow 逐像素画出来（渐变天空、云团、椰树、礁石、木筏、无线电、急救包、野兽剪影），**不依赖外部素材，也不会有版权问题**。想改配色或重画：
+
+```bash
+python tools/make_assets.py --force     # 重绘 assets/ 下全部图片
+```
+
+调试与回归：
+
+```bash
+python main.py --selftest     # 无头跑 40 帧自退，验证环境是否正常
+python tools/smoke.py 20      # 20 局无头点击跑通全流程
+python tools/simulate.py 2000 # 2000 局纯逻辑跑分，看结局分布
+python tools/capture.py       # 无头截取 11 个关键画面到 shots/
+```
+
+`smoke.py` 会断言"三张行动卡全锁死"这种情况必须报错，避免出现玩家无路可走的死局。
+
+### 难度
+
+随机 2000 局的统计里好结局约 **0.4%**，与网页版"难度偏高"的设定一致：Day 1 不解决水源基本活不过 Day 2。这是设计上的"第一课"，不是数值 bug。
 
 ## 替换人物图片
 
@@ -158,6 +257,7 @@ npm run build                 # 构建 + 类型检查
 
 npm run dev                   # 另开一个终端
 node e2e/playthrough.mjs      # 端到端 9 项，截图输出到 e2e/shots/
+node e2e/pixel-shots.mjs      # 像素视觉验收：逐天背景 + 弹窗 + 移动端，输出 e2e/shots/pixel/
 ```
 
 后端：
@@ -165,6 +265,14 @@ node e2e/playthrough.mjs      # 端到端 9 项，截图输出到 e2e/shots/
 ```bash
 cd pixel-survival-backend
 mvn test                      # 需要 JDK 8+；16 条（8 服务单测 + 8 接口集成，测试用 H2 内存库，不依赖本机 MySQL）
+```
+
+桌面像素版：
+
+```bash
+python main.py --selftest     # 无头跑 40 帧自退
+python tools/smoke.py 20      # 20 局无头点击跑通全流程
+python tools/simulate.py 2000 # 2000 局纯逻辑跑分（不渲染，很快）
 ```
 
 ## 与剧本的两处差异

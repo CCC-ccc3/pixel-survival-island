@@ -16,6 +16,13 @@ import { createRng } from './rng';
 import { COMMON_POOL, NIGHT_POOLS, type EventResult } from './data/events';
 import { DAY_META, ROUTE_LABEL, getActionById, getDayActions, type ActionCtx } from './data/days';
 import { ENDINGS, endingText } from './data/endings';
+import {
+  ACTION_ILLUST,
+  ENDING_ILLUST,
+  EVENT_ILLUST,
+  FALLBACK_ILLUST,
+  ROUTE_ILLUST,
+} from './data/illusts';
 
 export interface Scene {
   kind: 'action' | 'night' | 'route' | 'ending' | 'system';
@@ -27,6 +34,8 @@ export interface Scene {
   notes: string[];
   tone: Tone;
   endingId?: EndingId;
+  /** 弹窗左侧剧情插图名，对应 public/images/illust/<name>.png */
+  illust: string;
 }
 
 export interface StepResult {
@@ -97,6 +106,7 @@ function endingScene(state: GameState, endingId: EndingId, deltas: Delta[] = [])
     notes: [def.subtitle],
     tone: def.type === 'good' ? 'good' : 'grim',
     endingId,
+    illust: ENDING_ILLUST[endingId] ?? FALLBACK_ILLUST,
   };
 }
 
@@ -148,6 +158,7 @@ export function performAction(prev: GameState, actionId: string): StepResult {
     notes: (outcome.notes ?? []).filter(Boolean),
     tone: outcome.tone,
     endingId: outcome.ending,
+    illust: ACTION_ILLUST[action.id] ?? FALLBACK_ILLUST,
   };
   state.phase = 'night';
   pushLog(state, 'day', outcome.ending ? 'ending' : 'action', scene);
@@ -178,6 +189,7 @@ export function lockRoute(prev: GameState, route: Exclude<Route, null>): StepRes
     deltas: [],
     notes: [`后续三天的选项与剧情将围绕${ROUTE_LABEL[route]}展开，不可回退`],
     tone: 'neutral',
+    illust: ROUTE_ILLUST[route],
   };
   pushLog(state, 'day', 'system', scene);
   return { state, scene };
@@ -228,6 +240,7 @@ export function resolveNight(prev: GameState): StepResult {
     deltas,
     notes,
     tone: result.good ? 'good' : event.id === 'night_safe' ? 'neutral' : 'bad',
+    illust: EVENT_ILLUST[event.id] ?? 'campfire',
   };
   pushLog(state, 'night', 'event', scene);
 

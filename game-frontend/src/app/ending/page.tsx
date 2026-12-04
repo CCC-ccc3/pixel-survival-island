@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import CharacterAvatar from '@/components/CharacterAvatar';
 import PixelIcon from '@/components/PixelIcon';
+import PixelBackdrop from '@/components/PixelBackdrop';
+import { ENDING_ILLUST } from '@/game/data/illusts';
 import { CHARACTERS } from '@/game/data/characters';
 import { ROUTE_LABEL } from '@/game/data/days';
 import { createRun, describeEnding } from '@/game/engine';
@@ -14,6 +16,7 @@ import { hasSession } from '@/lib/auth';
 import type { GameState } from '@/game/state';
 
 interface EndingView {
+  id: keyof typeof ENDING_ILLUST;
   title: string;
   type: 'good' | 'bad';
   subtitle: string;
@@ -27,6 +30,11 @@ export default function EndingPage() {
   const [state, setState] = useState<GameState | null>(null);
   const [ending, setEnding] = useState<EndingView | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    document.body.classList.add('backdrop-on');
+    return () => document.body.classList.remove('backdrop-on');
+  }, []);
 
   useEffect(() => {
     if (!hasSession()) {
@@ -67,9 +75,25 @@ export default function EndingPage() {
   const good = ending.type === 'good';
   const accent = good ? '#6fbf73' : '#e0574c';
 
+  const illust = ENDING_ILLUST[ending.id] ?? 'desolate';
+
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col justify-center px-4 py-10">
+    <>
+      <PixelBackdrop weather={good ? 'day' : 'storm'} />
+      <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col justify-center px-4 py-10">
       <div className="pixel-panel overflow-hidden">
+        {/* 结局插图：与剧情弹窗同一套像素图 */}
+        <div className="relative h-44 w-full overflow-hidden border-b-2 border-line-soft bg-[#0a1119] sm:h-56">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={`/images/illust/${illust}.png`}
+            alt=""
+            className="h-full w-full object-cover"
+            style={{ imageRendering: 'pixelated', filter: 'brightness(1.55) contrast(1.08) saturate(1.05)' }}
+            draggable={false}
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-panel/95 via-panel/10 to-transparent" />
+        </div>
         <div
           className="border-b-2 px-5 py-4 sm:px-7"
           style={{ borderColor: accent, backgroundColor: good ? 'rgba(111,191,115,0.08)' : 'rgba(224,87,76,0.08)' }}
@@ -155,6 +179,7 @@ export default function EndingPage() {
       <p className="mt-3 text-center text-[10px] text-[#4f6373]">
         结局文案来自剧本原文，未做删改。本局随机种子：{state.seed}
       </p>
-    </main>
+      </main>
+    </>
   );
 }

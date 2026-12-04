@@ -216,3 +216,230 @@ main {
     font-size: 14px;
   }
 }
+
+/* ============================ 像素背景 ============================ */
+
+/* 有像素背景时，压淡 body 自带的氛围渐变，否则整幅画会发灰 */
+body.backdrop-on::before {
+  opacity: 0.4;
+}
+
+@keyframes dust-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.55;
+  }
+  80% {
+    opacity: 0.4;
+  }
+  100% {
+    transform: translate3d(18px, -70px, 0);
+    opacity: 0;
+  }
+}
+
+.backdrop-dust {
+  opacity: 0;
+  animation-name: dust-drift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes ember-rise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  70% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translate3d(16px, -190px, 0) scale(0.6);
+    opacity: 0;
+  }
+}
+
+.backdrop-ember {
+  opacity: 0;
+  box-shadow: 0 0 6px rgba(255, 150, 60, 0.65);
+  animation-name: ember-rise;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes fire-flicker {
+  0%,
+  100% {
+    opacity: 0.78;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.backdrop-fire {
+  position: absolute;
+  width: 460px;
+  height: 460px;
+  margin-left: -230px;
+  margin-bottom: -120px;
+  background: radial-gradient(
+    circle,
+    rgba(255, 152, 58, 0.34),
+    rgba(255, 120, 40, 0.12) 45%,
+    transparent 70%
+  );
+  filter: blur(6px);
+  animation: fire-flicker 3.4s ease-in-out infinite;
+}
+
+@keyframes rain-fall {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: -140px 620px;
+  }
+}
+
+.backdrop-rain {
+  animation-name: rain-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.backdrop-rain-far {
+  opacity: 0.65;
+  background-image: repeating-linear-gradient(78deg, rgba(178, 210, 236, 0.16) 0 1px, transparent 1px 9px);
+  animation-duration: 1.15s;
+}
+
+.backdrop-rain-near {
+  background-image: repeating-linear-gradient(76deg, rgba(214, 238, 255, 0.2) 0 2px, transparent 2px 17px);
+  animation-duration: 0.62s;
+}
+
+/* ============================ 剧情弹窗 ============================ */
+
+/* 淡入 300ms：透明度 0→1 + 从下方浮起 18px */
+@keyframes story-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.994);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 淡出 220ms：反向收缩，播完才允许父组件切换下一幕 */
+@keyframes story-rise-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.996);
+  }
+}
+
+@keyframes story-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes story-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.story-dialog[data-phase="in"] {
+  animation: story-rise-in 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.story-dialog[data-phase="out"] {
+  animation: story-rise-out 220ms ease-in both;
+}
+
+.story-veil[data-phase="in"] {
+  animation: story-fade-in 300ms ease-out both;
+}
+
+.story-veil[data-phase="out"] {
+  animation: story-fade-out 220ms ease-in both;
+}
+
+@keyframes caret-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.story-caret {
+  display: inline-block;
+  width: 7px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background: var(--color-amber);
+  animation: caret-blink 0.8s steps(1) infinite;
+}
+
+@keyframes hint-nudge {
+  0%,
+  100% {
+    transform: translateX(0);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translateX(3px);
+    opacity: 1;
+  }
+}
+
+.story-hint {
+  animation: hint-nudge 1.1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-dialog[data-phase="in"],
+  .story-dialog[data-phase="out"],
+  .story-veil[data-phase="in"],
+  .story-veil[data-phase="out"] {
+    animation-duration: 1ms;
+  }
+
+  .backdrop-dust,
+  .backdrop-ember,
+  .backdrop-rain,
+  .backdrop-fire,
+  .story-caret,
+  .story-hint {
+    animation: none;
+  }
+}

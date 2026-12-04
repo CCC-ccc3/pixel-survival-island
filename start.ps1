@@ -1,13 +1,17 @@
 ﻿<#
   像素生存岛 · 一键启动 / 停止
   用法：
-    start.bat            启动（默认 MySQL）
-    start.bat h2         启动（内嵌 H2，不依赖 MySQL）
-    stop.bat             停止占用 8080 / 3000 的进程
+    start.bat              启动网页版（默认 MySQL）
+    start.bat h2           启动网页版（内嵌 H2，不依赖 MySQL）
+    start.bat desktop      启动桌面像素版（Pygame 窗口）
+    start.bat desktop-full 启动桌面像素版（全屏）
+    stop.bat               停止网页版占用 8080 / 3000 的进程
 #>
 param(
     [switch]$Stop,
-    [switch]$H2
+    [switch]$H2,
+    [switch]$Desktop,
+    [switch]$Fullscreen
 )
 
 $ErrorActionPreference = 'Stop'
@@ -66,6 +70,86 @@ function Get-PortOwner([int]$port) {
     } catch {
         return $null
     }
+}
+
+# ==================== 桌面像素版（Pygame） ====================
+if ($Desktop) {
+    Set-Location $Root
+    Write-Host ''
+    Write-Host '  ==================================================' -ForegroundColor DarkCyan
+    Write-Host '    像素生存岛 · 桌面像素版' -ForegroundColor White
+    Write-Host '    1280x720 窗口 · F11 全屏 · Esc 回标题' -ForegroundColor DarkGray
+    Write-Host '  ==================================================' -ForegroundColor DarkCyan
+
+    Write-Title 'Python 环境'
+    $interpreters = @()
+    if (Get-Command py -ErrorAction SilentlyContinue) {
+        $interpreters += , @('py', @('-3'))
+    }
+    if (Get-Command python -ErrorAction SilentlyContinue) {
+        $interpreters += , @('python', @())
+    }
+    if ($interpreters.Count -eq 0) {
+        Write-Err '没找到 Python。请先安装 Python 3.9+ 并勾选 Add to PATH'
+        Read-Host '按回车退出'
+        exit 1
+    }
+
+    $chosen = $null
+    $hasPygame = $false
+    foreach ($item in $interpreters) {
+        $exe = $item[0]
+        $pre = $item[1]
+        & $exe @pre --version 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) { continue }
+        if (-not $chosen) { $chosen = $item }
+        & $exe @pre -c "import pygame" 2>$null | Out-Null
+        if ($LASTEXITCODE -eq 0) {
+            $chosen = $item
+            $hasPygame = $true
+            break
+        }
+    }
+    if (-not $chosen) {
+        Write-Err 'Python 无法运行，请检查安装'
+        Read-Host '按回车退出'
+        exit 1
+    }
+
+    $exe = $chosen[0]
+    $pre = $chosen[1]
+    $ver = (& $exe @pre --version) 2>&1
+    Write-Ok "$exe $($pre -join ' ')  ($ver)"
+
+    Write-Title '依赖'
+    if (-not $hasPygame) {
+        Write-Warn2 '缺少 pygame，需要安装 pygame-ce（约 10 MB）'
+        $answer = Read-Host '       现在安装？(Y/n)'
+        if ($answer -and $answer.ToLower().StartsWith('n')) {
+            Write-Host '  已取消。手动安装：pip install pygame-ce' -ForegroundColor DarkGray
+            Read-Host '按回车退出'
+            exit 1
+        }
+        & $exe @pre -m pip install pygame-ce --index-url https://pypi.org/simple
+        if ($LASTEXITCODE -ne 0) {
+            Write-Err '安装失败，可换国内源重试：pip install pygame-ce -i https://pypi.tuna.tsinghua.edu.cn/simple'
+            Read-Host '按回车退出'
+            exit 1
+        }
+        Write-Ok 'pygame-ce 安装完成'
+    } else {
+        Write-Ok 'pygame 已就绪'
+    }
+
+    Write-Title '启动'
+    $gameArgs = @('main.py')
+    if ($Fullscreen) { $gameArgs += '--fullscreen' }
+    & $exe @pre @gameArgs
+    if ($LASTEXITCODE -ne 0) {
+        Write-Err "游戏异常退出（code $LASTEXITCODE），可以把上面的报错发我"
+        Read-Host '按回车关闭'
+    }
+    exit $LASTEXITCODE
 }
 
 # ==================== 停止 ====================

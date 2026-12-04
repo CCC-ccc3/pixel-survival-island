@@ -1,0 +1,170 @@
+/**
+ * 像素视觉验收截图（Playwright）。
+ * 覆盖：白天背景 → 行动弹窗（打字中/打完）→ 夜晚背景 → 风暴背景 → 结局页。
+ * 后端未启动时自动走本地演示模式，无需 JDK + MySQL。
+ *
+ * 用法：先 npm run dev，然后 node e2e/pixel-shots.mjs
+ */
+import { chromium } from 'playwright';
+import { mkdir } from 'node:fs/promises';
+
+const BASE = process.env.E2E_BASE ?? 'http://localhost:3000';
+const SHOTS = 'e2e/shots/pixel';
+const suffix = Date.now().toString().slice(-6);
+
+await mkdir(SHOTS, { recursive: true });
+
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1440, height: 960 } });
+const page = await context.newPage();
+
+const consoleErrors = [];
+page.on('console', (msg) => {
+  if (msg.type() === 'error') consoleErrors.push(msg.text());
+});
+page.on('pageerror', (error) => consoleErrors.push(String(error)));
+
+const shot = async (name) => {
+  await page.screenshot({ path: `${SHOTS}/${name}.png` });
+  console.log(`  · ${name}.png`);
+};
+
+console.log('1) 注册进入');
+await page.goto(BASE, { waitUntil: 'networkidle' });
+await page.getByRole('button', { name: '注册', exact: true }).click();
+const inputs = page.locator('input');
+await inputs.nth(0).fill(`pix${suffix}`);
+await inputs.nth(1).fill(`pix${suffix}@example.com`);
+await inputs.nth(2).fill('123456');
+await page.getByRole('button', { name: /注 册 并 登 录/ }).click();
+await page.waitForURL('**/menu', { timeout: 15000 });
+
+await page.getByRole('button', { name: /新游戏/ }).click();
+await page.waitForURL('**/game', { timeout: 15000 });
+await page.waitForTimeout(1200);
+await shot('01-day-backdrop');
+
+console.log('2) 行动弹窗（淡入 + 打字）');
+const water = page.locator('button:visible:not([disabled])', { hasText: '前往水潭处理水源' }).first();
+if ((await water.count()) === 0) throw new Error('没找到取水行动');
+await water.click();
+await page.waitForTimeout(260);
+await shot('02-dialog-fade-in');
+await page.waitForTimeout(900);
+await shot('03-dialog-typing');
+
+// 点击弹窗正文区域 → 直接出全文
+const dialog = page.locator('[role="dialog"]');
+await dialog.click({ position: { x: 900, y: 300 } });
+await page.waitForTimeout(280);
+await shot('04-dialog-full-text');
+
+console.log('3) 推进整局，逐天记录背景');
+const seenDays = new Set();
+let nightDialogShot = false;
+let guard = 0;
+
+while (guard < 60 && !page.url().includes('/ending')) {
+  guard += 1;
+
+  const dialogs = await page.locator('[role="dialog"]').count();
+  if (dialogs > 0) {
+    // 夜晚弹窗：遮罩下面就是夜晚背景，单独存一张
+    if (!nightDialogShot) {
+      const tag = await page.locator('[role="dialog"] .pixel-tag').first().innerText().catch(() => '');
+      const title = await page.locator('[role="dialog"] h2').first().innerText().catch(() => '');
+      if (title.includes('夜晚')) {
+        await shot('06-night-dialog');
+        nightDialogShot = true;
+      }
+      void tag;
+    }
+    await page.locator('[role="dialog"] button.pixel-btn-primary').first().click();
+    await page.waitForTimeout(520);
+    continue;
+  }
+
+  // 无弹窗 = 选择界面，此时背景完整可见
+  const header = await page.locator('header').first().innerText().catch(() => '');
+  const dayMatch = header.match(/Day (\d)/);
+  const day = dayMatch ? dayMatch[1] : '?';
+  if (day !== '?' && !seenDays.has(day)) {
+    seenDays.add(day);
+    await page.waitForTimeout(950); // 等背景叠化结束
+    await shot(`day${day}-backdrop`);
+  }
+
+  const judge = page.locator('button:visible:not([disabled])', { hasText: '进入终局判定' }).first();
+  if ((await judge.count()) > 0) {
+    await judge.click();
+    await page.waitForTimeout(460);
+    continue;
+  }
+  const routeCard = page.locator('button:visible:not([disabled])', { hasText: /优先准备求救信号|优先建造木筏/ }).first();
+  if ((await routeCard.count()) > 0) {
+    await routeCard.click();
+    await page.waitForTimeout(520);
+    continue;
+  }
+  const water = page.locator('button:visible:not([disabled])', { hasText: '前往水潭处理水源' }).first();
+  if ((await water.count()) > 0) {
+    await water.click();
+    await page.waitForTimeout(520);
+    continue;
+  }
+  const action = page.locator('button:visible:not([disabled])', { hasText: /体力 -|无消耗/ }).first();
+  if ((await action.count()) > 0) {
+    await action.click();
+    await page.waitForTimeout(520);
+    continue;
+  }
+  const nightBtn = page.locator('button:visible:not([disabled])', { hasText: '进入夜晚' }).first();
+  if ((await nightBtn.count()) > 0) {
+    await nightBtn.click();
+    await page.waitForTimeout(520);
+    continue;
+  }
+  console.log('  ! 卡住，可见按钮：', await page.locator('button:visible:not([disabled])').allInnerTexts());
+  await shot('debug-stuck');
+  break;
+}
+
+console.log('4) 结局');
+if (page.url().includes('/ending')) {
+  await page.waitForTimeout(700);
+  await shot('09-ending');
+} else {
+  console.log('  ! 未走到结局，停在', page.url());
+}
+
+console.log('5) 窄屏');
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`${BASE}/game`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(600);
+
+// 如果上一局已经结束，/game 会重定向到 /ending，这里点「再来一局」回到新一局
+if (page.url().includes('/ending')) {
+  const again = page.getByRole('button', { name: /再来一局/ }).first();
+  if ((await again.count()) > 0) {
+    await again.click();
+    await page.waitForURL('**/game', { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(1200);
+  }
+}
+await shot('10-mobile');
+
+// 移动端弹窗：单列布局，插图在上，确认不溢出
+const mobileAction = page.locator('button:visible:not([disabled])', { hasText: /体力 -|无消耗/ }).first();
+if ((await mobileAction.count()) > 0) {
+  await mobileAction.click();
+  await page.waitForTimeout(900);
+  await shot('11-mobile-dialog');
+}
+
+const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+console.log(`  横向溢出 ${overflow}px`);
+
+console.log(`\n控制台错误 ${consoleErrors.length} 条`);
+for (const error of consoleErrors.slice(0, 6)) console.log('  !', error);
+
+await browser.close();
