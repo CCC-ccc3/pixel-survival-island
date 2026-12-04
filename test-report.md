@@ -87,7 +87,7 @@ PASS 375–390px 宽度无横向滚动 — overflow=0px
 | 结局文案与剧本逐字一致 | PASS | 8 个结局（6 主 + 2 补充）文案直接取自剧本原文 |
 | Day3 后文本与选项切换 | PASS | 截图与手点核对：求救/木筏两套 Day3、Day4 文本 |
 | 资源 chips 与状态栏一致 | PASS | 每个场景自动对比前后状态生成 |
-| 人物图片替换 | PASS | 换 `public/images/characters/*.png` 同名文件即可 |
+| 人物图片替换 | PASS | 换 `public/images/characters/*.png` 与 `*-bust.png` 同名文件即可，或跑 `scripts/prepare-characters.mjs` 自动抠图 |
 | 刷新后进度不丢 | PASS | `psi.run` 快照 + 每晚自动存档 |
 | 存档跨登录恢复 | PASS（演示后端） | 真实后端未联调，BLOCKED |
 

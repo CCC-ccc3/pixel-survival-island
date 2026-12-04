@@ -62,10 +62,16 @@ export default function LoginPage() {
             求救，还是造筏？每一个选择，都要用食物、淡水、体力和信任去换。
           </p>
 
-          <div className="mt-7 flex items-end gap-3 sm:gap-5">
+          <div className="mt-7 flex flex-wrap items-end gap-2 sm:gap-4">
             {CHARACTERS.map((character, index) => (
-              <div key={character.id} className="flex flex-col items-center gap-2">
-                <CharacterAvatar character={character} size={index === 0 ? 96 : 76} priority={index === 0} />
+              <div key={character.id} className="flex min-w-0 flex-col items-center gap-1.5">
+                <CharacterAvatar
+                  character={character}
+                  size={index === 0 ? 112 : 98}
+                  framed={false}
+                  variant="full"
+                  priority={index === 0}
+                />
                 <div className="text-center">
                   <p className="text-sm font-bold text-sand">{character.name}</p>
                   <p className="text-[10px] tracking-wider text-muted">{character.role}</p>

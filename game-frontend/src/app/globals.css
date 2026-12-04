@@ -186,8 +186,8 @@ main {
   );
 }
 
+/* 人物立绘是平滑渲染的 3D 风格，不要用 pixelated 缩放，否则缩小后边缘发毛 */
 .pixel-avatar {
-  image-rendering: pixelated;
   -webkit-user-drag: none;
   user-select: none;
 }

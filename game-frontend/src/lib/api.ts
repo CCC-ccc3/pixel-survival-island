@@ -1,7 +1,7 @@
 /**
  * 前端请求层。
  * 正常路径：/api/* → Next Route Handler → Spring Boot。
- * 兜底路径：后端不可达（503 BACKEND_UNREACHABLE / 网络错误）时切本地演示后端，
+ * 兜底路径：后端不可达（BACKEND_UNREACHABLE 信封 / 网络错误）时切本地演示后端，
  * 保证没有 JDK + MySQL 的环境也能完整演示登录与存档。
  */
 
@@ -79,7 +79,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
   }
 
-  if (response.status === 503 && (data as { error?: string } | null)?.error === 'BACKEND_UNREACHABLE') {
+  if ((data as { error?: string } | null)?.error === 'BACKEND_UNREACHABLE') {
     throw new BackendUnavailable();
   }
 

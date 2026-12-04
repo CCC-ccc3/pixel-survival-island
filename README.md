@@ -84,7 +84,8 @@ pixel-survival-island/
 │   ├── src/game/               # state.ts engine.ts rng.ts + data/*.ts（资源、天数、事件、结局）
 │   ├── src/lib/                # api.ts auth.ts runStore.ts localBackend.ts
 │   ├── e2e/playthrough.mjs     # Playwright 端到端验收
-│   └── public/images/characters/naiva.png naifen.png nacha.png
+│   ├── scripts/prepare-characters.mjs   # 立绘抠图 / 裁特写
+│   └── public/images/characters/  naiva|naifen|nacha{.png,-bust.png}
 ```
 
 ### 引擎设计
@@ -95,15 +96,24 @@ pixel-survival-island/
 
 ## 替换人物图片
 
-把三张同名 PNG 放进 `game-frontend/public/images/characters/`：
+每个角色两张图，都放 `game-frontend/public/images/characters/`：
 
-| 角色 | 文件名 | 展示位置 |
-| --- | --- | --- |
-| 奶娃（队长） | naiva.png | 登录页头像、游戏页队长栏 |
-| 奶粉（队员一） | naifen.png | 主菜单角色卡、游戏页队员栏 |
-| 奶察（队员二） | nacha.png | 主菜单角色卡、游戏页队员栏 |
+| 角色 | 全身立绘 | 头部特写 | 展示位置 |
+| --- | --- | --- | --- |
+| 奶娃（队长） | `naiva.png` | `naiva-bust.png` | 登录页三人全身（full）、主菜单/游戏页/结局页小头像（bust） |
+| 奶粉（队员一） | `naifen.png` | `naifen-bust.png` | 同上 |
+| 奶察（队员二） | `nacha.png` | `nacha-bust.png` | 同上 |
 
-建议透明背景或深色背景、像素风、三张同尺寸（当前为 512×450，代码用 `next/image` + `object-cover` 裁切，无需改代码）。
+- `CharacterAvatar` 的 `variant="full"` 用全身图（`object-contain`，竖版 1:1.42 画框），默认 `bust` 用头部特写（正方形，`object-cover`）。
+- 三张图必须**真透明背景**：拿 JPG 直接改名不行，深色面板上会露出白底。原始素材是带棋盘格的 JPG 时，用项目脚本一步处理：
+
+```bash
+cd game-frontend
+node scripts/prepare-characters.mjs 原图.jpg naiva   # 抠背景 + 裁空白 + 缩到 900 高
+                                                     # 同时输出 naiva-bust.png（256 方图特写）
+```
+
+- 换图后如果浏览器还显示旧图，是 Next 的图片优化缓存（`.next/dev/cache/images`）没更新，重启 `npm run dev` 即可。
 
 ## 测试
 

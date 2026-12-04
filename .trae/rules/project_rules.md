@@ -4,7 +4,7 @@
 - 前端：Next.js App Router + TypeScript + Tailwind CSS v4 + `next/image`；包管理用 npm。
 - 后端：Java 21 + Spring Boot 3 + Spring Web + Spring Data JPA + Spring Security + JWT + BCrypt + MySQL 8 + springdoc-openapi。
 - 前端不得直连数据库，不得在 Route Handler 里写业务规则；业务规则只在 `src/game/` 与 `pixel-survival-backend`。
-- 人物图片作为前端静态资源放 `public/images/characters/`，不入库。
+- 人物图片作为前端静态资源放 `public/images/characters/`，每角色两张：`<id>.png` 全身立绘（透明背景、竖版、900 高）+ `<id>-bust.png` 头部特写（256 方图，供小头像用）。素材必须真透明，JPG 抠图统一走 `scripts/prepare-characters.mjs`。
 
 ## 改动范围
 - 数值、概率、阈值只允许在 `src/game/data/*.ts` 与 `spec.md` 中修改，二者必须同步。

@@ -4,7 +4,9 @@ import type { NextRequest } from 'next/server';
 /**
  * /api/* → Spring Boot 的反向代理。
  * 浏览器只访问 3000 端口，避免跨域；Authorization 头原样透传。
- * 后端未启动时返回 503 BACKEND_UNREACHABLE，由 src/lib/api.ts 切换本地演示模式。
+ * 后端未启动时返回 200 + { error: 'BACKEND_UNREACHABLE' } 信封，由 src/lib/api.ts
+ * 识别后切换本地演示模式。故意不用 5xx：那会在浏览器控制台留下一条红色的资源加载失败，
+ * 而这个降级是预期行为，不该当成错误展示给使用者。
  */
 
 const BACKEND_URL = (process.env.BACKEND_URL ?? 'http://localhost:8080').replace(/\/$/, '');
@@ -41,10 +43,10 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       },
     });
   } catch {
-    return NextResponse.json(
-      { error: 'BACKEND_UNREACHABLE', message: '后端未启动，已切换到本地演示模式' },
-      { status: 503 },
-    );
+    return NextResponse.json({
+      error: 'BACKEND_UNREACHABLE',
+      message: '后端未启动，已切换到本地演示模式',
+    });
   } finally {
     clearTimeout(timer);
   }
