@@ -34,7 +34,9 @@ jobs:
 
       - name: 安装依赖
         working-directory: game-frontend
-        run: npm ci
+        # 锁文件里 @types/node 仍是 20.x，而 vitest 5 要求 ^22；本地就是按宽松模式装的，
+        # 这里保持一致，避免 npm ci 因 peer 冲突直接失败（不改动项目依赖）。
+        run: npm ci --legacy-peer-deps
 
       - name: 构建静态站点
         working-directory: game-frontend
