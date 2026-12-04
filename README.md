@@ -8,6 +8,20 @@
 
 ## 快速开始
 
+### 方式零：一键启动（推荐）
+
+双击项目根目录的 **`start.bat`**，它会自动：检查 java / mvn / node → 确认 MySQL 在跑 → 首次运行装前端依赖 → 分别开窗口起后端（8080）和前端（3000）→ 等两边都能访问 → 打开浏览器。
+
+| 操作 | 命令 | 说明 |
+| --- | --- | --- |
+| 启动 | `start.bat` | 默认连 MySQL（`pixel_survival`） |
+| 启动（免 MySQL） | `start.bat h2` | 退回内嵌 H2 文件库 |
+| 停止 | `stop.bat` | 杀掉占用 8080 / 3000 的进程 |
+
+已经在跑的服务会被识别并跳过，重复双击不会起两份；关掉启动器窗口不影响服务，停服务用 `stop.bat` 或直接关那两个黑窗口。
+
+> `start.bat` / `stop.bat` 只做转调，真正的逻辑在 `start.ps1`（UTF-8 带 BOM）。批处理文件保持纯 ASCII，是因为中文版 Windows 的 cmd 会按本地代码页按字节解析 `.bat`，直接写 UTF-8 中文会把行拆坏（实测会报 `'rorlevel' 不是内部或外部命令`）。要改脚本请改 `start.ps1`。
+
 ### 方式一：只跑前端（最快，无需 Java / MySQL）
 
 ```bash
@@ -87,6 +101,8 @@ pixel-survival-island/
 ├── api.md                      # 接口契约（认证 + 存档）
 ├── test-plan.md / test-report.md
 ├── .trae/rules/project_rules.md
+├── start.bat / stop.bat        # 一键启动 / 停止（双击即可，转调 start.ps1）
+├── start.ps1                   # 启动逻辑：环境检查、起后端与前端、等端口、开浏览器
 ├── pixel-survival-backend/     # Spring Boot 2.7（Java 8）+ JWT + JPA + MySQL 8（默认）/ H2
 │   ├── pom.xml  .env.example  .env(本地，不提交)
 │   ├── db/schema-mysql.sql     # MySQL 8 建库建表脚本
