@@ -1,9 +1,10 @@
 # 像素生存岛 · 需求规格说明（spec.md）
 
-> 版本：v3.1　|　范围：登录 + 主菜单 + 选人（7 选 3 + 定队长）+ 存档 + 12 天短局生存 + 派遣 + 值夜/口粮 + 三档结局
+> 版本：v3.2　|　范围：登录 + 主菜单 + 选人（7 选 3 + 定队长）+ 存档 + 12 天短局生存 + 派遣 + 值夜/口粮 + 三档结局 + 人物立绘 + BGM/SFX
 > 本文件是唯一的需求基线。实现与验收以本文件为准，改动先改本文件再改代码。
 > v3.0 相对 v2.0 的变化：天数 7 → 12；奶娃改名**奶蛙**并拥有能力；主角不再固定，**7 名角色全部可选，开局选 3 人并指定队长**；每人新增**负面能力**；士气/生命/伤病**下沉到个人级**；新增**派遣**、**值夜**、**口粮分配**、**服从度（偷窃/离队）**；负面状态扩到 6 种；结局改为**好/遗憾/坏三档**；剧本收敛为**单一数据源**。
 > v3.1：移除 Python / Pygame 桌面端，项目只保留**网页端**；剧本源迁至 `tools/scenario.py`，构建脚本与素材生成器一并移到 `tools/`，前端新增 Vitest 平衡性回归替代桌面压测。
+> v3.2：结果弹窗加入**出场人物立绘**、队伍状态卡与派遣卡加入头像；新增程序化 **BGM 循环**与**点击 / 受伤 / 结局等音效**及右下角静音与音量控制。
 
 ---
 
@@ -274,7 +275,15 @@ tools/scenario.py  ──tools/build_scenario.py──▶  src/game/data/scenari
 | 游戏页 | `/game` | 左：队伍栏（正负能力）+ 状态栏（团队物资 + 每人士气/服从/伤病）；右：今日过渡 + 行动卡 / 派遣面板 / 值夜面板 + 事件日志 |
 | 结局页 | `/ending` | 档位标签（好/遗憾/坏）、活下来 N/3、结局插图与文案、路线/队长/天数、三人的下场、返回主菜单/再来一局 |
 
-通用组件：`CharacterAvatar`、`StatusBar`、`ActionCard`、`EventLog`、`SaveButton`、`StoryDialog`（结论条 + 队伍状态区）、`PixelBackdrop`。
+通用组件：`CharacterAvatar`、`StatusBar`、`ActionCard`、`EventLog`、`SaveButton`、`StoryDialog`（结论条 + 人物立绘带 + 队伍状态区）、`PixelBackdrop`、`AudioProvider`（全站音频外壳 + 右下角开关）。
+
+### 9.1 人物图像与音频（v3.2）
+
+- **人物图像**：结果弹窗左列插图下方增加「出场人物」立绘带。`Scene.assigned` 有值时显示被派遣者（最多 3 人，标注「· 执行」）；否则显示 `Scene.crewStatus` 中仍存活的成员。用全身立绘 `{id}.png` 从底边探出。右侧队伍状态卡与派遣面板选项卡各带一个 `{id}-bust.png` 头像。为此 `CrewSnapshot` 增加 `id: MemberId` 字段，避免靠名字反查图片。
+- **BGM**：`src/lib/audio.ts` 用 Web Audio API 合成 12 秒循环（Am → F → C → G；和弦垫 / 琶音 / 低音 / hi-hat / 海浪底噪），`AudioBufferSourceNode(loop=true)` 播放，首尾 20ms 淡化。全站一条，挂在 `RootLayout`。
+- **SFX**：`click`（选项点击，全局捕获阶段）、`select`（派遣确认）、`hurt`（新增伤病或掉血）、`success`、`night`、`ending_good` / `ending_regret` / `ending_bad`。`app/game/page.tsx` 的 `apply()` 按 `Scene` 分派；`playSfx` 同名 35ms 节流。
+- **自动播放与降级**：首次 `pointerdown` / `keydown` 才 `AudioContext.resume()` 并起播；所有 Promise 均 catch，静音时直接返回，无音频设备时静默降级，不产生控制台错误。
+- **控制**：右下角常驻开关 + 音量条，`localStorage` 键 `psi-audio-v1` 保存 `muted` / `volume`；`useSyncExternalStore` 订阅单例状态，SSR 首帧用固定快照避免 hydration 警告。
 
 ## 10. 验收标准
 
@@ -293,3 +302,5 @@ tools/scenario.py  ──tools/build_scenario.py──▶  src/game/data/scenari
 13. 登录页、主菜单、选人页、游戏页四处人物图片均成功加载（无 404）。
 14. 注册重名、密码错误、未带 token 访问受保护接口均返回规范错误码。
 15. 窄屏（375px）下不出现横向滚动。
+16. 结果弹窗显示出场人物立绘（图片确实加载成功），派遣卡片显示人物头像；白天行动只显示被派遣者。
+17. 全站常驻音乐开关与音量条；首次交互后 BGM 循环播放，受伤 / 夜晚 / 三档结局各有提示音，静音后不再出声；全流程 0 控制台错误。

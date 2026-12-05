@@ -58,6 +58,19 @@ await page.waitForURL('**/menu', { timeout: 15000 });
 check('注册后进入主菜单', true);
 await shot('01-menu');
 
+console.log('1.1) 背景音乐控制');
+const dock = page.locator('.audio-dock');
+check('音乐开关常驻所有页面', (await dock.count()) === 1);
+check(
+  '音乐开关带状态与音量条',
+  /音乐/.test(await dock.innerText()) && (await dock.locator('input[type="range"]').count()) === 1,
+);
+check(
+  '首次交互后 BGM 进入循环',
+  (await dock.getAttribute('data-bgm-playing')) === 'true',
+  `data-bgm-playing=${await dock.getAttribute('data-bgm-playing')}`,
+);
+
 console.log('2) 人物图片加载');
 await page.waitForTimeout(900);
 const avatars = page.locator('main img[alt*="奶"]');
@@ -127,6 +140,8 @@ let sawVerdict = false;
 let sawDispatch = false;
 let sawNightPlan = false;
 let sawStatus = false;
+let sawPortrait = false;
+let sawDispatchAvatar = false;
 
 while (steps < 320) {
   steps += 1;
@@ -143,6 +158,11 @@ while (steps < 320) {
     const dialogText = await dialog.innerText();
     if (!sawVerdict) sawVerdict = /成了|有得有失|没成|致命/.test(dialogText);
     if (!sawStatus) sawStatus = /士气/.test(dialogText) && /生命/.test(dialogText);
+    if (!sawPortrait) {
+      const portraits = dialog.locator('img[data-portrait]');
+      const count = await portraits.count();
+      sawPortrait = count > 0 && (await portraits.first().evaluate((img) => img.naturalWidth > 0));
+    }
     await clickMaybe(dialog.locator('button.pixel-btn-primary').first());
     await page.waitForTimeout(620);
     continue;
@@ -155,6 +175,7 @@ while (steps < 320) {
       await shot('05-dispatch');
       sawDispatch = true;
     }
+    if (!sawDispatchAvatar) sawDispatchAvatar = (await page.locator('img[data-dispatch-avatar]').count()) > 0;
     await clickMaybe(dispatchBtn);
     await page.waitForTimeout(520);
     continue;
@@ -213,6 +234,8 @@ while (steps < 320) {
 
 check('每次选择后都显示结论条', sawVerdict);
 check('弹窗里能看到三个人的士气 / 生命', sawStatus);
+check('结果弹窗展示出场人物立绘', sawPortrait);
+check('派遣卡片显示人物头像', sawDispatchAvatar);
 check('走过派遣面板', sawDispatch);
 check('走过值夜 + 口粮面板', sawNightPlan);
 check('走过 Day3 路线选择', sawRoute);
@@ -259,6 +282,8 @@ await page.waitForTimeout(400);
 const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 check('375–390px 宽度无横向滚动', overflow <= 2, `overflow=${overflow}px`);
 await shot('10-mobile');
+
+check('全流程 0 控制台错误', consoleErrors.length === 0, consoleErrors.slice(0, 2).join(' | '));
 
 const failed = results.filter((r) => !r.ok);
 console.log('\n==== 汇总 ====');

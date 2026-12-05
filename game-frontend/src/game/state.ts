@@ -74,6 +74,8 @@ export interface Delta {
 }
 
 export interface CrewSnapshot {
+  /** 角色 id：弹窗里用它精确取立绘，不必靠名字反查 */
+  id: MemberId;
   name: string;
   morale: number;
   hp: number;
@@ -481,6 +483,7 @@ export function statusChanges(before: GameState, after: GameState): Array<{ labe
 
 export function crewSnapshot(state: GameState): CrewSnapshot[] {
   return state.crew.map((member) => ({
+    id: member.id,
     name: charName(member.id),
     morale: member.morale,
     hp: member.hp,

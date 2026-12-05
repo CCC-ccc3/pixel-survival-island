@@ -14,6 +14,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Scene } from '@/game/engine';
 import type { Delta, Verdict } from '@/game/state';
 import { TIER_LABEL } from '@/game/data/endings';
+import { CHARACTER_BY_ID } from '@/game/data/characters';
+import type { MemberId } from '@/game/data/roster';
 import { asset } from '@/lib/asset';
 
 const CHARS_PER_PAGE = 170;
@@ -114,6 +116,17 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
   const page = pages[Math.min(pageIndex, pages.length - 1)] ?? '';
   const typing = typed < page.length;
   const lastPage = pageIndex >= pages.length - 1;
+
+  /**
+   * 这一幕谁出场：白天行动用被派出去的人，夜晚 / 路线 / 结局用还活着的人。
+   * 立绘放在插图下方，像视觉小说里"说话的人站在画面前"。
+   */
+  const featured = useMemo<MemberId[]>(() => {
+    if (scene.assigned?.length) return scene.assigned.slice(0, 3);
+    const crew = scene.crewStatus ?? [];
+    const living = crew.filter((member) => member.alive).map((member) => member.id);
+    return (living.length ? living : crew.map((member) => member.id)).slice(0, 3);
+  }, [scene]);
 
   // 换页时重新计时
   useEffect(() => {
@@ -228,6 +241,46 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0a1119]/55 via-transparent to-transparent" />
             </div>
+
+            {/* 人物立绘：结果呈现时让"是谁做的这件事"一眼可见 */}
+            {featured.length > 0 && (
+              <div className="shrink-0 border-t-2 border-line-soft bg-[#0a1119] px-2 pb-1 pt-1.5">
+                <div className="mb-1 flex items-center justify-between px-0.5">
+                  <span className="text-[9px] tracking-[0.2em] text-muted">
+                    {scene.assigned?.length ? '这一趟去了' : '岛上的人'}
+                  </span>
+                  <span className="text-[9px] tabular-nums text-[#4f6373]">{featured.length} 人</span>
+                </div>
+                <div className="flex items-end justify-center gap-1.5">
+                  {featured.map((id) => {
+                    const character = CHARACTER_BY_ID[id];
+                    if (!character) return null;
+                    const acted = Boolean(scene.assigned?.includes(id));
+                    return (
+                      <div key={id} className="flex min-w-0 flex-1 flex-col items-center sm:max-w-[100px]">
+                        <div className="story-portrait h-[84px] w-full sm:h-[104px]">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={character.image}
+                            alt={`${character.name}立绘`}
+                            data-portrait={id}
+                            className="h-full w-full"
+                            draggable={false}
+                          />
+                        </div>
+                        <span
+                          className={`w-full truncate text-center text-[9px] ${acted ? 'text-amber' : 'text-sand'}`}
+                        >
+                          {character.name}
+                          {acted ? ' · 执行' : ''}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {scene.notes.length > 0 && (
               <ul className="hidden shrink-0 space-y-0.5 px-4 py-2.5 sm:block">
                 {scene.notes.map((note, index) => (
@@ -292,28 +345,45 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
               <div className="mt-3 grid grid-cols-3 gap-1.5">
                 {scene.crewStatus.map((member) => {
                   const low = member.morale <= 30;
+                  const character = CHARACTER_BY_ID[member.id];
                   return (
                     <div
-                      key={member.name}
-                      className="border px-1.5 py-1"
+                      key={member.id}
+                      className="flex items-start gap-1 border px-1.5 py-1"
                       style={{
                         borderColor: member.alive ? (low ? '#5a2020' : '#2b3f52') : '#2f3742',
                         backgroundColor: member.alive ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.35)',
                         opacity: member.alive ? 1 : 0.6,
                       }}
                     >
-                      <p className="flex items-center gap-1 truncate text-[10px] font-bold text-sand">
-                        {member.name}
-                        {member.captain && <span className="text-amber">★</span>}
-                        {!member.alive && <span className="text-danger">阵亡</span>}
-                      </p>
-                      <p className="text-[9px] tabular-nums text-muted">
-                        士气 <b style={{ color: low ? '#e0574c' : '#6fbf73' }}>{member.morale}</b> · 生命{' '}
-                        <b className="text-sand">{member.hp}</b>
-                      </p>
-                      <p className="truncate text-[9px] text-[#8fb2c6]">
-                        {member.statuses.length ? member.statuses.join('·') : '正常'}
-                      </p>
+                      {/* 窄屏隐藏小头像，避免把「士气 / 生命」挤到折行；人物图由左侧立绘带承担 */}
+                      <div className="mt-0.5 hidden h-7 w-7 shrink-0 overflow-hidden border border-line-soft bg-[#0a1119] sm:block">
+                        {character && (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={character.bust}
+                            alt={`${member.name}头像`}
+                            data-crew-avatar={member.id}
+                            className="h-full w-full object-cover"
+                            style={{ imageRendering: 'pixelated' }}
+                            draggable={false}
+                          />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="flex items-center gap-1 truncate text-[10px] font-bold text-sand">
+                          {member.name}
+                          {member.captain && <span className="text-amber">★</span>}
+                          {!member.alive && <span className="text-danger">阵亡</span>}
+                        </p>
+                        <p className="text-[9px] tabular-nums text-muted">
+                          士气 <b style={{ color: low ? '#e0574c' : '#6fbf73' }}>{member.morale}</b> · 生命{' '}
+                          <b className="text-sand">{member.hp}</b>
+                        </p>
+                        <p className="truncate text-[9px] text-[#8fb2c6]">
+                          {member.statuses.length ? member.statuses.join('·') : '正常'}
+                        </p>
+                      </div>
                     </div>
                   );
                 })}

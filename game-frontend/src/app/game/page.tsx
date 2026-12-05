@@ -42,6 +42,7 @@ import { aliveMembers, obedience, TOTAL_DAYS, type GameState } from '@/game/stat
 import { loadRun, saveRun } from '@/lib/runStore';
 import { isDemoMode, saveGame } from '@/lib/api';
 import { hasSession } from '@/lib/auth';
+import { audio } from '@/lib/audio';
 
 /** 背景三态：白天 / 夜晚 / 风暴 */
 function weatherOf(state: GameState, sceneKind: string | null, endingId: string | null): Weather {
@@ -51,6 +52,25 @@ function weatherOf(state: GameState, sceneKind: string | null, endingId: string 
   }
   if (sceneKind === 'night' || state.phase === 'night') return 'night';
   return state.day >= 4 ? 'storm' : 'day';
+}
+
+/**
+ * 结果弹窗亮起的同时给出听觉反馈：结局分档提示音、受伤闷响、
+ * 夜色低鸣、成功短音。静音时 audio 内部会直接返回。
+ */
+function playSceneSfx(scene: Scene): void {
+  if (scene.kind === 'ending') {
+    audio.playSfx(
+      scene.tier === 'good' ? 'ending_good' : scene.tier === 'bad' ? 'ending_bad' : 'ending_regret',
+    );
+    return;
+  }
+  const harmed =
+    scene.status.some((item) => item.on) ||
+    scene.deltas.some((delta) => delta.label.includes('生命') && delta.value < 0);
+  if (harmed) audio.playSfx('hurt');
+  else if (scene.kind === 'night') audio.playSfx('night');
+  else if (scene.verdict === 'success') audio.playSfx('success');
 }
 
 type WatchMode = 'watch' | 'none' | 'random';
@@ -126,6 +146,7 @@ export default function GamePage() {
     setScene(result.scene);
     setSceneSeq((value) => value + 1);
     saveRun(result.state, result.scene);
+    playSceneSfx(result.scene);
     if (result.state.phase === 'night') {
       setWatch('none');
       setRation('fair');
@@ -169,6 +190,7 @@ export default function GamePage() {
     setBusy(true);
     try {
       const result = performAction(state, pending.id, assigned);
+      audio.playSfx('select');
       apply(result);
       setPending(null);
     } catch (error) {
@@ -356,6 +378,17 @@ export default function GamePage() {
                         }`}
                       >
                         <p className="flex items-center gap-1 text-xs font-bold text-sand">
+                          {character && (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img
+                              src={character.bust}
+                              alt={`${option.name}头像`}
+                              data-dispatch-avatar={option.id}
+                              className="h-6 w-6 shrink-0 object-cover"
+                              style={{ imageRendering: 'pixelated' }}
+                              draggable={false}
+                            />
+                          )}
                           <span className="truncate">{option.name}</span>
                           {option.id === state.captain && <span className="text-[9px] text-amber">★</span>}
                           <span className="ml-auto shrink-0 text-[10px] text-good">

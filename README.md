@@ -187,7 +187,7 @@ pixel-survival-island/
 │   ├── src/game/               # state.ts engine.ts effects.ts rng.ts
 │   │   └── data/               # roster.ts script.ts(加载 scenario.json) days.ts endings.ts illusts.ts
 │   ├── src/lib/                # api.ts auth.ts runStore.ts localBackend.ts
-│   ├── e2e/playthrough.mjs     # Playwright 端到端验收（25 项）
+│   ├── e2e/playthrough.mjs     # Playwright 端到端验收（31 项）
 │   ├── e2e/pixel-shots.mjs     # 像素视觉截图（逐天背景 + 派遣 + 值夜 + 弹窗 + 移动端）
 │   ├── scripts/prepare-characters.mjs   # 立绘抠图 / 裁特写
 │   └── public/images/          # characters/ 头像，bg/ 三态背景，illust/ 14 张剧情插图
@@ -242,9 +242,22 @@ python tools/build_scenario.py     # 导出 scenario.json（12 天 / 32 行动 /
 
 **队伍状态区**。结论条下面紧跟三张小卡，每张写名字、队长标、士气、生命、当前伤病 —— 结算完立刻能看到"这一下谁付出了什么"。
 
+**人物立绘**。结果弹窗左侧插图下方有一条「出场人物」立绘带：白天行动显示被派出去的人（名字后标「· 执行」），夜晚 / 路线 / 结局显示还活着的人，最多 3 个；用 `characters/{id}.png` 全身图从底边探出，身后垫一圈很淡的暖光。右侧三张队伍状态卡各带一个 `{id}-bust.png` 小头像，派遣面板的三张选项卡也带头像 —— 所以"谁做的这件事"在**选的时候**和**看结果的时候**都看得见。
+
 左侧是剧情插图：每个行动、夜间事件、结局都映射到固定的图，映射表集中在 `game/data/illusts.ts`，数据层不关心表现层。右侧依次是结论条、正文、队伍状态、资源变动。窄屏单列时插图在上，结论条紧跟其后，读起来是"结论 → 过程 → 代价"。
 
 > 改图只需重跑 `python tools/make_assets.py --force`，图片直接写进 `game-frontend/public/images/{bg,illust}/`（需要 Pillow；角色立绘是手绘素材，不由脚本生成）。
+
+### 音频：BGM 与音效
+
+音频不依赖任何外部文件，`src/lib/audio.ts` 用 Web Audio API 现场合成，仓库里不会出现 mp3 / wav，部署到子路径也不用担心静态资源 404：
+
+- **BGM**：12 秒无缝循环（Am → F → C → G），三角波和弦垫 + 柔化方波琶音 + 正弦低音 + hi-hat + 缓慢起伏的海浪底噪；`AudioBufferSourceNode(loop=true)` 播放，首尾 20ms 淡化避免循环爆音。
+- **SFX**：选项点击（轻滴声）、派遣确认（上行二音）、受伤（下行锯齿 + 噪声）、成功（三音上行）、夜晚（低和弦）、结局三档（好 = 大三和弦琶音 / 遗憾 = 下行小三度 / 坏 = 低频下行 + 噪声）。
+- **自动播放策略**：浏览器不允许无交互出声，第一次 `pointerdown` / `keydown` 才 `resume()` 并起播；所有 Promise 都 catch，不会往控制台抛 `NotAllowedError`。
+- **控制**：右下角常驻 `♫ 音乐开 / 关` 与音量条，静音与音量写进 `localStorage`（`psi-audio-v1`），刷新后保持。剧情弹窗层级更高，弹窗期间控件不抢焦点。
+
+`components/AudioProvider.tsx` 挂在 `RootLayout`，全站只有一条 BGM 在循环；`app/game/page.tsx` 的 `apply()` 按 `Scene` 判定受伤 / 夜晚 / 结局 / 成功提示音。
 
 ## 难度与平衡
 
@@ -294,7 +307,7 @@ npm test                      # 单测 28 条（引擎 23 + 平衡性 5：初始
 npm run build                 # 构建 + 类型检查
 
 npm run dev                   # 另开一个终端
-node e2e/playthrough.mjs      # 端到端 25 项（7 选 3、派遣、值夜、三档结局），截图输出到 e2e/shots/
+node e2e/playthrough.mjs      # 端到端 31 项（7 选 3、派遣、值夜、三档结局、人物立绘、音乐开关、0 控制台错误），截图输出到 e2e/shots/
 node e2e/pixel-shots.mjs      # 像素视觉验收：逐天背景 + 派遣 + 值夜 + 弹窗 + 移动端，输出 e2e/shots/pixel/
 ```
 
@@ -318,3 +331,4 @@ python tools/build_scenario.py
 - 亮度与可读性按 1440×960 调过，再小的屏幕需要横屏。
 - 12 天是这一版的设计上限；再拉长会让"每天三选一"的密度显得重复，需要重新设计事件池。
 - 只提供网页端；`tools/` 下的 Python 脚本仅用于离线生成剧本与素材，不是第二个客户端。
+- BGM 与音效是代码合成的 chiptune，不是录音素材；要换成真人配乐需替换 `src/lib/audio.ts` 的实现。
