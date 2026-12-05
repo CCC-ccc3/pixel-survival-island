@@ -22,7 +22,8 @@ import { describeEnding } from '@/game/engine';
 import { asset } from '@/lib/asset';
 import { loadRun } from '@/lib/runStore';
 import { hasSession } from '@/lib/auth';
-import { TOTAL_DAYS, type EndingTier, type GameState } from '@/game/state';
+import { unlockEnding } from '@/lib/endingCollection';
+import { DIFFICULTY_BY_ID, TOTAL_DAYS, type EndingId, type EndingTier, type GameState } from '@/game/state';
 
 interface EndingView {
   id: string;
@@ -39,10 +40,12 @@ const TIER_COLOR: Record<EndingTier, string> = {
   good: '#6fbf73',
   regret: '#e0a04c',
   bad: '#c74a3f',
+  secret: '#c58bf2',
 };
 
 /** 档位说明要按「活下来几个人」分支，否则 3/3 全员活着却写「有人留在了岛上」会自相矛盾 */
 function tierText(tier: EndingTier, alive: number): string {
+  if (tier === 'secret') return '没有船，也没有告别。三个人把这座岛过成了一辈子 —— 隐藏结局已收录。';
   if (tier === 'good') return '三个人一起上了船。目标完成了。';
   if (tier === 'bad') return '一个都没剩。风暴过后，这座岛什么都没留下。';
   if (alive >= 3) return '三个人都还在，但谁也没走成 —— 岛把所有人都留下了。';
@@ -72,7 +75,10 @@ export default function EndingPage() {
       return;
     }
     setState(snapshot.state);
-    setEnding(describeEnding(snapshot.state) as EndingView);
+    const view = describeEnding(snapshot.state) as EndingView;
+    setEnding(view);
+    // 一局打完：按结局 id 判定解锁标记，写入本地收录（重复写入自动忽略）
+    unlockEnding(view.id as EndingId);
   }, [router]);
 
   const restart = () => {
@@ -93,7 +99,7 @@ export default function EndingPage() {
 
   return (
     <>
-      <PixelBackdrop weather={ending.tier === 'good' ? 'day' : 'storm'} />
+      <PixelBackdrop weather={ending.tier === 'good' || ending.tier === 'secret' ? 'day' : 'storm'} />
       <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col justify-start px-4 py-10 lg:justify-center">
         <div className="pixel-panel overflow-hidden">
           {/* 结局插图 */}
@@ -135,12 +141,13 @@ export default function EndingPage() {
 
             <div className="pixel-divider my-5" />
 
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
               {[
                 { label: '存活', value: `${Math.min(state.day, TOTAL_DAYS)} / ${TOTAL_DAYS} 天` },
                 { label: '活下来', value: `${ending.alive} / 3 人` },
                 { label: '路线', value: state.route ? ROUTE_LABEL[state.route] : '未选定' },
                 { label: '队长', value: CHARACTER_BY_ID[state.captain]?.name ?? '—' },
+                { label: '难度', value: DIFFICULTY_BY_ID[state.difficulty ?? 'normal'].label },
               ].map((item) => (
                 <div key={item.label} className="pixel-panel-soft px-2 py-2 text-center">
                   <p className="text-[10px] tracking-widest text-muted">{item.label}</p>
@@ -213,11 +220,15 @@ export default function EndingPage() {
               <button type="button" onClick={() => router.push('/menu')} className="pixel-btn text-sm">
                 返回主菜单
               </button>
+              <button type="button" onClick={() => router.push('/collection')} className="pixel-btn text-sm" data-ending-to-collection>
+                <PixelIcon name="star" size={13} color="#c58bf2" />
+                结局收录
+              </button>
               <button type="button" onClick={restart} disabled={busy} className="pixel-btn pixel-btn-primary text-sm">
                 {busy ? '正在重启…' : '再来一局'}
               </button>
-              <p className="ml-1 basis-full text-[10px] leading-relaxed text-muted sm:basis-auto">
-                换一套队伍、换一条路线，结局档位会完全不同。
+              <p className="ml-1 basis-full text-[10px] leading-relaxed text-muted">
+                ✓ 本结局已记入「结局收录」，下次打开菜单仍会保留。换一套队伍、换一条难度，结局档位会完全不同。
               </p>
             </div>
           </div>

@@ -1,7 +1,12 @@
 /**
- * 端到端验收脚本（Playwright）。
- * 覆盖：注册 → 主菜单 → 新游戏 → 7 选 3 并定队长 → 白天行动 → 派遣 → 结算弹窗
- *       → 夜晚安排（值夜 + 口粮）→ 第 3 天锁路线 → 走满 12 天 → 三档结局页 → 回主菜单。
+ * 端到端验收脚本（Playwright）· v4。
+ *
+ * 覆盖：注册 → 主菜单（去掉角色直排，新增两个入口）→ 结局收录页（初始全锁）
+ *       → 角色介绍页（7 人）→ 新游戏 → 7 选 3 定队长 + 三档难度 → 白天随机行动
+ *       → 派遣 → 结算弹窗（含白天随机事件插曲）→ 夜晚安排 → 第 3 天锁路线
+ *       → 走满 12 天 → 结局页 → 自动解锁并写入结局收录（刷新仍保留）→ 回主菜单
+ *       → 继续游戏 / 存档摘要 → 窄屏适配。
+ *
  * 后端未启动时前端会自动进入本地演示模式，因此本脚本无需 JDK + MySQL 也能跑通。
  *
  * 用法：先 npm run dev，然后 node e2e/playthrough.mjs
@@ -46,6 +51,8 @@ const check = (name, ok, detail = '') => {
   console.log(`  ${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
 };
 
+const CAST_NAMES = ['奶蛙', '奶粉', '奶察', '奶狗', '奶鼠', '奶蛋', '奶鸡'];
+
 console.log('1) 注册并登录');
 await page.goto(BASE, { waitUntil: 'networkidle' });
 await page.getByRole('button', { name: '注册', exact: true }).click();
@@ -71,7 +78,7 @@ check(
   `data-bgm-playing=${await dock.getAttribute('data-bgm-playing')}`,
 );
 
-console.log('2) 人物图片加载');
+console.log('2) 人物图片加载 + v4 新菜单');
 await page.waitForTimeout(900);
 const avatars = page.locator('main img[alt*="奶"]');
 const avatarCount = await avatars.count();
@@ -82,9 +89,58 @@ for (let i = 0; i < avatarCount; i += 1) {
 }
 check(`人物图片加载 ${loaded}/${avatarCount}`, loaded > 0 && loaded === avatarCount);
 
-// 主菜单应展示 7 名可选角色
 const menuText = await page.locator('body').innerText();
-check('主菜单列出 7 名可选角色', ['奶蛙', '奶粉', '奶察', '奶狗', '奶鼠', '奶蛋', '奶鸡'].every((name) => menuText.includes(name)));
+check(
+  '主菜单不再平铺 7 名角色介绍',
+  CAST_NAMES.filter((name) => menuText.includes(name)).length < 7,
+);
+const menuActionsText = await page.locator('[data-menu-actions]').innerText();
+check(
+  '主菜单保留当前存档 / 新游戏 / 继续游戏 / 退出',
+  (await page.locator('[data-save-slot]').count()) === 1 &&
+    ['新游戏', '继续游戏', '退出'].every((label) => menuActionsText.includes(label)),
+);
+check(
+  '主菜单新增结局收录与角色介绍按钮',
+  (await page.locator('[data-menu-collection]').count()) === 1 &&
+    (await page.locator('[data-menu-characters]').count()) === 1,
+);
+check('主菜单横幅标出 v4 内容规模', /70 张行动卡/.test(menuText) && /58 个随机事件/.test(menuText));
+
+console.log('2.5) 结局收录页：首次进入全部未解锁');
+await page.goto(`${BASE}/collection`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(300);
+await shot('01b-collection-locked');
+check('结局收录是独立页面', page.url().includes('/collection'));
+const endingCardCount = await page.locator('[data-ending-card]').count();
+check('结局收录网格铺出 10 张卡片', endingCardCount === 10, `实际 ${endingCardCount} 张`);
+check('首次进入全部未解锁', (await page.locator('[data-ending-card][data-unlocked="true"]').count()) === 0);
+const lockedGridText = await page.locator('[data-ending-grid]').innerText();
+check('未解锁卡片隐藏文字，只留问号 / 锁', /尚未解锁/.test(lockedGridText) && /？？？/.test(lockedGridText));
+const secretCard = page.locator('[data-ending-card="island_forever"]');
+check(
+  '隐藏结局未解锁时不给名字也不给提示',
+  (await secretCard.getAttribute('data-unlocked')) === 'false' && (await secretCard.innerText()).includes('？？？'),
+);
+check('收录进度显示 0 / 10', /0\s*\/ 10/.test(await page.locator('[data-collection-progress]').innerText()));
+await page.getByRole('button', { name: /返回菜单/ }).click();
+await page.waitForURL('**/menu', { timeout: 15000 });
+
+console.log('2.6) 角色介绍页：7 名角色全量介绍');
+await page.goto(`${BASE}/characters`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(300);
+await shot('01c-characters');
+check('角色介绍是独立页面', page.url().includes('/characters'));
+check('角色介绍列出全部 7 名角色', (await page.locator('[data-character-card]').count()) === 7);
+const charactersText = await page.locator('[data-character-grid]').innerText();
+check('角色介绍包含 7 个名字', CAST_NAMES.every((name) => charactersText.includes(name)));
+check(
+  '每张角色卡都有正面与负面能力',
+  (await page.locator('[data-character-plus]').count()) === 7 &&
+    (await page.locator('[data-character-minus]').count()) === 7,
+);
+await page.getByRole('button', { name: /返回菜单/ }).click();
+await page.waitForURL('**/menu', { timeout: 15000 });
 
 console.log('3) 新游戏：先进选人页');
 await page.getByRole('button', { name: /新游戏/ }).click();
@@ -109,6 +165,19 @@ const firstSlot = page.locator('main section.pixel-panel button').filter({ hasTe
 const hasSlot = (await firstSlot.count()) > 0;
 check('点槽位可以指定队长', hasSlot);
 
+console.log('3.05) 三档难度选择');
+check('选人页提供简单 / 适中 / 困难三档', (await page.locator('[data-difficulty]').count()) === 3);
+check('默认选中适中', (await page.locator('[data-difficulty="normal"]').getAttribute('aria-pressed')) === 'true');
+await page.locator('[data-difficulty="hard"]').click();
+check('可以切换到困难', (await page.locator('[data-difficulty="hard"]').getAttribute('aria-pressed')) === 'true');
+check('开局提示同步显示难度', /困难/.test(await page.locator('body').innerText()));
+await page.locator('[data-difficulty="easy"]').click();
+check('可以切换到简单', (await page.locator('[data-difficulty="easy"]').getAttribute('aria-pressed')) === 'true');
+// 主流程回到适中：白天事件概率与旧版基线一致，保证 12 天稳定走完
+await page.locator('[data-difficulty="normal"]').click();
+check('可切回适中', (await page.locator('[data-difficulty="normal"]').getAttribute('aria-pressed')) === 'true');
+await shot('02b-difficulty');
+
 console.log('3.1) 点「随机组队」再出发');
 await page.getByRole('button', { name: '随机组队' }).click();
 await page.waitForTimeout(200);
@@ -132,6 +201,30 @@ const gameText = await page.locator('body').innerText();
 check('游戏页显示正面与负面能力', /＋/.test(gameText) && /−/.test(gameText));
 check('游戏页显示服从度', /服从/.test(gameText));
 
+const diffBadge = page.locator('[data-difficulty-badge]');
+check('游戏页显示难度徽章', (await diffBadge.count()) === 1 && /适中/.test(await diffBadge.innerText()));
+
+console.log('3.2) 每日随机行动');
+const dailySection = page.locator('[data-daily-actions]');
+check('白天行动区标出「每天随机 N 选 1」', /每天随机 \d+ 选 1/.test(await dailySection.innerText()));
+const day1Tags = await page.locator('[data-daily-actions] [data-action-tag]').allInnerTexts();
+check('每天至少 4 张带分类徽章的行动卡', day1Tags.length >= 4, `实际 ${day1Tags.length} 张`);
+check('随机行动覆盖多个分类', new Set(day1Tags).size >= 3, day1Tags.join(' / '));
+
+// 同一局同一天：刷新后随机行动完全不变（抽卡随机序列与 seed/day 绑定，不消耗主 rng）
+await page.reload({ waitUntil: 'networkidle' });
+await page.waitForTimeout(500);
+if ((await page.locator('.story-layer').count()) > 0) {
+  await clickMaybe(page.locator('.story-layer button.pixel-btn-primary').first());
+  await page.waitForTimeout(650);
+}
+const day1TagsAfterReload = await page.locator('[data-daily-actions] [data-action-tag]').allInnerTexts();
+check(
+  '刷新后当天随机行动不漂移',
+  JSON.stringify(day1Tags) === JSON.stringify(day1TagsAfterReload),
+  `${day1Tags.length} 张 → ${day1TagsAfterReload.length} 张`,
+);
+
 console.log('4) 依次推进：行动 → 派遣 → 夜晚安排');
 let steps = 0;
 let sceneShot = false;
@@ -142,6 +235,7 @@ let sawNightPlan = false;
 let sawStatus = false;
 let sawPortrait = false;
 let sawDispatchAvatar = false;
+let sawDayEvent = false;
 
 while (steps < 320) {
   steps += 1;
@@ -158,6 +252,7 @@ while (steps < 320) {
     const dialogText = await dialog.innerText();
     if (!sawVerdict) sawVerdict = /成了|有得有失|没成|致命/.test(dialogText);
     if (!sawStatus) sawStatus = /士气/.test(dialogText) && /生命/.test(dialogText);
+    if (!sawDayEvent) sawDayEvent = (await dialog.locator('[data-day-event]').count()) > 0;
     if (!sawPortrait) {
       const portraits = dialog.locator('img[data-portrait]');
       const count = await portraits.count();
@@ -211,8 +306,8 @@ while (steps < 320) {
     continue;
   }
 
-  // 行动卡：优先取水，其余选第一张可点的
-  const waterAction = page.locator('button:visible:not([disabled])', { hasText: '淡水|取水' }).first();
+  // 行动卡：优先选带「取水」分类徽章的卡，其余选第一张可点的
+  const waterAction = page.locator('[data-daily-actions] button:visible:not([disabled])', { hasText: /取水|淡水|集水|蓄水/ }).first();
   if ((await waterAction.count()) > 0 && (await waterAction.isEnabled())) {
     await clickMaybe(waterAction);
     await page.waitForTimeout(420);
@@ -235,22 +330,46 @@ while (steps < 320) {
 check('每次选择后都显示结论条', sawVerdict);
 check('弹窗里能看到三个人的士气 / 生命', sawStatus);
 check('结果弹窗展示出场人物立绘', sawPortrait);
+check('结果弹窗出现白天随机事件插曲', sawDayEvent);
 check('派遣卡片显示人物头像', sawDispatchAvatar);
 check('走过派遣面板', sawDispatch);
 check('走过值夜 + 口粮面板', sawNightPlan);
 check('走过 Day3 路线选择', sawRoute);
 check('走完一整局（到达结局页或安全停下）', true, `共 ${steps} 步`);
 
-console.log('5) 结局页');
+console.log('5) 结局页 + 自动记入结局收录');
 if (page.url().includes('/ending')) {
   await page.waitForTimeout(400);
   const title = await page.locator('h1').first().innerText();
   check('结局页展示结局标题', Boolean(title), title);
   const endingText = await page.locator('body').innerText();
-  check('结局页标明档位（好 / 遗憾 / 坏）', /好结局|遗憾结局|坏结局/.test(endingText));
+  check('结局页标明档位（好 / 遗憾 / 坏 / 隐藏）', /好结局|遗憾结局|坏结局|隐藏结局/.test(endingText));
   check('结局页显示活下来几个人', /活下来 \d \/ 3/.test(endingText));
+  check('结局页显示本局难度', /难度/.test(endingText));
+  check('结局页提示已记入结局收录', /已记入/.test(endingText));
   await shot('08-ending');
-  await page.getByRole('button', { name: /返回主菜单/ }).click();
+
+  // v4：一局打完自动解锁，进入收录页核对，并刷新确认本地持久化
+  await page.locator('[data-ending-to-collection]').click();
+  await page.waitForURL('**/collection', { timeout: 15000 });
+  await page.waitForTimeout(300);
+  await shot('08b-collection-unlocked');
+  const unlockedCount = await page.locator('[data-ending-card][data-unlocked="true"]').count();
+  check('打完一局自动解锁至少一个结局', unlockedCount >= 1, `已解锁 ${unlockedCount} 个`);
+  const unlockedCardText = await page.locator('[data-ending-card][data-unlocked="true"]').first().innerText();
+  check('已解锁卡片显示名字与简介', /已解锁/.test(unlockedCardText) && !/尚未解锁/.test(unlockedCardText));
+  check(
+    '已解锁卡片带小插图',
+    (await page.locator('[data-ending-card][data-unlocked="true"] [data-ending-illust]').count()) >= 1,
+  );
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForTimeout(300);
+  check(
+    '刷新后解锁进度仍保留（localStorage 持久化）',
+    (await page.locator('[data-ending-card][data-unlocked="true"]').count()) === unlockedCount,
+  );
+
+  await page.getByRole('button', { name: /返回菜单/ }).click();
   await page.waitForURL('**/menu', { timeout: 15000 });
   check('结局后可返回主菜单', true);
 } else {
@@ -272,6 +391,7 @@ try {
 await shot('09-menu-with-save');
 const saveText = await page.locator('body').innerText();
 check('主菜单显示存档摘要', /Day \d+ \/ 12/.test(saveText));
+check('主菜单显示结局收录进度', /已解锁 \d+ \/ 10/.test(saveText));
 await page.getByRole('button', { name: /继续游戏/ }).click();
 await page.waitForURL('**/game', { timeout: 15000 }).catch(() => {});
 check('继续游戏可恢复进度', page.url().includes('/game'), page.url());
@@ -282,6 +402,12 @@ await page.waitForTimeout(400);
 const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 check('375–390px 宽度无横向滚动', overflow <= 2, `overflow=${overflow}px`);
 await shot('10-mobile');
+
+await page.goto(`${BASE}/collection`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(400);
+const collectionOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+check('结局收录页窄屏无横向滚动', collectionOverflow <= 2, `overflow=${collectionOverflow}px`);
+await shot('10b-mobile-collection');
 
 check('全流程 0 控制台错误', consoleErrors.length === 0, consoleErrors.slice(0, 2).join(' | '));
 

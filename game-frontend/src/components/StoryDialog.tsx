@@ -336,6 +336,27 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
               );
             })()}
 
+            {scene.event && (
+              <div
+                className="mb-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-2 px-2.5 py-1.5"
+                data-day-event
+                style={{
+                  borderColor: scene.event.tone === 'bad' ? '#5a2020' : '#5a4420',
+                  backgroundColor: scene.event.tone === 'bad' ? 'rgba(224,87,76,0.10)' : 'rgba(242,181,68,0.09)',
+                }}
+              >
+                <span
+                  className="shrink-0 text-[10px] font-bold tracking-[0.15em]"
+                  style={{ color: scene.event.tone === 'bad' ? '#e0574c' : '#f2b544' }}
+                >
+                  ✦ 随机事件
+                </span>
+                <span className="min-w-0 text-[11px] leading-snug text-[#d9d2c2]">
+                  {scene.event.title} · {scene.event.headline}
+                </span>
+              </div>
+            )}
+
             <p className="whitespace-pre-line text-[13px] leading-[1.95] text-[#d9d2c2] sm:text-[14px]">
               {page.slice(0, typed)}
               {typing && <span className="story-caret" />}

@@ -1,0 +1,189 @@
+'use client';
+
+/**
+ * 结局收录：网格卡片，已解锁显示名字 + 小插图 + 一句话简介；
+ * 未解锁灰化、锁图标 / 问号、文字隐藏。
+ * 解锁状态来自 localStorage（一局打完在 /ending 自动写入），换账号、重开浏览器都保留。
+ */
+
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import PixelIcon from '@/components/PixelIcon';
+import PixelBackdrop from '@/components/PixelBackdrop';
+import { ENDING_LIST, TIER_LABEL } from '@/game/data/endings';
+import { ENDING_ILLUST, FALLBACK_ILLUST } from '@/game/data/illusts';
+import { asset } from '@/lib/asset';
+import { hasSession } from '@/lib/auth';
+import { isEndingUnlocked } from '@/lib/endingCollection';
+import type { EndingId, EndingTier } from '@/game/state';
+
+const TIER_COLOR: Record<EndingTier, string> = {
+  good: '#6fbf73',
+  regret: '#e0a04c',
+  bad: '#c74a3f',
+  secret: '#c58bf2',
+};
+
+const SECRET_GRAD = 'linear-gradient(135deg, #2a1d3f 0%, #3d2a55 55%, #1b1230 100%)';
+
+export default function CollectionPage() {
+  const router = useRouter();
+  const [unlocked, setUnlocked] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    document.body.classList.add('backdrop-on');
+    return () => document.body.classList.remove('backdrop-on');
+  }, []);
+
+  useEffect(() => {
+    if (!hasSession()) {
+      router.replace('/');
+      return;
+    }
+    const sync = () => setUnlocked(new Set(ENDING_LIST.filter((e) => isEndingUnlocked(e.id)).map((e) => e.id)));
+    sync();
+    window.addEventListener('psi:ending-unlock', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('psi:ending-unlock', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, [router]);
+
+  const count = unlocked.size;
+  const total = ENDING_LIST.length;
+  const pct = total ? Math.round((count / total) * 100) : 0;
+
+  return (
+    <>
+      <PixelBackdrop weather="day" />
+      <main className="mx-auto w-full max-w-5xl px-3 py-6 sm:px-6">
+        {/* 页头 */}
+        <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-[10px] tracking-[0.35em] text-muted">ENDING ARCHIVE</p>
+            <h1 className="text-shadow-hard mt-1 text-2xl font-black tracking-[0.12em] text-sand sm:text-3xl">
+              结局收录
+            </h1>
+            <p className="mt-1.5 max-w-xl text-[12px] leading-relaxed text-muted">
+              每打完一局，抵达的结局就会被记在这里。没见过的结局只会留一个锁 —— 得自己走出来才知道写了什么。
+            </p>
+          </div>
+          <button type="button" onClick={() => router.push('/menu')} className="pixel-btn px-3 py-1.5 text-xs">
+            ← 返回菜单
+          </button>
+        </header>
+
+        {/* 进度条 */}
+        <section className="pixel-panel mb-5 p-3.5" data-collection-progress>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-[11px] tracking-[0.25em] text-muted">收录进度</h2>
+            <p className="text-sm font-bold tabular-nums text-amber">
+              {count} <span className="text-[11px] font-normal text-muted">/ {total} · {pct}%</span>
+            </p>
+          </div>
+          <div className="mt-2 h-3 w-full border-2 border-line bg-[#0b141d] p-[2px]">
+            <div
+              className="h-full bg-amber transition-[width] duration-500"
+              style={{ width: `${pct}%`, imageRendering: 'pixelated' }}
+              data-progress-fill
+            />
+          </div>
+          <p className="mt-2 text-[10px] leading-relaxed text-[#5d7386]">
+            解锁记录保存在本机，与账号、存档互不干扰。隐藏结局不会给提示。
+          </p>
+        </section>
+
+        {/* 卡片网格 */}
+        <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4" data-ending-grid>
+          {ENDING_LIST.map((ending) => {
+            const isOpen = unlocked.has(ending.id);
+            const tier = (ending.tier ?? 'regret') as EndingTier;
+            const accent = TIER_COLOR[tier];
+            const illust = ENDING_ILLUST[ending.id as EndingId] ?? ending.illust ?? FALLBACK_ILLUST;
+            const isSecret = Boolean(ending.secret);
+            return (
+              <article
+                key={ending.id}
+                data-ending-card={ending.id}
+                data-unlocked={isOpen ? 'true' : 'false'}
+                className="pixel-panel relative flex flex-col overflow-hidden transition-transform hover:-translate-y-0.5"
+                style={!isOpen ? { filter: 'grayscale(1) brightness(0.62)' } : { borderColor: `${accent}88` }}
+              >
+                {/* 插图 */}
+                <div
+                  className="relative aspect-[16/10] w-full overflow-hidden border-b-2 border-line-soft bg-[#0a1119]"
+                  style={!isOpen && isSecret ? { background: SECRET_GRAD } : undefined}
+                >
+                  {isOpen ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={asset(`/images/illust/${illust}.png`)}
+                      alt={`${ending.title}插图`}
+                      data-ending-illust={ending.id}
+                      className="h-full w-full object-cover"
+                      style={{ imageRendering: 'pixelated' }}
+                      draggable={false}
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center">
+                      <span className="select-none text-4xl font-black text-[#3a4a5c]" aria-hidden>?</span>
+                    </div>
+                  )}
+                  {isOpen && (
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0a1119]/70 via-transparent to-transparent" />
+                  )}
+                  {/* 状态角标 */}
+                  <span
+                    className="absolute right-1.5 top-1.5 flex items-center gap-1 border-2 px-1.5 py-0.5 text-[9px] font-bold tracking-wider"
+                    style={{
+                      color: isOpen ? accent : '#8ba1b4',
+                      borderColor: isOpen ? accent : '#2b3f52',
+                      backgroundColor: 'rgba(10,17,25,0.86)',
+                    }}
+                  >
+                    <PixelIcon name={isOpen ? 'star' : 'lock'} size={10} color={isOpen ? accent : '#8ba1b4'} />
+                    {isOpen ? '已解锁' : '未解锁'}
+                  </span>
+                </div>
+
+                {/* 文字 */}
+                <div className="flex min-h-[88px] flex-1 flex-col gap-1 p-2.5">
+                  {isOpen ? (
+                    <>
+                      <p className="text-[9px] tracking-[0.2em]" style={{ color: accent }}>
+                        {TIER_LABEL[tier]}
+                      </p>
+                      <h3 className="text-[13px] font-bold leading-tight text-sand" data-ending-title>
+                        {ending.title}
+                      </h3>
+                      <p className="mt-auto text-[10px] leading-snug text-[#8fb2c6]" data-ending-desc>
+                        {ending.desc ?? ending.subtitle}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-[9px] tracking-[0.2em] text-[#6f8395]">
+                        {isSecret ? '??? · 隐藏' : '???'}
+                      </p>
+                      <h3 className="text-[13px] font-bold leading-tight text-[#7b8c9c]" data-ending-title>
+                        {isSecret ? '？？？' : '尚未解锁'}
+                      </h3>
+                      <p className="mt-auto text-[10px] leading-snug text-[#5d7386]" data-ending-desc>
+                        {isSecret ? '这个结局不会给任何提示。' : '打通对应的一局，才会显出内容。'}
+                      </p>
+                    </>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </section>
+
+        <footer className="pt-6 text-center text-[10px] text-[#4f6373]">
+          共 {total} 个结局 · 隐藏结局 {ENDING_LIST.filter((e) => e.secret).length} 个
+        </footer>
+      </main>
+    </>
+  );
+}

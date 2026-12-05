@@ -42,6 +42,7 @@ import {
   crewSnapshot,
   cureStatus,
   diffDeltas,
+  difficultyOf,
   getMember,
   heal,
   hurt,
@@ -50,6 +51,7 @@ import {
   statusChanges,
   teamMorale,
   TOTAL_DAYS,
+  type Difficulty,
 } from './state';
 import { createRng, type Rng } from './rng';
 import {
@@ -75,8 +77,8 @@ import {
   type Action,
 } from './data/days';
 import { ENDINGS, TIER_LABEL, endingText, endingTier } from './data/endings';
-import { EVENTS, type EffectOp } from './data/script';
-import { EffectCtx, applyEffects } from './effects';
+import { DAY_EVENTS, EVENTS, type EffectOp, type EventDef } from './data/script';
+import { EffectCtx, applyEffects, type EffectTuning } from './effects';
 import { ENDING_ILLUST, FALLBACK_ILLUST } from './data/illusts';
 
 export interface StatusFlag {
@@ -104,6 +106,8 @@ export interface Scene {
   assigned?: MemberId[];
   /** 结算后的三人状态快照 */
   crewStatus?: CrewSnapshot[];
+  /** v4：本幕附带的白天随机事件 */
+  event?: { title: string; headline: string; tone: string };
 }
 
 export interface StepResult {
@@ -113,12 +117,17 @@ export interface StepResult {
 
 /* -------------------------------- 开局 -------------------------------- */
 
-/** 三个人 + 一名队长。队长士气比队员高 15 点（CAPTAIN_MORALE_BONUS） */
-export function createRun(seed: number, ids?: MemberId[], captain?: MemberId): GameState {
+/** 三个人 + 一名队长 + 难度。队长士气比队员高 15 点（CAPTAIN_MORALE_BONUS） */
+export function createRun(
+  seed: number,
+  ids?: MemberId[],
+  captain?: MemberId,
+  difficulty: Difficulty = 'normal',
+): GameState {
   const crewIdsIn = ids && ids.length ? Array.from(new Set(ids)).slice(0, 3) : autoTrio(seed);
   if (crewIdsIn.length < 3) throw new Error(`需要三名角色，实际 ${crewIdsIn.length} 名`);
   const cap = captain && crewIdsIn.includes(captain) ? captain : crewIdsIn[0];
-  return createInitialState(seed, crewIdsIn, cap);
+  return createInitialState(seed, crewIdsIn, cap, difficulty);
 }
 
 export function autoTrio(seed: number): MemberId[] {
@@ -191,13 +200,13 @@ export function canDispatch(state: GameState, action: Action, assigned: MemberId
   return null;
 }
 
-/** 成功率：能力分 + 服从度 */
+/** 成功率：能力分 + 服从度 + 难度加成 */
 export function successChance(state: GameState, action: Action, assigned: MemberId[]): number {
   const points = assigned.reduce((sum, id) => sum + skillScore(id, action.skill), 0);
   const values = assigned.map((id) => getMember(state, id)).filter(Boolean).map((m) => obedience(m!));
   const avg = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 50;
   const efficiency = 0.55 + avg / 220;
-  const p = (action.chance + 0.09 * points) * efficiency + 0.05;
+  const p = (action.chance + 0.09 * points) * efficiency + 0.05 + difficultyOf(state).successBonus;
   return Math.max(0.05, Math.min(0.96, p));
 }
 
@@ -211,6 +220,27 @@ function dispatchNote(action: Action, assigned: MemberId[]): string {
 }
 
 /* -------------------------------- 行动 -------------------------------- */
+
+/**
+ * 白天随机事件：按难度概率触发，坏事件权重受难度调节。
+ * 用主 rng（state.rngCalls）驱动，存档恢复后结果完全可复现。
+ */
+function pickDayEvent(state: GameState, rng: Rng): EventDef | null {
+  const diff = difficultyOf(state);
+  if (!rng.chance(diff.dayEventChance)) return null;
+  const day = Math.min(state.day, TOTAL_DAYS);
+  const pool = DAY_EVENTS.filter(
+    (event) => Number(event.minDay ?? 1) <= day && day <= Number(event.maxDay ?? TOTAL_DAYS),
+  );
+  if (!pool.length) return null;
+  const weighted = pool.map((event) => ({
+    ...event,
+    weight: event.tone === 'bad' || event.tone === 'grim'
+      ? Math.max(1, Math.round(event.weight * diff.badEventWeight))
+      : event.weight,
+  }));
+  return rng.weighted(weighted);
+}
 
 export function performAction(prev: GameState, actionId: string, assigned?: MemberId[]): StepResult {
   const action = getAction(actionId);
@@ -233,6 +263,10 @@ export function performAction(prev: GameState, actionId: string, assigned?: Memb
   const state = clone(prev);
   const rng = createRng(prev.seed, prev.rngCalls);
   const notes: string[] = [dispatchNote(action, picked)];
+  const tuning: EffectTuning = {
+    hurt: difficultyOf(prev).hurtScale,
+    morale: difficultyOf(prev).moraleScale,
+  };
   state.lastAssigned = [...picked];
 
   // 体力：基础消耗 + 慢性子 +1；不够就硬撑，直接走失败分支
@@ -249,10 +283,22 @@ export function performAction(prev: GameState, actionId: string, assigned?: Memb
   const p = exhausted ? 0.12 : successChance(state, action, picked);
   const good = rng.chance(p);
 
-  const ctx = new EffectCtx(state, picked, rng, state.route);
+  const ctx = new EffectCtx(state, picked, rng, state.route, tuning);
   const branch = good ? action.ok : action.bad;
   const applied = applyEffects(state, branch.effects, ctx);
   notes.push(...applied.notes);
+
+  // v4：白天随机事件。原引擎只在夜晚抽事件，白天那一大池事件（15 个）从未触发，
+  // 现在按难度概率插入一次，让「十二天」里充满不可预期的插曲。
+  const dayEvent = pickDayEvent(state, rng);
+  let eventTag: { title: string; headline: string; tone: string } | undefined;
+  if (dayEvent) {
+    const eventCtx = new EffectCtx(state, picked, rng, state.route, tuning);
+    const sub = applyEffects(state, dayEvent.effects, eventCtx);
+    notes.push(`【白天插曲 · ${dayEvent.title}】${dayEvent.headline}`);
+    notes.push(...sub.notes);
+    eventTag = { title: dayEvent.title, headline: dayEvent.headline, tone: dayEvent.tone };
+  }
 
   // 莽撞：涉险行动额外受伤
   const reckless = picked.filter((id) => minusKey(id) === 'reckless');
@@ -278,20 +324,23 @@ export function performAction(prev: GameState, actionId: string, assigned?: Memb
   for (const line of state.procs) if (!notes.includes(line)) notes.push(line);
   state.procs = [];
 
+  const paragraphs = (branch.text ?? [action.title]).filter(Boolean);
+  if (dayEvent) paragraphs.push(`〔白天插曲 · ${dayEvent.title}〕\n${dayEvent.text}`);
   const scene: Scene = {
     kind: 'action',
     day: prev.day,
     title: branch.headline || action.title,
-    paragraphs: (branch.text ?? [action.title]).filter(Boolean),
+    paragraphs,
     deltas,
     notes,
-    tone: good ? 'good' : 'bad',
+    tone: good ? (eventTag?.tone === 'bad' ? 'neutral' : 'good') : 'bad',
     illust: branch.illust ?? action.illust ?? FALLBACK_ILLUST,
     verdict: (branch.verdict ?? (good ? 'success' : 'fail')) as Verdict,
     headline: branch.headline ?? '',
     status,
     assigned: [...picked],
     crewStatus: crewSnapshot(state),
+    event: eventTag,
   };
   state.phase = 'night';
 
@@ -369,6 +418,8 @@ export function resolveNight(
   const rng = createRng(prev.seed, prev.rngCalls);
   const paragraphs: string[] = [];
   const notes: string[] = [];
+  const diff = difficultyOf(prev);
+  const tuning: EffectTuning = { hurt: diff.hurtScale, morale: diff.moraleScale };
   const days = Math.min(prev.day, TOTAL_DAYS);
 
   if (!aliveMembers(state).length) return judgeFinal(state);
@@ -386,12 +437,18 @@ export function resolveNight(
   notes.push(...watchResult.notes);
   state.nightWatch = watchResult.effective ? watchResult.watcherId : null;
 
-  // 4. 夜间事件
+  // 4. 夜间事件（坏事件权重受难度调节）
   let pool = EVENTS.filter(
     (event) => event.night && Number(event.minDay ?? 1) <= days && days <= Number(event.maxDay ?? TOTAL_DAYS),
   );
   if (!pool.length) pool = EVENTS.filter((event) => event.id === 'night_safe');
-  const event = rng.weighted(pool);
+  const weightedPool = pool.map((event) => ({
+    ...event,
+    weight: event.tone === 'bad' || event.tone === 'grim'
+      ? Math.max(1, Math.round(event.weight * diff.badEventWeight))
+      : event.weight,
+  }));
+  const event = rng.weighted(weightedPool);
 
   let detected = false;
   if (watchResult.effective && watchResult.watcherId && DETECTABLE.has(event.id)) {
@@ -400,7 +457,7 @@ export function resolveNight(
     if (rng.chance(skilled ? 0.85 : 0.6)) detected = true;
   }
 
-  const ctx = new EffectCtx(state, watchResult.watcherId ? [watchResult.watcherId] : [], rng, state.route);
+  const ctx = new EffectCtx(state, watchResult.watcherId ? [watchResult.watcherId] : [], rng, state.route, tuning);
   let forced: string | null = null;
   if (detected) {
     notes.push(`【值夜】${charName(watchResult.watcherId!)} 提前发现了「${event.title}」，把损失挡了下来`);
@@ -685,6 +742,8 @@ export function decideEnding(state: GameState): EndingId {
     if (state.food <= 0) return 'starvation';
     return 'all_dead';
   }
+  // 隐藏结局：三个人都选过「留下」，且一个都没少 —— 一辈子在岛上活着
+  if (state.stayForever && alive.length === 3) return 'island_forever';
   if (state.route === 'signal') {
     if (state.signalProgress >= SCORE.signalReady && state.signalStable) return 'rescue';
   }
@@ -715,10 +774,10 @@ function endingScene(state: GameState, endingId: EndingId, deltas: Delta[] = [],
     paragraphs: [endingText(endingId, state)],
     deltas,
     notes: [...notes, `${TIER_LABEL[tier]} · ${end.subtitle}`],
-    tone: tier === 'good' ? 'good' : tier === 'regret' ? 'neutral' : 'grim',
+    tone: tier === 'good' || tier === 'secret' ? 'good' : tier === 'regret' ? 'neutral' : 'grim',
     endingId,
     illust: ENDING_ILLUST[endingId] ?? end.illust ?? FALLBACK_ILLUST,
-    verdict: tier === 'good' ? 'success' : tier === 'regret' ? 'mixed' : 'fatal',
+    verdict: tier === 'good' || tier === 'secret' ? 'success' : tier === 'regret' ? 'mixed' : 'fatal',
     headline: subtitle,
     status: [],
     tier,

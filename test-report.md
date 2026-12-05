@@ -1,39 +1,43 @@
 # 测试报告（test-report.md）
 
-执行时间：2026-12-05（v3.2：人物立绘 + BGM/SFX；v3.1：移除 Python / Pygame 桌面端）　|　环境：Windows 11 / Node 22.22 / Next 16.5 / npm 10.9 / **JDK 1.8.0_131 + Maven 3.9.16** / **MySQL 8.0.42** / Python 3.13.14（仅用于离线构建脚本）
+执行时间：2026-12-05（v4：每日随机行动 / 大量随机事件 / 三档难度 / 隐藏结局 / 结局收录与角色介绍页）　|　环境：Windows 11 / Node 22.22.2 / npm 10.9.7 / Next 16.5.0 / Vitest 5.1.2 / Playwright 1.65 / Python 3.13.14（仅离线构建） / **JDK 1.8.0_131 + Maven 3.9.16 + MySQL 8.0.42**（v3.2 环境，本轮未重跑后端 JUnit）
 
 ## 0. 结论
 
 | 层 | 结果 |
 | --- | --- |
-| 引擎单元测试（Vitest） | **28 / 28 PASS**（引擎 23 + 平衡性 5） |
-| 类型检查 `npx tsc --noEmit` | **PASS** |
-| 生产构建 `npm run build` | **PASS**（TypeScript 检查通过，8 个路由全部生成） |
-| 端到端（Playwright，真实后端 + MySQL） | **31 / 31 PASS**，0 条控制台错误 |
-| 像素视觉验收（截图 24 张） | **PASS**，横向溢出 0px，0 条控制台错误 |
-| 平衡性回归（Vitest，200 局 × 2 策略） | 目标导向好结局 **72.0%** / 乱点 **16.5%**，坏结局 0.5% / 1.5% |
-| 剧本构建（`tools/build_scenario.py`） | **PASS**，导出 12 天 / 32 行动 / 25 事件 / 9 结局 |
-| 后端单测（17 条） | **BLOCKED**（沙箱拦截 Maven Surefire fork 所需的 WMIC，见第 7 节） |
+| 引擎单元测试（Vitest） | **51 / 51 PASS**（引擎 23 + v4 专项 22 + 平衡性 6） |
+| 类型检查 `npx tsc --noEmit` | **PASS**（无输出，exit 0） |
+| 生产构建 `npm run build` | **PASS**（编译 917ms，10 个路由全部生成，含 `/collection` `/characters`） |
+| 端到端（Playwright，真实后端 8080 + MySQL） | **64 / 64 PASS**，77 步走完整局，**0 条控制台错误** |
+| 像素视觉验收 | **PASS**，实际输出 28 张（含 7 张 v4 新截图），横向溢出 0px，0 条控制台错误 |
+| 平衡性回归（Vitest，200 局 × 2 策略） | 目标导向好结局 **47.0%** / 乱点 **0.0%**；隐藏结局在乱点打法中 **12.5%** 自然出现 |
+| 剧本构建与自检 | **PASS**，导出 12 天 / 70 行动 / 58 事件 / 10 结局 / 50 条随机池 / 3 档难度；id 重复、池引用、占位符残留均为 0 |
+| 后端单测（JUnit 17 条） | **BLOCKED**（沿用 v3.2 结论：沙箱拦截 Maven Surefire fork 所需的 WMIC；本轮未重跑，与代码无关） |
 
-一句话：**删除桌面端后网页端全绿；v3.2 加入人物立绘与程序化音频后，引擎、构建、端到端（31 项）与平衡性依旧全部跑通**，三档结局都能自然出现；唯一没跑成的是后端 JUnit，原因是本机沙箱限制，不是代码问题。
+一句话：**v4 的五项改动全部落地并跑通**——随机行动、随机事件、三档难度、隐藏结局、菜单改样 + 结局收录 / 角色介绍页；单测从 28 扩到 51 条，e2e 从 31 扩到 64 项，两者全绿，构建与视觉验收均通过。
 
-### 0.1 v3.1 做了什么
+---
 
-- 删除桌面端运行时：`main.py`、`ui/`、`game/`（`data/effects/engine/rng/roster/save/state`）、`tools/{smoke,capture,simulate}.py`、`assets/`、`shots/`、`requirements.txt`，以及本地 `save.json` / `tmpcheck/`。
-- 剧本源 `game/scenario.py` → **`tools/scenario.py`**；`build_scenario.py` 改从同目录导入，导出的 `scenario.json` 字节级未变。
-- `tools/make_assets.py` 输出从 `assets/` 改为 `game-frontend/public/images/{bg,illust}/`；缺 Pillow 时给出友好提示（运行时不依赖）。
-- `start.ps1` / `start.bat` 移除 `-Desktop` / `-Fullscreen` / `desktop` / `pygame` 分支。
-- 新增 `src/game/__tests__/balance.test.ts`，用前端 TS 引擎复刻原桌面压测（两种打法各 200 局）。
-- `e2e/playthrough.mjs` 补一次主动存档与加载等待，P-23 / P-24 在真实后端模式下也能通过。
-- 文档（`README` / `spec` / `test-plan` / `test-report` / `api`）统一改为单一网页端描述。
+### 0.1 历史版本回顾（保留）
 
-### 0.2 v3.2 做了什么
+- **v3.1**：删除桌面端运行时（Pygame 全部文件），剧本源迁至 `tools/scenario.py`，新增前端 Vitest 平衡性回归替代桌面压测，启动脚本去掉桌面分支。
+- **v3.2**：结果弹窗加「出场人物」立绘带、队伍状态卡与派遣卡加头像；`src/lib/audio.ts` 用 Web Audio 合成 12 秒 BGM 循环与 8 种 SFX，`AudioProvider` 挂在 `RootLayout`，右下角常驻开关 + 音量条；e2e 从 25 项扩到 31 项。
+- 历史修复记录（`FLAG_FIELD` snake_case 映射、奶鸡【报晓】key、e2e 主动写后端存档）见 v3.2 之前的报告，本轮保留并在 `g-stay` 的 `stay_forever → stayForever` 上复用了同一映射机制。
 
-- 结果弹窗左列加「出场人物」立绘带（白天显示 `Scene.assigned`，其余显示存活成员）；右侧队伍状态卡与派遣面板选项卡各加 `{id}-bust.png` 头像；`CrewSnapshot` 增加 `id` 字段以便精确取图。
-- 新增 `src/lib/audio.ts`：Web Audio 合成 12 秒循环 BGM 与 8 种 SFX（点击 / 选择 / 受伤 / 成功 / 夜晚 / 三档结局），`src/components/AudioProvider.tsx` 挂在 `RootLayout`，右下角常驻静音开关 + 音量条（`localStorage` 持久化）。
-- `app/game/page.tsx` 的 `apply()` 按 `Scene` 分派场景音效；`app/layout.tsx` 顺手修正过期的 metadata（五天 / 六种结局 → 十二天 / 三档结局）。
-- `e2e/playthrough.mjs` 从 25 项扩到 31 项：新增音乐开关、音量条、弹窗立绘、派遣卡头像、**全流程 0 控制台错误**（把原先只打印不判定的检查升级为断言）、**BGM 循环启动**（`data-bgm-playing="true"`）。
-- 音频相关的防错：首次手势才 `resume()`、所有 Promise 均 `.catch()`、无音频设备静默降级、同名音效 35ms 节流 —— 因此自动播放策略不会往控制台抛 `NotAllowedError`。
+### 0.2 v4 做了什么
+
+| 需求 | 实现 |
+| --- | --- |
+| 行动样数大增、每天选项随机 | `tools/scenario.py` 用 `gact()` 批量生成 38 张通用卡，行动总数 32 → **70**；`days.ts` 的 `routeActionIds()` 用 `dayRng(seed ^ day)` 独立序列每天抽 4 张（Day12 抽 3 张）+ 1 张固定主线锚点，分层保证 water / food 各 1 张；第 8 天起 40% 概率偶遇隐藏线索卡 |
+| 更多随机事件 | 事件 25 → **58**（39 白天 + 19 夜晚）；`engine.ts` 新增 `pickDayEvent()`，在 `performAction()` 里按难度概率插入「白天插曲」，`StoryDialog` 加 `data-day-event` 条带 |
+| 三档难度 | `DIFFICULTIES` 声明在剧本源；`createRun(seed, ids, captain, difficulty)` 写入 `GameState.difficulty`；影响开局物资、成功率、白天事件概率、坏事件权重、伤害与负面士气（`EffectTuning`）；老存档兜底 normal，行为与 v3.2 一致 |
+| 隐藏结局 | `island_forever`「留下来的人」，`tier: secret`；`g-stay` 写 `stayForever`，`decideEnding()` 要求 3 人全存活；紫色 UI、专属文案、收录页排最后且不给提示 |
+| 菜单大改样 | `/menu` 去掉 7 张角色卡直排，保留四项核心操作 + 「结局收录 / 角色介绍」入口；新增独立页 `/collection`（网格 10 卡，已解锁显示名字 + 插图 + 简介，未解锁灰化 / 锁 / 问号）与 `/characters`（7 人全量介绍）；`src/lib/endingCollection.ts` 用 `localStorage` 键 `psi.endingCollection.v1` 只增不减，`/ending` 挂载时自动解锁 |
+
+配套改动：`ActionCard` 加分类徽章与 secret 样式、`PixelIcon` 加 `lock` / `star` / `book`、`game/page.tsx` 加难度徽章、结局页统计格加难度、登录页与 layout metadata 同步 v4 文案。
+
+---
 
 ## 1. 引擎单元测试
 
@@ -42,23 +46,28 @@ cd game-frontend && npm test
 ```
 
 ```
- ✓ src/game/__tests__/engine.test.ts (23 tests) 18ms
- ✓ src/game/__tests__/balance.test.ts (5 tests) 7ms
- Test Files  2 passed (2)
-      Tests  28 passed (28)
+ ✓ src/game/__tests__/engine.test.ts (23 tests) 22ms
+ ✓ src/game/__tests__/v4.test.ts     (22 tests) 50ms
+ ✓ src/game/__tests__/balance.test.ts (6 tests)  7ms
+
+ Test Files  3 passed (3)
+      Tests  51 passed (51)
 ```
 
-`engine.test.ts` 覆盖：初始状态与 12 天常量（E-01）、队长 +15 士气（E-02）、随机三人（E-03）、人数不足报错（E-04）、派遣三条限制（E-05~E-08）、派遣面板数据（E-09）、行动结算写回（E-10）、慢性子（E-11）、材料锁（E-12）、技能标注（E-13）、按人头吃口粮（E-14）、指定值夜（E-15）、听天由命（E-16）、服从度（E-17）、士气上限（E-18）、三档结局（E-19~E-22）、整局跑通（E-23）。
+- `engine.test.ts`（23 条）：初始状态 / 队长加成 / 随机组队 / 派遣限制 / 行动结算 / 夜晚 / good-regret-bad 三档结局 / 整局跑通，与 v3.2 一致，未改动（`secret` 档由 `v4.test.ts` 与 `balance.test.ts` 覆盖）。
+- **`v4.test.ts`（22 条，本轮新增）**：剧本规模与唯一性、随机池分类与隐藏卡、三档难度倍率单调且 normal 为 1/0 基线、抽卡确定性与 `rngCalls` 隔离、换种子 / 换天差异、每天 water + food 分层保证、Day3+ 主线锚点、`g-stay` 出现天数窗口、白天事件频率随难度递增、事件标签与弹窗正文一致、`stayForever` 映射、隐藏结局达成与「少 1 人降级」、正文无 `{}` 残留。
+- **`balance.test.ts` 本轮改动**：`Batch` 新增 `secret` 统计（v4 隐藏档位原先会让三档百分比不满 100%），输出增加「隐藏 X%」，并新增 E-29「隐藏结局在真实对局中可达且必须 3 人全存活」。
 
-`balance.test.ts` 覆盖 E-24~E-28（见第 5 节）。
+### 1.1 本轮修过的问题
 
-### 1.1 修过的三个断言（v3.0 保留）
-
-| 失败用例 | 原因 | 处理 |
+| 现象 | 根因 | 处理 |
 | --- | --- | --- |
-| E-14 淡水应减 3 | 奶蛙【贪凉】额外喝 1 份，实际减 4 | 断言改为「≤ 初始 - 3」，并在注释里写明贪凉 |
-| E-15 值夜提示 | 指定了不在队伍里的 `naiji`，引擎回退到"抱棍守夜" | 改用队内 `naiwa` 指定，断言 `nightWatch === 'naiwa'` |
-| E-23 整局跑通 | 策略固定只派 1 人，撞上 `minWorkers = 2` 的行动 | 策略改为按 `minWorkers` 补齐人数 |
+| `v4.test.ts` 首轮 1 条失败：`tagLabel.length` 为 0 | 剧情主线锚点卡不在随机池里，`tag` 为空 → 无分类徽章 | `days.ts` 的 `TAG_LABEL` 加 `story: '主线'`，`toAction()` 用 `raw.tag \|\| POOL_TAG[id] \|\| 'story'` 兜底；玩家现在能一眼区分主线卡与随机卡 |
+| 平衡输出 random 打法三档合计只有 87.5% | `secret` 隐藏结局未纳入统计 | `Batch.secret` 单独计数并新增 E-29 断言，确认 12.5% 是真实可达的隐藏结局 |
+| `staging` 自检脚本把 `{}` 空字典误判成文本占位符 | 用 `str(action)` 检查整个字典 | 改为只递归遍历字符串值，复核结果：行动 / 事件文本占位符残留均为 0 |
+| `g-stay` 行动文本里的 `{captain}` 不会被替换 | 结局文本才走 `endingText()` 插值，行动文本不走 | 剧本源改为「队长把那块镜面…」，并加入 C-05 自检防回归 |
+
+> 历史遗留但本轮继续生效的防错：`effects.ts` 的 `FLAG_FIELD` 必须覆盖新增 flag，否则 snake_case 会被静默丢弃；v4 的 `stay_forever` 已按此规则登记。
 
 ## 2. 生产构建
 
@@ -67,20 +76,22 @@ npm run build
 ```
 
 ```
-✓ Compiled successfully
-  Running TypeScript ...
-✓ Generating static pages (8/8)
+✓ Compiled successfully in 917ms
+✓ Generating static pages using 12 workers (10/10) in 497ms
+
 Route (app)
 ┌ ○ /
 ├ ○ /_not-found
 ├ ƒ /api/[...path]
+├ ○ /characters        ← v4 新增
+├ ○ /collection        ← v4 新增
 ├ ○ /crew
 ├ ○ /ending
 ├ ○ /game
 └ ○ /menu
 ```
 
-`tools/` 下的 Python 脚本不参与构建；`scenario.json` 已随仓库提交，因此 CI 的 `npm ci --legacy-peer-deps && npm run build` 不需要 Python 环境。
+`tools/` 下的 Python 脚本不参与构建；`scenario.json` 已随仓库提交，CI 的 `npm ci && npm run build` 不需要 Python 环境。
 
 ## 3. 端到端（真实后端 8080 + MySQL）
 
@@ -90,34 +101,21 @@ node e2e/playthrough.mjs
 
 ```
 ==== 汇总 ====
-PASS 31 / 31
+PASS 64 / 64
 ```
 
-本轮落点仍是好结局「光被看见了」（三人一起逃出），正好从端到端侧印证了第 3.1 节的 `flag` 映射修复 —— 修复前主线永远差最后一步，e2e 只能走到 `signal_lost`。
+本轮落点是「火堆灭了」（`starvation`），77 步走完整局；新菜单、两个独立页、三档难度、随机行动、随机事件、自动解锁与持久化全部通过。关键新增断言：
 
-覆盖 P-01~P-31：注册进入主菜单、人物图片 8/8 加载、音乐开关与音量条、7 名角色、7 选 3 + 三个槽位 + 定队长、正负能力、队长 +15、派遣面板与卡片头像、结论条、队伍快照、**结果弹窗人物立绘**、值夜 + 口粮、Day3 路线、走完一整局到 `/ending`、三档标签、活下来 N/3、返回主菜单、存档摘要、继续游戏、390px 窄屏无横向滚动、**全流程 0 控制台错误**。
+- **新菜单**（P-05~P-09）：人物图片 11/11 加载；不再平铺 7 名角色；保留四项核心操作；两个入口各 1 个；hero 标出「70 张行动卡 / 58 个随机事件」。
+- **结局收录锁定态**（P-10~P-15）：10 张卡、全未解锁、未解锁隐藏文字、隐藏结局只显示「？？？」、进度 0 / 10。
+- **角色介绍**（P-16~P-19）：7 张卡、7 个名字、每卡正负能力齐全。
+- **难度**（P-25~P-30）：三档齐备、默认适中、hard / easy 可切换且 hint 同步、可切回适中。
+- **随机行动**（P-36~P-39）：当天 4 张带分类徽章（取水 / 营地 / 营地 / 食物），`page.reload()` 后列表完全一致 —— 证明抽卡与存档种子绑定、不漂移。
+- **随机事件**（P-43）：结果弹窗里出现 `[data-day-event]` 插曲条。
+- **自动解锁与持久化**（P-54~P-58）：结局页 → `/collection` 显示 1 张已解锁卡（名字 + 简介 + 小插图）→ **刷新页面后解锁数仍为 1**；返回主菜单后菜单显示「已解锁 1 / 10」。
+- **窄屏与控制台**（P-62~P-64）：游戏页与收录页 390px 均 `overflow=0px`，全流程 `console.error` / `pageerror` 为 0。
 
-> 音频是端到端里最容易引入控制台错误的部分（`NotAllowedError`、静态资源 404）。本轮 30/30 且 P-30 断言为 0 错误，说明降级路径生效。
-
-### 3.1 修掉的真问题
-
-v3.0 的 5 个：
-
-| 现象 | 根因 | 处理 |
-| --- | --- | --- |
-| 推进到第 9–10 天必卡死（点「派出去」没反应） | 界面默认只勾 1 人，遇到 `minWorkers = 2` 的行动被引擎拒绝 | 改成"按最低人数默认勾满" |
-| 人物图片验收 12/15 | 截图时机太早，图片未 decode | 断言改 `main img[alt*="奶"]`，等 900ms |
-| 控制台 3 条 404 | 剧本用了 `spring` / `wreck` 两张不存在的插图 | 映射到已有素材（`pool` / `arrival`），并加插图存在性校验 |
-| 结局页写「有人留在了岛上」但显示 3/3 存活 | 档位说明是常量文案 | 改成 `tierText(tier, alive)` |
-| 头部「队长 X ★」标签在天空背景上看不清 | `pixel-tag` 背景半透明 | 头部标签加实底 `bg-[#0b141d]` |
-
-v3.1 新增的 **3 个真问题**（2 个由新增的平衡性测试暴露，1 个由真实后端下的 e2e 暴露）：
-
-| 现象 | 根因 | 处理 |
-| --- | --- | --- |
-| 认真玩也只有 **12.5%** 好结局（远低于设计值） | 剧本 `flag` 用 Python 风格 snake_case（`signal_stable` / `raft_reinforced` / `signal_damaged` / `raft_damaged`），而 `effects.ts` 直接 `key in state`，TS 状态是 camelCase → 全部被静默丢弃，主线进度够了但"已加固/已稳定"永远为 false | 在 `effects.ts` 加 `FLAG_FIELD` 映射表与 `applyFlag()`；修复后目标导向好结局 **12.5% → 70.0%**，与原桌面版历史数据完全一致 |
-| 奶鸡【报晓】值夜不生效 | 两处 `plusKey(...) === 'watch'` 与实际 key `dawn` 不匹配（值夜拦截率、提示文案），另残留一个无调用点的 `plusOwnerKey` 死函数 | 两处改为 `'dawn'`，删除死函数；修复后目标导向 **70.0% → 72.0%** |
-| 端到端在 P-24「继续游戏」超时 30s | `e2e/playthrough.mjs` 从不主动写后端存档；此前通过是因为前端降级到本地演示模式（localStorage 有档），后端启动后真实用户 `GET /api/saves/current` 返回 204，主菜单「继续游戏」一直禁用 | 脚本进入游戏页后主动点一次「保存进度」，并等待主菜单 `fetchSave()` 完成再断言；真实后端 / 演示模式两种环境都能通过 |
+> 主流程以**适中难度**出发：白天事件概率 0.55，整局稳定且事件插曲几乎必现；困难档触发频率的量化对比由 V-17 完成（160 个种子统计 easy < normal < hard）。
 
 ## 4. 像素视觉验收
 
@@ -125,67 +123,88 @@ v3.1 新增的 **3 个真问题**（2 个由新增的平衡性测试暴露，1 �
 node e2e/pixel-shots.mjs
 ```
 
-输出 24 张：`00-crew-select`、`01-day-backdrop`、`02-dispatch`、`03-dialog-fade-in`、`04-dialog-typing`、`05-dialog-full-text`、`06-nightplan`、`07-night-dialog`、`day01`–`day12-backdrop`、`08-ending`、`09-mobile`、`10-mobile-dispatch`、`11-mobile-dialog`。
-
 ```
 横向溢出 0px
 控制台错误 0 条
 ```
 
-逐张目视校验过：选人页 7 张卡 + 3 个槽位不溢出；派遣面板的成功率、能力分、服从度可读；值夜面板三张三张排开；移动端派遣卡改为单列，按钮不挤压。
+本轮实际输出 **28 张**（对局第 9 天收场，逐日背景到 `day09-backdrop`）。v4 新增 7 张：
 
-## 5. 平衡性回归（Vitest，替代原 `tools/simulate.py`）
+`v4-01-menu`、`v4-02-collection-locked`、`v4-03-characters`、`v4-04-difficulty-hard`、`v4-05-day-event`、`v4-06-collection-unlocked`、`v4-07-mobile-collection`。
+
+基础截图沿用：选人页、白天背景、派遣、弹窗淡入 / 打字 / 全文、值夜、夜晚弹窗、逐日背景、结局、移动端（对局 / 派遣 / 弹窗）。逐张目视校验要点见 `test-plan.md` 第 7 节。
+
+## 5. 平衡性回归（Vitest）
 
 ```bash
-cd game-frontend && npx vitest run src/game/__tests__/balance.test.ts
+cd game-frontend && npx vitest run
 ```
 
 固定种子 1–200，两种打法各 200 局，全部基于前端 TS 引擎：
 
 ```
-[balance] chain  好 72.0% · 遗憾 27.5% · 坏 0.5% · 未结束 0 · 平均存活 13.0 天 · 活下来人数 {"0":1,"1":3,"2":24,"3":172}
-[balance] random 好 16.5% · 遗憾 82.0% · 坏 1.5% · 未结束 0 · 平均存活 13.0 天 · 活下来人数 {"0":5,"1":14,"2":50,"3":131}
+[balance] chain  好 47.0% · 遗憾 45.5% · 坏 7.5% · 隐藏 0.0% · 未结束 0 · 平均存活 12.9 天 · 活下来人数 {"0":16,"1":28,"2":56,"3":100}
+[balance] random 好 0.0% · 遗憾 77.5% · 坏 10.0% · 隐藏 12.5% · 未结束 0 · 平均存活 12.7 天 · 活下来人数 {"0":22,"1":33,"2":60,"3":85}
 ```
 
-| 打法 | 好结局 | 遗憾结局 | 坏结局 | 平均存活 |
-| --- | --- | --- | --- | --- |
-| 目标导向 | **72.0%**（144） | 27.5%（55） | 0.5%（1） | 13.0 天 |
-| 乱点 | 16.5%（33） | **82.0%**（164） | 1.5%（3） | 13.0 天 |
+| 打法 | 好结局 | 遗憾结局 | 坏结局 | 隐藏结局 | 平均存活 |
+| --- | --- | --- | --- | --- | --- |
+| 目标导向 | **47.0%**（94） | 45.5%（91） | 7.5%（15） | 0.0% | 12.9 天 |
+| 乱点 | 0.0% | **77.5%**（155） | 10.0%（20） | **12.5%**（25） | 12.7 天 |
 
-结论：**三档结局都可达且比例合理** —— 好结局需要"路线推完 + 三个人都活着"，掉一个人就滑到遗憾；坏结局只在彻底放弃资源与伤病管理时出现（0.5% / 1.5%）。两种打法相差 55.5 个百分点，说明派遣与值夜的决策确实有策略空间。
+结论：
 
-> 平均存活 13.0 天 = 12 天流程 + 第 12 夜结算后 `day` 进位到 13 再判定，不代表多玩了一天。
+- 每日行动随机化后，好结局率从 v3.2 的 72.0% 降到 **47.0%**，但策略差距反而扩大到 **47.0% vs 0.0%**：会挑卡、补材料、派对口的人仍能稳定带三人出去，乱点几乎必然滑向遗憾。
+- 四档结局都在真实对局中出现：好 / 遗憾 / 坏三档由 E-26 覆盖，**隐藏结局以 12.5% 在乱点打法中自然出现**，由新增的 E-29 断言守住了「3 人全存活」这一条件。
+- 隐藏结局不要求推主线，只要求三人都在且选过「留下」，正好是给不按常规打法的人留的出口；目标导向打法因优先选剧情卡，0% 触发，符合设计。
+
+> 平均存活 12.9 / 12.7 天 = 12 天流程 + 第 12 夜结算后 `day` 进位到 13 再判定，少数局全灭提前收场所以低于 13.0。
 
 ## 6. 剧本构建与素材
 
 ```bash
 python tools/build_scenario.py
-# scenario.json 已生成：12 天 / 32 张行动卡 / 25 个事件 / 9 个结局
+# scenario.json 已生成：12 天 / 70 张行动卡 / 58 个事件 / 10 个结局
+python -m py_compile tools/scenario.py tools/build_scenario.py tools/make_assets.py   # OK
 ```
 
-- 导出的 `scenario.json` 与仓库内版本**字节级一致**（`git status` 无变更），证明迁移剧本源没有改动任何剧情数据。
-- `tools/scenario.py` 与 `tools/build_scenario.py` 只依赖 Python 标准库；`tools/make_assets.py` 需要 Pillow，但只是可选的素材重绘工具。
-- 素材路径校验：`BG_DIR` / `ILLUST_DIR` 均指向 `game-frontend/public/images/`，17 个目标文件（3 张背景 + 14 张插图）全部存在；剧本引用的每个 `illust` 都能在 `public/images/illust/` 下找到。
-- `start.ps1` 去掉桌面分支后通过 PowerShell 语法解析（0 个错误）；`start.bat` 无 `desktop` / `pygame` / `fullscreen` 残留参数。
+自检结果：
+
+```
+duplicate action ids: []
+pool entries missing action: []
+duplicate event ids: []
+invalid day action refs: []
+action text placeholders: []
+event text placeholders : []
+ending order last      : island_forever
+day events             : 39   night events: 19
+counts: 70 actions / 58 events / 10 endings / 50 pool / 3 difficulties
+```
+
+- `SCENARIO.contentVersion = 4`，`GameState.version` 仍为 `3`，老存档可直接继续并按 `difficulty ?? 'normal'` 兜底。
+- `tools/scenario.py` 与 `tools/build_scenario.py` 只依赖 Python 标准库；`tools/make_assets.py` 需要 Pillow，仅用于可选素材重绘。
+- 结局插图映射 `island_forever → shelter` 已登记在 `illusts.ts`，避免收录页 / 结局页 404。
 
 ## 7. 后端
 
-- `mvn -q -DskipTests package` **PASS**（`@Max(7)` → `@Max(13)` 编译通过，jar 51 MB）。
-- 接口行为由端到端用例覆盖：31 项 e2e 全程走**真实后端 + MySQL**，注册（P-01）、存档（P-23 主菜单显示 `Day N / 12`）、读档继续（P-24 恢复到 `/game`）都通过，说明 `day ≤ 12` 的存档写入与回读正常。
-- `mvn test`（17 条 JUnit）**BLOCKED**：沙箱把 Maven Surefire 在 Windows 上 fork JVM 所需的 `WMIC` 列入了程序黑名单，测试进程起不来（`执行程序黑名单：WMIC`）。这是本机环境的执行限制，与代码无关；上一版（v2.0）在同一台机器上未启用该限制时曾 16/16 通过。新增的 B-17~B-19（day 12 / 13 / 14）建议在解除限制的机器上补跑。
+- 8080 在线（`/api/auth/me` 返回 401 = 接口正常、需认证），本轮 e2e 走**真实后端 + MySQL**：注册、存档写入（`Day N / 12`）、读档继续（P-61）全部通过。
+- v4 的 `difficulty` / `stayForever` 位于 `stateJson` 内部，后端原样透传，**未改接口、未改表结构**；结局收录完全在浏览器 `localStorage`，不产生 HTTP 请求（见 `api.md` 2.6）。
+- `mvn test`（JUnit）本轮**未重跑**，沿用 v3.2 的 BLOCKED 结论：沙箱把 Maven Surefire 在 Windows 上 fork JVM 所需的 `WMIC` 列入程序黑名单，与代码无关。
 
-## 8. 与剧本的两处平衡差异
+## 8. 与剧本的两处平衡差异（沿用）
 
-1. **Day1 取水失败保底淡水 +1**：否则首夜脱水几乎必死，属于"无法挽回的随机判死"。
+1. **Day1 取水失败保底淡水 +1**：否则首夜脱水几乎必死，属于「无法挽回的随机判死」。
 2. **`r3-a`（木筏第三层）去掉木材门槛并改为拆浮木得木材**：Day3 当天没有木材来源，原来会直接死锁。
 
 其余数值、概率、文案与 `tools/scenario.py` 逐条一致。
 
 ## 9. 附录：验证过的路径
 
-- 12 天全流程：Day1–2 通用 → Day3 锁路线 → Day4–12 按路线 → 第 12 夜判定（e2e 79 步走完；平衡回归 400 局全部收敛）。
-- 三档结局：好（平衡回归 72.0%）、遗憾（e2e 的 `signal_lost`、平衡回归 27.5%）、坏（平衡回归 0.5% / 1.5%，并由 E-28 构造全灭兜底）。
-- 派遣：对口加成、人数下限、迟缓禁单独干细活、队长士气两级限制。
-- 值夜：安排人 / 全员睡觉 / 听天由命（含 30% 睡着）、【报晓】拦截率。
-- 服从度：士气 10 时服从度 < 15（会离队），士气 80 时正常。
-- 存档：新游戏即写一次、每夜结算写一次；`version !== 3` 的旧存档被丢弃并提示重新开始。
+- 12 天全流程：Day1–2 通用 → Day3 锁路线 → Day4–12 按路线 → 第 12 夜判定（e2e 77 步走完；平衡回归 400 局全部收敛）。
+- 四档结局：好（平衡 47.0%）、遗憾（平衡 45.5% / 77.5%）、坏（e2e 本轮落到 `starvation`；平衡 7.5% / 10.0%）、**隐藏（平衡 12.5%，单测 V-19~V-22 构造验证）**。
+- 随机行动：同局同天刷新不变、换种子 / 换天变化、water + food 分层保证、主线锚点保留、隐藏卡第 8 天起偶遇。
+- 随机事件：白天插曲按难度概率触发、夜晚每夜必抽、坏事件权重按难度缩放。
+- 难度：三档可切换、开局物资 / 成功率 / 事件频率差异、老存档兜底适中、菜单 / 游戏页 / 结局页三处显示。
+- 结局收录：锁定态 → 打完一局自动解锁 → 刷新仍保留 → 菜单显示进度；未解锁文字隐藏、隐藏结局不给提示。
+- 派遣、值夜、服从度、存档兼容等 v3.x 路径继续通过（`engine.test.ts` 23 条 + e2e P-20~P-24 / P-40~P-48 / P-59~P-61）。

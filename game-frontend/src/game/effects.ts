@@ -22,18 +22,46 @@ import {
 } from './state';
 import type { EffectOp } from './data/script';
 
+/** 难度对效果的缩放（normal 全为 1，行为完全不变） */
+export interface EffectTuning {
+  /** 伤害倍率 */
+  hurt: number;
+  /** 负面士气倍率（正值不放大） */
+  morale: number;
+}
+
+export const NO_TUNING: EffectTuning = { hurt: 1, morale: 1 };
+
 export class EffectCtx {
   state: GameState;
   assigned: MemberId[];
   rng: Rng;
   route: string | null;
+  tuning: EffectTuning;
 
-  constructor(state: GameState, assigned: MemberId[], rng: Rng, route: string | null = null) {
+  constructor(
+    state: GameState,
+    assigned: MemberId[],
+    rng: Rng,
+    route: string | null = null,
+    tuning: EffectTuning = NO_TUNING,
+  ) {
     this.state = state;
     this.assigned = assigned.filter((id) => getMember(state, id)?.alive);
     this.rng = rng;
     this.route = route;
+    this.tuning = tuning;
   }
+}
+
+function scaleMorale(value: number, tuning: EffectTuning): number {
+  if (value >= 0 || tuning.morale === 1) return value;
+  return -Math.max(1, Math.round(-value * tuning.morale));
+}
+
+function scaleHurt(value: number, tuning: EffectTuning): number {
+  if (value <= 0 || tuning.hurt === 1) return value;
+  return Math.max(1, Math.round(value * tuning.hurt));
 }
 
 function pick(ctx: EffectCtx, who = 'assigned0'): MemberId | null {
@@ -73,6 +101,7 @@ const FLAG_FIELD: Record<string, string> = {
   raft_reinforced: 'raftReinforced',
   signal_damaged: 'signalDamaged',
   raft_damaged: 'raftDamaged',
+  stay_forever: 'stayForever',
 };
 
 function applyFlag(state: GameState, key: string, value: unknown): void {
@@ -105,19 +134,19 @@ export function applyEffects(state: GameState, effects: EffectOp[] | undefined, 
       }
     }
 
-    if (effect.morale !== undefined) changeMoraleAll(state, effect.morale);
+    if (effect.morale !== undefined) changeMoraleAll(state, scaleMorale(effect.morale, ctx.tuning));
 
     if (effect.morale_one) {
       const payload = effect.morale_one;
       for (const id of targets(ctx, payload.who ?? 'assigned0')) {
-        changeMorale(state, id, Number(payload.value ?? 0));
+        changeMorale(state, id, scaleMorale(Number(payload.value ?? 0), ctx.tuning));
       }
     }
 
     if (effect.hurt) {
       const payload = effect.hurt;
       for (const id of targets(ctx, payload.who ?? 'assigned0')) {
-        hurt(state, id, Number(payload.amount ?? 1), payload.reason ?? '');
+        hurt(state, id, scaleHurt(Number(payload.amount ?? 1), ctx.tuning), payload.reason ?? '');
       }
     }
 

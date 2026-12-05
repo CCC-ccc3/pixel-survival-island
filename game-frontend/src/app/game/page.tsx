@@ -38,7 +38,7 @@ import {
   type Scene,
   type StepResult,
 } from '@/game/engine';
-import { aliveMembers, obedience, TOTAL_DAYS, type GameState } from '@/game/state';
+import { aliveMembers, DIFFICULTY_BY_ID, obedience, TOTAL_DAYS, type GameState } from '@/game/state';
 import { loadRun, saveRun } from '@/lib/runStore';
 import { isDemoMode, saveGame } from '@/lib/api';
 import { hasSession } from '@/lib/auth';
@@ -47,7 +47,7 @@ import { audio } from '@/lib/audio';
 /** 背景三态：白天 / 夜晚 / 风暴 */
 function weatherOf(state: GameState, sceneKind: string | null, endingId: string | null): Weather {
   if (sceneKind === 'ending') {
-    if (endingId === 'rescue' || endingId === 'raft_escape') return 'day';
+    if (endingId === 'rescue' || endingId === 'raft_escape' || endingId === 'island_forever') return 'day';
     return 'storm';
   }
   if (sceneKind === 'night' || state.phase === 'night') return 'night';
@@ -61,7 +61,9 @@ function weatherOf(state: GameState, sceneKind: string | null, endingId: string 
 function playSceneSfx(scene: Scene): void {
   if (scene.kind === 'ending') {
     audio.playSfx(
-      scene.tier === 'good' ? 'ending_good' : scene.tier === 'bad' ? 'ending_bad' : 'ending_regret',
+      scene.tier === 'bad' ? 'ending_bad'
+        : scene.tier === 'good' || scene.tier === 'secret' ? 'ending_good'
+          : 'ending_regret',
     );
     return;
   }
@@ -288,6 +290,9 @@ export default function GamePage() {
           </div>
           <div className="flex items-center gap-2">
             {demo && <span className="pixel-tag border-amber/50 bg-[#0b141d] text-amber">本地演示模式</span>}
+            <span className="pixel-tag bg-[#0b141d]" data-difficulty-badge>
+              {DIFFICULTY_BY_ID[state.difficulty ?? 'normal'].label}难度
+            </span>
             {state.route && <span className="pixel-tag bg-[#0b141d] text-amber">{ROUTE_LABEL[state.route]}</span>}
             <span className="pixel-tag bg-[#0b141d]">队长 {captain?.name} ★</span>
             <SaveButton onSave={() => persist(state)} lastSavedAt={lastSavedAt} />
@@ -560,17 +565,22 @@ export default function GamePage() {
                     ))}
                   </section>
                 ) : (
-                  <section className="space-y-2">
-                    <p className="px-1 text-[11px] tracking-[0.2em] text-muted">白天行动 · 三选一（选完再派人）</p>
+                  <section className="space-y-2" data-daily-actions>
+                    <p className="flex flex-wrap items-center gap-2 px-1 text-[11px] tracking-[0.2em] text-muted">
+                      白天行动 · 每天随机 {actions.length} 选 1（选完再派人）
+                      <span className="pixel-tag text-[9px]">同一局同一天固定，换一局全变</span>
+                    </p>
                     {actions.map((action, index) => (
                       <ActionCard
                         key={action.id}
-                        label={['A', 'B', 'C'][index] ?? '·'}
+                        label={['A', 'B', 'C', 'D', 'E', 'F', 'G'][index] ?? '·'}
                         title={action.title}
                         subtitle={`${action.subtitle}${action.skillLabel ? ` · 需要${action.skillLabel}` : ''}`}
                         costText={action.costText}
                         lockedReason={action.lockedReason}
                         disabled={busy}
+                        tagLabel={action.tagLabel}
+                        secret={action.secret}
                         onSelect={() => openDispatch(action.id)}
                       />
                     ))}

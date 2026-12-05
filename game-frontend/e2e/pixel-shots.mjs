@@ -1,6 +1,7 @@
 /**
- * 像素视觉验收截图（Playwright）。
- * 覆盖：选人页 → 白天背景 → 派遣面板 → 行动弹窗（淡入/打字/全文）→
+ * 像素视觉验收截图（Playwright）· v4。
+ * 覆盖：v4 新菜单 / 结局收录（锁定态与解锁态）/ 角色介绍 / 难度选择 →
+ *       选人页 → 白天背景 → 派遣面板 → 行动弹窗（淡入/打字/全文，含随机事件插曲）→
  *       值夜面板 → 夜晚弹窗 → 逐天背景 → 结局页 → 窄屏。
  * 后端未启动时自动走本地演示模式，无需 JDK + MySQL。
  *
@@ -40,10 +41,30 @@ await inputs.nth(2).fill('123456');
 await page.getByRole('button', { name: /注 册 并 登 录/ }).click();
 await page.waitForURL('**/menu', { timeout: 15000 });
 
+console.log('1.5) v4 新增页面');
+await page.waitForTimeout(500);
+await shot('v4-01-menu');
+await page.goto(`${BASE}/collection`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(500);
+await shot('v4-02-collection-locked');
+await page.goto(`${BASE}/characters`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(500);
+await shot('v4-03-characters');
+await page.goto(`${BASE}/menu`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(400);
+
 await page.getByRole('button', { name: /新游戏/ }).click();
 await page.waitForURL('**/crew', { timeout: 15000 });
 await page.waitForTimeout(900);
 await shot('00-crew-select');
+
+console.log('1.6) 难度选择');
+await page.locator('[data-difficulty="hard"]').click();
+await page.locator('[data-difficulty-select]').scrollIntoViewIfNeeded();
+await page.waitForTimeout(300);
+await shot('v4-04-difficulty-hard');
+await page.locator('[data-difficulty="normal"]').click();
+
 await page.getByRole('button', { name: /就这样出发/ }).click();
 await page.waitForURL('**/game', { timeout: 15000 });
 await page.waitForTimeout(1200);
@@ -73,6 +94,7 @@ console.log('4) 推进整局，逐天记录背景');
 const seenDays = new Set();
 let nightPlanShot = false;
 let nightDialogShot = false;
+let dayEventShot = false;
 let guard = 0;
 
 const clickMaybe = async (locator) => {
@@ -89,6 +111,11 @@ while (guard < 220 && !page.url().includes('/ending')) {
 
   const dialogs = await page.locator('.story-layer').count();
   if (dialogs > 0) {
+    if (!dayEventShot && (await page.locator('.story-layer [data-day-event]').count()) > 0) {
+      await page.waitForTimeout(320);
+      await shot('v4-05-day-event');
+      dayEventShot = true;
+    }
     if (!nightDialogShot) {
       const title = await page.locator('.story-layer h2').first().innerText().catch(() => '');
       if (title.includes('夜晚')) {
@@ -153,10 +180,13 @@ while (guard < 220 && !page.url().includes('/ending')) {
   break;
 }
 
-console.log('5) 结局');
+console.log('5) 结局 + 收录解锁态');
 if (page.url().includes('/ending')) {
   await page.waitForTimeout(700);
   await shot('08-ending');
+  await page.goto(`${BASE}/collection`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(500);
+  await shot('v4-06-collection-unlocked');
 } else {
   console.log('  ! 未走到结局，停在', page.url());
 }
@@ -199,6 +229,10 @@ if ((await mobileCard.count()) > 0) {
 
 const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 console.log(`  横向溢出 ${overflow}px`);
+
+await page.goto(`${BASE}/collection`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(500);
+await shot('v4-07-mobile-collection');
 
 console.log(`\n控制台错误 ${consoleErrors.length} 条`);
 for (const error of consoleErrors.slice(0, 6)) console.log('  !', error);

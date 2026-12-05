@@ -1,6 +1,7 @@
 # 像素生存岛 · 接口契约（api.md）
 
 > 前后端唯一契约。任何字段变动必须先改本文件。后端实现于 `pixel-survival-backend`，前端通过 Next.js Route Handler（`/api/*`）转发，浏览器不直接访问 Spring Boot，避免跨域。
+> v4 说明：新增的**难度 `difficulty`**、**隐藏结局标记 `stayForever`** 作为可选字段随 `stateJson` 原样存取，后端不解析、不改表结构；**结局收录**完全存于浏览器 `localStorage`，不经过本契约的任何接口。
 
 ## 0. 通用约定
 
@@ -129,7 +130,7 @@
 | 字段 | 说明 |
 | --- | --- |
 | id | 存档主键 |
-| day | 1–7，冗余字段，供菜单直接展示，不必解析 stateJson |
+| day | 1–13，冗余字段，供菜单直接展示，不必解析 stateJson（12 天流程，第 12 夜结算后 `day` 进位到 13 再判定） |
 | phase | `day` / `night` / `ending` |
 | route | `signal` / `raft` / `null` |
 | stateJson | 完整 `GameState` 序列化字符串（结构见 2.4），原样存取，后端不解析业务 |
@@ -175,6 +176,7 @@
 ```json
 {
   "version": 3,
+  "difficulty": "normal",
   "day": 3,
   "phase": "day",
   "route": "signal",
@@ -190,6 +192,7 @@
   "bandage": 2,
   "inventory": { "wood": 2, "vine": 0, "mirror": 1 },
   "shelter": true,
+  "stayForever": false,
   "signalProgress": 1,
   "raftProgress": 0,
   "signalStable": false,
@@ -209,10 +212,20 @@
 
 > `log` 仅保留最近 80 条（`SCORE.maxLog`），防止 stateJson 超出 64KB。
 > 士气与生命不再存在根级：`morale` / `hp` / `injury` / `flags` 一律下沉到 `crew[i]`，根级只保留团队资源与主线字段。
+> v4 两个**可选**字段：`difficulty` 取 `easy` / `normal` / `hard`，老存档缺省时前端 `difficultyOf()` 兜底为 `normal`；`stayForever` 是隐藏结局标记，缺省视为 `false`。两者都在 `stateJson` 内部，后端只做字符串透传，不改表、不加列。
 
 ### 2.5 删除存档（扩展）
 
 `DELETE /api/saves/current`　需认证 → `204`。当前 UI 未使用，接口预留。
+
+### 2.6 v4 本地数据（不经后端）
+
+| 数据 | 存储位置 | 键 | 说明 |
+| --- | --- | --- | --- |
+| 结局收录 | 浏览器 `localStorage` | `psi.endingCollection.v1` | `[{ id, at }]`，只增不减；`/ending` 页在 `describeEnding()` 之后调用 `unlockEnding(view.id)` 写入。与账号、存档、后端完全无关，换账号 / 清存档 / 重开浏览器都保留 |
+| 音频偏好 | 浏览器 `localStorage` | `psi-audio-v1` | `muted` / `volume`（v3.2 已有） |
+
+因此「结局收录」不产生任何 HTTP 请求，也没有对应的接口或数据库字段；跨设备同步属扩展项。
 
 ---
 

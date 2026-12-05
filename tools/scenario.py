@@ -1175,6 +1175,261 @@ ACTIONS = [
 ]
 
 
+# ---------------------------------------------------------------- 通用行动大池
+# v4：行动不再按天写死。每天从这张大池里按 (seed, day) 确定性抽出若干张，
+# 与当天的主线卡拼成"今天能做什么"。tag 用于分层抽样：保证每天至少有一张
+# 产水、一张产食物的卡，物资链不会因为随机而断掉。
+def gact(
+    cid, tag, title, subtitle, skill, illust, stamina, chance,
+    ok_head, ok_text, ok_effects,
+    bad_head, bad_text, bad_effects,
+    weight=4, min_day=1, max_day=12, workers=1, lock=None, lock_text="",
+):
+    card = {
+        "id": cid,
+        "title": title,
+        "subtitle": subtitle,
+        "stamina": stamina,
+        "skill": skill,
+        "illust": illust,
+        "chance": chance,
+        "tag": tag,
+        "weight": weight,
+        "poolMin": min_day,
+        "poolMax": max_day,
+        "ok": {
+            "verdict": "success",
+            "headline": ok_head,
+            "text": [ok_text] if isinstance(ok_text, str) else ok_text,
+            "effects": ok_effects,
+        },
+        "bad": {
+            "verdict": "mixed",
+            "headline": bad_head,
+            "text": [bad_text] if isinstance(bad_text, str) else bad_text,
+            "effects": bad_effects,
+        },
+    }
+    if workers > 1:
+        card["workers"] = workers
+    if lock:
+        card["lock"] = lock
+        card["lockText"] = lock_text
+    return card
+
+
+GENERAL_CARDS = [
+    # ---------------- 取水 water
+    gact("g-water-1", "water", "把帆布四角吊起来接雨", "云压得很低，说不定今晚就有", "water", "storm", 2, 0.8,
+         "接了小半桶，浑浊但能喝", "雨来得快，去得也快。帆布兜住的那点水带着布味，没人嫌。",
+         [add(water=5), mor(1)],
+         "布被风撕开，只接到底儿", "一阵横风把帆布掀翻，水全洒进沙里。只从褶皱里刮出小半壶。",
+         [add(water=2), mor(-1)], weight=5),
+    gact("g-water-2", "water", "在沙丘背风面挖渗水坑", "咸水旁边往往有一层淡水", "water", "pool", 3, 0.7,
+         "渗出一坑能喝的淡水", "挖到半米深，沙壁开始渗出清水。舌头顶到上颚的那一下，三个人都没说话。",
+         [add(water=6), mor(2)],
+         "挖到的是咸水", "坑里渗出来的水一尝就是咸的，白挖了半天，还搭进去不少力气。",
+         [add(water=1), hurt(1, "assigned0", "挖坑脱力")], weight=4, min_day=2),
+    gact("g-water-3", "water", "用藤蔓把岩壁的水引下来", "一滴一滴，接一整夜也够", "build", "pool", 3, 0.72,
+         "接了满满两壶", "把藤剖成半槽，斜插进岩缝，下头拿叶子接着。天亮时壶是满的。",
+         [add(water=5, vine=1), mor(1)],
+         "藤槽漏了", "水顺着藤壁渗走了一大半，只接到浅浅一层。",
+         [add(water=2)], weight=4, min_day=2),
+    gact("g-water-4", "water", "找椰子树", "有椰子就有水，也有肉", "forage", "forest", 3, 0.65,
+         "砍下六七个青椰", "林子边缘有一排椰树。椰汁微涩，但比沙滤水好喝太多，椰肉还能顶一顿。",
+         [add(water=5, food=2), mor(2)],
+         "椰子树太高，摔了一个", "爬到一半手滑，人摔进灌木丛，只捡到两个被猴子啃过的落地椰。",
+         [add(water=2, food=1), hurt(2, "assigned0", "爬树摔落"), status("injury", "assigned0")], weight=4, min_day=2),
+    gact("g-water-5", "water", "清晨去叶片上刮露水", "天亮前那一个小时最值钱", "forage", "pool", 2, 0.78,
+         "一片一片，刮了一壶", "趁太阳没出来，拿贝壳沿叶缘刮。慢，但攒到日出也有一壶。",
+         [add(water=4), mor(1)],
+         "起晚了，露水已经干了", "等摸到林子，叶子已经晒热。只刮到几滴，沾在指尖上。",
+         [add(water=1)], weight=4),
+    gact("g-water-6", "water", "溯溪找到上游活水", "越往上越清", "swim", "forest", 4, 0.62,
+         "石壁下涌出一股凉泉", "绕过三道塌下来的树干，水声变清了。有人直接把脸埋进去，喝到呛。",
+         [add(water=7), mor(3)],
+         "上游是死水潭", "走了很远，尽头是一潭发绿的水，漂着蚊蚋。只能原路退回。",
+         [add(water=1), hurt(1, "assigned0", "溯溪划伤"), chance(0.4, [status("sick", "assigned0")])], weight=3, min_day=3),
+
+    # ---------------- 食物 food
+    gact("g-food-1", "food", "退潮后翻遍潮间带", "礁石缝里全是能吃的", "forage", "beast", 3, 0.75,
+         "捡了一兜贝和海螺", "藤壶、贻贝、几只小螺。用石头砸开，生吃也甜。",
+         [add(food=5), mor(1)],
+         "只找到几只空壳", "这一片被鸟先翻过一遍，剩下的全是空壳。手还被藤壶割了道口子。",
+         [add(food=2), hurt(1, "assigned0", "藤壶割伤")], weight=5),
+    gact("g-food-2", "food", "编个鱼笼下到礁石外", "等它一夜，比追它一天划算", "build", "crate", 3, 0.68,
+         "笼里钻进两条鱼", "用藤和细枝编了个倒须笼，压上石头沉下去。清晨提起来，里头有货。",
+         [add(food=6, vine=1), mor(2)],
+         "笼子被浪冲散了", "绳子磨断，捞上来时只剩半边框架，鱼一条没有。",
+         [add(food=1, wood=-1), mor(-2)], weight=4, min_day=2),
+    gact("g-food-3", "food", "挖林子里的野芋", "得先认准，认错要出人命", "forage", "forest", 3, 0.66,
+         "挖到一堆粉糯的块茎", "烤熟后绵软顶饿。有人一口气吃了两个，被按住说留着明天。",
+         [add(food=5), mor(1)],
+         "舌头麻了半宿", "有一种长得太像，混进了两颗。当晚有人嘴麻得说不出话。",
+         [add(food=2), status("poisoned", "assigned0"), mor(-2)], weight=4, min_day=2),
+    gact("g-food-4", "food", "夜里举火把抓螃蟹", "光一照，它们就不动了", "hunt", "beast", 3, 0.7,
+         "捉了半篓，钳子还在动", "礁石缝里一只只夹出来，火把烧到只剩半截。回营地烤了一整夜。",
+         [add(food=5), mor(2)],
+         "被钳得满手是血", "螃蟹不少，但抓的人手指被夹开两道口子，火把还燎了袖子。",
+         [add(food=3), hurt(1, "assigned0", "蟹钳"), status("injury", "assigned0")], weight=4, min_day=2),
+    gact("g-food-5", "food", "爬上崖壁掏海鸟窝", "蛋，还有不会飞的雏鸟", "climb", "arrival", 4, 0.6,
+         "捧回来六枚蛋", "母鸟在头顶盘旋尖叫。蛋是热的，攥在手里能感觉到。",
+         [add(food=5), mor(2)],
+         "脚下的石台塌了", "踩碎一层风化岩，人滑下来两米，蛋也全摔了。",
+         [add(food=1), hurt(3, "assigned0", "坠崖"), status("injury", "assigned0")], weight=3, min_day=3),
+    gact("g-food-6", "food", "捞浅滩的海藻和海葡萄", "不好吃，但顶饿", "forage", "forest", 2, 0.8,
+         "捞了满满一兜", "海葡萄咬破时有点咸腥，海藻煮过能成一大锅。够垫一天。",
+         [add(food=4), mor(1)],
+         "混进了不能吃的", "有一种滑腻腻的褐藻，吃完有人胃里翻江倒海。",
+         [add(food=2), chance(0.5, [status("sick", "assigned0")])], weight=4),
+    gact("g-food-7", "food", "守着浅水叉鱼", "得站得住，也得沉住气", "hunt", "beast", 3, 0.64,
+         "叉到一条不小的", "水才到膝盖。等了很久，一叉下去，鱼在木棍头上扭。",
+         [add(food=6), mor(3)],
+         "站到腿麻，一无所获", "影子一晃就全散了。太阳把人晒得发晕，回去时脚都抬不起来。",
+         [add(food=1), status("heatstroke", "assigned0")], weight=4, min_day=2),
+
+    # ---------------- 材料 material
+    gact("g-mat-1", "material", "沿着潮线捡浮木", "浪会替你把木头送过来", "scavenge", "crate", 3, 0.76,
+         "拖回一大捆能用的木料", "涨潮线上一排断枝和船板碎块，挑直的捆了，够补两回棚顶。",
+         [add(wood=4, vine=1), mor(1)],
+         "全是泡烂的软木", "看着一大堆，一掰就碎，能用的没几根。",
+         [add(wood=1)], weight=5),
+    gact("g-mat-2", "material", "进林子剥藤皮搓绳", "绳比木头还紧缺", "haul", "forest", 3, 0.72,
+         "搓出三大捆藤绳", "选的是韧的那种，泡过水再搓，勒进木头里不会松。",
+         [add(vine=4), mor(1)],
+         "藤上的刺扎了一手", "没认出带刺的品种，收是收了些，手背肿了一片。",
+         [add(vine=2), status("injury", "assigned0"), mor(-1)], weight=5),
+    gact("g-mat-3", "material", "翻岛另一侧的新残骸", "风暴总在往岸上推东西", "scavenge", "arrival", 4, 0.6,
+         "撬出木料、绳和一片镜面", "半截舱壁卡在礁石缝里。拆开后有硬木、一捆尼龙绳，还有块没碎的玻璃。",
+         [add(wood=3, vine=2, mirror=1, bandage=1), mor(3)],
+         "走了趟空路", "绕到岛背面只看到几片烂塑料。回来的路涨潮，蹚水时把鞋冲走了。",
+         [add(wood=1), hurt(1, "assigned0", "礁石划伤")], weight=4, min_day=3),
+    gact("g-mat-4", "material", "磨贝壳做刀和刮片", "没有铁，就用更硬的东西", "build", "crate", 2, 0.74,
+         "磨出几片趁手的刃", "大砗磲的边缘在石头上磨出锋口，削藤、刮鱼鳞都好使。",
+         [add(bandage=1, vine=1), mor(2)],
+         "刃口崩了", "磨到一半裂开，碎壳划破掌心，只留下几片凑合能用的。",
+         [add(vine=1), hurt(1, "assigned0", "碎壳划伤")], weight=4),
+    gact("g-mat-5", "material", "收集树脂和防水胶", "补缝隙全靠它", "forage", "forest", 3, 0.66,
+         "刮了一罐黏稠的树脂", "树干上凝着琥珀色的硬块，加热后能封住筏子的缝。",
+         [add(vine=2, wood=1), mor(1)],
+         "沾得满手洗不掉", "树脂是收到了，可它粘住手指和头发，折腾到天黑才弄开。",
+         [add(vine=1), mor(-1)], weight=4, min_day=3),
+    gact("g-mat-6", "material", "拆旧棚，把好料挑出来重搭", "拆了才能补新的", "build", "shelter", 4, 0.7,
+         "省出一批能用的料", "旧棚顶压着的船板其实还结实，重新归置后多出好几根横梁。",
+         [add(wood=3, vine=1), flag(shelter=True), mor(2)],
+         "拆完搭不回去了", "一拆就散，凑合支起来的棚比原先还漏风。",
+         [add(wood=1), flag(shelter=False), mor(-3)], weight=3, min_day=4, lock={"wood": 1}, lock_text="需要 1 份木材"),
+    gact("g-mat-7", "material", "在碎石滩挑能反光的玻璃", "求救线上，一块碎镜就是一寸光", "scavenge", "signal", 3, 0.6,
+         "凑出一小片可用的反光面", "被浪磨圆的玻璃片，挑角度最平的几块，用树脂粘成一整面。",
+         [add(mirror=1, vine=1), mor(2)],
+         "全是磨花的雾面", "捡了一堆，对着太阳一照全是散的，反不出东西。",
+         [add(wood=1)], weight=3, min_day=3),
+
+    # ---------------- 休整 / 医护 care
+    gact("g-care-1", "care", "今天只歇半天", "再硬撑下去，人会先坏", "", "campfire", 0, 1.0,
+         "缓过来一口气", "轮着躺，火边始终留一个人。醒来时肩膀没那么沉了。",
+         [add(stamina=7), mor(3)],
+         "躺着反而更难受", "一停下来，浑身哪儿都开始疼，谁也没真睡着。",
+         [add(stamina=5), mor(-1)], weight=5),
+    gact("g-care-2", "care", "烧一锅盐水给伤口清创", "疼，但比烂着强", "treat", "wound", 2, 0.78,
+         "伤口清干净了", "水烧开晾温，把沾沙的旧布一条条揭下来。有人咬着木棍没出声。",
+         [{"treat_all": True}, add(bandage=-1), mor(2)],
+         "绷带不够，只顾得上最重的", "只够给伤得最厉害的那个重新包一遍，其余人接着忍。",
+         [{"treat_worst": True}, mor(-2)], weight=4, min_day=2),
+    gact("g-care-3", "care", "去林子里找能敷伤的草药", "有些叶子确实管用", "forage", "forest", 3, 0.65,
+         "捣了一摊清凉的糊", "嚼碎了敷在肿处，没多久就凉下来。烧也像是退了一点。",
+         [cure("fever", "weakest"), cure("poisoned", "weakest"), heal(2, "weakest"), mor(2)],
+         "认错了，越敷越红", "那种草汁是刺激的，敷上去伤口灼得发烫。",
+         [status("injury", "weakest"), mor(-2)], weight=4, min_day=3),
+    gact("g-care-4", "care", "整夜守着最虚的那个人", "有人守着，就没那么容易走", "watch", "campfire", 2, 0.85,
+         "天亮时他还在", "一晚上喂了三次水，把湿布换了七八回。凌晨那阵最险，撑过去了。",
+         [heal(2, "weakest"), cure("fever", "weakest"), mor(4)],
+         "守的人自己先垮了", "熬到后半夜，守的人靠着棚柱睡死过去，病人凉了一宿。",
+         [mor(-2), status("sick", "weakest")], weight=4, min_day=3),
+    gact("g-care-5", "care", "把最后一点存粮煮成热汤", "热的东西能把人拉回来", "forage", "campfire", 2, 0.9,
+         "一人一碗，手都暖了", "汤很稀，但三个人捧着碗蹲在火边，谁也没提明天。",
+         [add(food=-2), mor(4), add(stamina=2)],
+         "火太大，锅翻了", "一个没端稳，半锅汤倒进沙里。剩下的谁也不肯先喝。",
+         [add(food=-2), mor(-2)], weight=4),
+    gact("g-care-6", "care", "把话摊开说一次", "憋着比饿着更磨人", "", "rift", 1, 0.85,
+         "吵完，反而松了", "有人先说了句「我怕」，然后就都说了。没解决什么，但没人再摔东西。",
+         [mor(6)],
+         "越说越僵", "一句话接一句话，最后有人转身走到沙滩尽头，一整天没回来。",
+         [mor(-4), mor1(-4, "random", "争执")], weight=4, min_day=3),
+
+    # ---------------- 冒险 risk（高回报 / 高代价）
+    gact("g-risk-1", "risk", "爬崖掏野蜂窝", "蜜是能救命的热量和药", "climb", "beast", 4, 0.52,
+         "割下一整块蜜脾", "烟熏了半天，蜂群散开。蜜脾滴着稠金色的东西，够吃好几天。",
+         [add(food=7, bandage=1), heal(1, "assigned0"), mor(4)],
+         "被蜇得满脸是包", "烟没压住，蜂群炸开。滚下坡时怀里只攥着半块碎巢。",
+         [add(food=2), hurt(3, "assigned0", "蜂群蜇伤"), status("poisoned", "assigned0"), mor(-3)], weight=3, min_day=3),
+    gact("g-risk-2", "risk", "泅到外礁那边看看", "退潮时露出来的那片，从没上去过", "swim", "raft", 4, 0.55,
+         "拖回一整箱没泡透的补给", "外礁背面卡着一只密封箱。撬开是压缩饼干和一卷绷带，包装还是干的。",
+         [add(food=7, bandage=2, water=2), mor(5)],
+         "浪把人拍在礁石上", "回程涨潮，一个浪横着砸过来，人撞在礁棱上，箱子也脱了手。",
+         [add(food=1), hurt(4, "assigned0", "撞上礁石"), status("injury", "assigned0"), mor(-3)], weight=3, min_day=4),
+    gact("g-risk-3", "risk", "钻进礁石下那个黑洞", "里头可能有东西，也可能是别的什么东西的窝", "climb", "arrival", 4, 0.5,
+         "洞里堆着上一批人留下的东西", "干燥、避风，还有一只锈住的铁盒：刀、绳、半瓶药。像有人也在这儿撑过。",
+         [add(vine=3, bandage=2, wood=2), flag(shelter=True), mor(4)],
+         "里头有活物", "摸进去两步，黑暗里响起一串急促的响动。退出时肩膀被划开一道。",
+         [hurt(3, "assigned0", "洞中受袭"), status("injury", "assigned0"), mor(-3)], weight=3, min_day=4),
+    gact("g-risk-4", "risk", "徒手去石缝里摸鳗", "那东西又肥又滑", "hunt", "beast", 3, 0.5,
+         "拖出一条手臂粗的", "被咬了两口，但那条鳗够三个人吃一整天，油水足得发亮。",
+         [add(food=8), mor(3)],
+         "手被死死咬住", "指节见了骨，鳗却挣断了往深处钻。血在海水里散成一片淡红。",
+         [add(food=1), hurt(3, "assigned0", "鳗鱼咬伤"), status("injury", "assigned0"), chance(0.4, [status("poisoned", "assigned0")])], weight=3, min_day=3),
+    gact("g-risk-5", "risk", "试吃那种没见过的红果", "鸟在吃它，应该……大概没事", "forage", "forest", 2, 0.5,
+         "甜得惊人，还没事", "一小口，再一小口。竟然是甜的，一整串都摘了下来。",
+         [add(food=6), mor(3)],
+         "半个时辰后全吐了", "先是发晕，然后胃里翻。有人抖了一整夜，第二天还站不稳。",
+         [status("poisoned", "assigned0"), hurt(2, "assigned0", "毒果"), mor(-3)], weight=3, min_day=2),
+    gact("g-risk-6", "risk", "顶着暴雨去抢收晾着的东西", "再等一刻就全泡汤了", "haul", "storm", 4, 0.55,
+         "东西抢回来了，人也没事", "雨横着扫，三个人连拖带抱把木料和粮袋全塞进棚。淋透了，但什么都没丢。",
+         [add(wood=2, food=2, vine=1), mor(3)],
+         "抢回来了，人冻得发抖", "东西是保住了，可当晚就有人开始咳，火堆添到天亮也没暖过来。",
+         [add(wood=1, food=1), status("sick", "assigned0"), hurt(1, "assigned0", "淋雨"), mor(-2)], weight=3, min_day=4),
+
+    # ---------------- 营地 build
+    gact("g-build-1", "build", "给棚屋再压一层船板", "风一年比一年横", "build", "shelter", 3, 0.78,
+         "棚顶压死了，风掀不动", "两层板错着叠，四角用藤压进沙里。夜里听风声，第一次觉得远。",
+         [add(wood=-2), flag(shelter=True), mor(4), add(stamina=2)],
+         "板子不够，只补了半边", "压到一半料就用完了，另外半边照旧啪啪响了一夜。",
+         [add(wood=-1), mor(-1)], weight=4, min_day=2, lock={"wood": 2}, lock_text="需要 2 份木材"),
+    gact("g-build-2", "build", "搭个晾晒架把鱼和湿布架起来", "东西一潮就全完了", "build", "campfire", 2, 0.8,
+         "架起来了，营地像个样子", "四根叉木一横杆，鱼剖开挂上去，湿布搭在背风面。火边终于不那么乱。",
+         [add(wood=1, food=2), mor(3), flag(shelter=True)],
+         "架子塌了", "绑得不牢，挂上东西就歪，鱼掉进沙里全得重洗。",
+         [add(wood=1), mor(-1)], weight=4, min_day=2),
+    gact("g-build-3", "build", "绕着营地挖一圈排水沟", "下一场雨就见分晓", "haul", "storm", 3, 0.74,
+         "水顺着沟走了", "挖到没过脚踝，引向低处的石缝。后来那场大雨，棚里居然是干的。",
+         [add(wood=-1), mor(3), add(stamina=1)],
+         "挖到石头，白费力气", "底下整片是岩盘，刨了半天只出一道浅槽，该进的水照样进。",
+         [mor(-2)], weight=4, min_day=3),
+    gact("g-build-4", "build", "垒个石灶，把火围起来", "火稳了，饭和人才稳", "build", "campfire", 3, 0.76,
+         "火不再被风扯得到处跑", "三面石头挡风，上头架一块平石。煮东西快了，柴也省了。",
+         [add(wood=1), mor(3), add(food=2)],
+         "烟倒灌，熏了一棚", "风口没算对，烟全压回棚里，呛得三个人眼泪直流。",
+         [mor(-2), status("sick", "random")], weight=4),
+    gact("g-build-5", "build", "把零散藤头都编成整绳", "到用的时候才发现没一根够长", "build", "crate", 2, 0.85,
+         "盘了三大圈长绳", "短头接短头，编成能捆筏子的长度。一圈圈盘好挂在棚柱上。",
+         [add(vine=3), mor(2)],
+         "接扣没打牢", "编是编了，一使劲就从接扣处脱开，只能拆了重来。",
+         [add(vine=1), mor(-1)], weight=4),
+
+    # ---------------- 隐藏线：决定留下
+    gact("g-stay", "stay", "把退路拆了，就留在这", "不点火，不推筏。三个人，够了", "build", "shelter", 2, 1.0,
+         "没人反对。三个人开始给棚屋打地基",
+         "队长把那块镜面从架子上取下来，扣在沙里。「不等船了。」没人接话，但也没人去拦。\n\n那天下午，三个人第一次不是为「离开」而干活：清出一块平地，把棚屋往里挪，垒起能挡一整个雨季的石墙。海还在那儿，只是不再是要跨过去的东西了。",
+         [flag(stay_forever=True), flag(shelter=True), mor(8), add(food=3, water=3, wood=2), note("你们决定不走了 —— 这座岛从「困住你们的地方」变成了「家」")],
+         "犹豫了一整天，最后还是拆了",
+         "话说到一半又停了。可天黑时谁也没再去碰那堆反光片。第二天清早，棚屋的地基已经清出一块。",
+         [flag(stay_forever=True), flag(shelter=True), mor(6), add(food=2, water=2), note("你们决定不走了 —— 这座岛从「困住你们的地方」变成了「家」")],
+         weight=9, min_day=8, max_day=12),
+]
+
+ACTIONS += GENERAL_CARDS
+
+
 # ---------------------------------------------------------------- 事件
 EVENTS = [
     {
@@ -1533,6 +1788,135 @@ EVENTS = [
 ]
 
 
+# ---------------------------------------------------------------- 追加事件（v4）
+# 事件分两种：day（白天行动结算时按概率插入）、night（夜晚结算抽取）。
+# 用工厂批量声明，weight 越大越常见，minDay/maxDay 控制出现的天数窗口。
+def evt(eid, title, weight, illust, min_day, max_day, text, effects,
+        tone, headline, night=False, verdict=None):
+    return {
+        "id": eid,
+        "title": title,
+        "weight": weight,
+        "illust": illust,
+        "minDay": min_day,
+        "maxDay": max_day,
+        "night": night,
+        "text": text,
+        "effects": effects,
+        "tone": tone,
+        "verdict": verdict or ("success" if tone == "good" else "mixed" if tone == "neutral" else "fail"),
+        "headline": headline,
+    }
+
+
+EVENTS += [
+    # ---------------- 白天事件（good）
+    evt("d_flotsam", "一箱没拆封的罐头", 14, "crate", 1, 12,
+        "退潮后沙面上卡着一只铝箱，封条完好。撬开是十二听罐头，标签被泡糊了，里头还没胀。",
+        [add(food=6, water=2), mor(4)], "good", "一顿谁都没敢多吃的饱饭"),
+    evt("d_turtle", "搁浅的海龟", 10, "beast", 2, 12,
+        "一只绿海龟被浪推上沙滩，翻不过身。三个人围着看了很久。",
+        [add(food=7), mor(2), chance(0.3, [status("sick", "random")])], "good", "够吃两天的肉"),
+    evt("d_rain", "一阵没有风的透雨", 16, "storm", 2, 12,
+        "雨直直落下来，不打旋。所有能盛水的东西都摆出去了，人仰着脸张嘴。",
+        [add(water=7), mor(3), cure("heatstroke", "weakest")], "good", "水满了，人也缓过来了"),
+    evt("d_bamboo", "一片成材的竹丛", 12, "forest", 3, 12,
+        "往岛腹地多走了半小时，撞见一整片竹子。轻、直、能剖，比湿木好用太多。",
+        [add(wood=4, vine=2), mor(2)], "good", "材料自己送上门"),
+    evt("d_message", "漂来的漂流瓶", 9, "crate", 3, 12,
+        "瓶里卷着一张湿透的纸，字大半糊了，只认得出「……东北方向有航线」。",
+        [mor(5), note("有人说这算个念想，也有人说这什么都算不上")], "good", "一点点方向感"),
+    evt("d_medic", "残骸里的急救包", 10, "wound", 2, 12,
+        "碎船板下压着一只褪色红包的急救包，绷带和药膏居然还是干的。",
+        [add(bandage=3), {"treat_worst": True}, mor(2)], "good", "伤病有救了"),
+    evt("d_calm", "难得一整天没风", 12, "arrival", 1, 12,
+        "海平得像块板子。三个人什么也没干，在沙滩上坐了半天，谁也没提船。",
+        [mor(5), add(stamina=3)], "good", "绷了太久的弦松了一下"),
+    evt("d_nest", "一窝没人要的蛋", 11, "beast", 2, 10,
+        "草丛深处一窝温热的蛋，母鸟不见了。捧回去时还烫手。",
+        [add(food=4), mor(1)], "good", "白捡了一顿"),
+    evt("d_spring2", "石缝里冒出的新泉", 10, "pool", 4, 12,
+        "前几天还没有的一道细流，从石缝里渗出来，凉得扎牙。",
+        [add(water=6), cure("sick", "weakest")], "good", "水的问题松了一天"),
+
+    # ---------------- 白天事件（bad / mixed）
+    evt("d_heat", "正午的日头把人晒晕了", 14, "arrival", 2, 12,
+        "没躲处，干到一半有人直挺挺跪下去，嘴唇起皮，半天认不出人。",
+        [hurt(2, "random", "日晒"), status("heatstroke", "random"), mor(-3)], "bad", "有人中暑了"),
+    evt("d_cut", "踩碎一片锋利的贝壳", 13, "wound", 1, 12,
+        "光脚踩下去，脚底一道深口子，血立刻洇进沙里。",
+        [hurt(2, "random", "贝壳割伤"), status("injury", "random"), mor(-2)], "bad", "伤口得赶紧处理"),
+    evt("d_rats", "粮袋底下被啃穿了", 12, "crate", 2, 12,
+        "挪袋子时才发现底下一圈牙印，碎屑撒了一地。",
+        [add(food=-3), mor(-2)], "bad", "口粮又少一截"),
+    evt("d_gull_raid", "海鸟俯冲抢了晾着的鱼", 11, "beast", 2, 12,
+        "一整群鸥突然压下来，等挥着手赶开，架上只剩几副骨架。",
+        [add(food=-2), mor(-2)], "bad", "到嘴的没了"),
+    evt("d_argue", "为一根绳子吵到动手", 12, "rift", 3, 12,
+        "谁该用那捆长绳，两句不合就推搡起来。绳子被扯断，人也被拉开。",
+        [add(vine=-2), mor(-5), mor1(-4, "random", "动手")], "bad", "绳断了，话也重了"),
+    evt("d_mold", "存粮长了一层白毛", 10, "forest", 4, 12,
+        "潮气到底还是钻进了袋子。能挑出来的没剩多少。",
+        [add(food=-3), chance(0.4, [status("sick", "random")])], "bad", "又得勒紧一天"),
+    evt("d_slip", "抬木头时坡太陡", 12, "wound", 2, 12,
+        "湿坡上一个人脚下一滑，横木压着小腿滚了下去。当时还能走，夜里就肿了。",
+        [hurt(3, "random", "滚木压伤"), status("injury", "random"), mor(-2)], "bad", "少了个能干重活的"),
+    evt("d_jelly", "浅水里漂着一片水母", 10, "beast", 3, 12,
+        "透明得几乎看不见。等腿上一阵灼痛，已经迟了。",
+        [hurt(2, "random", "水母蜇伤"), status("poisoned", "random"), mor(-2)], "bad", "蜇伤又烧又麻"),
+    evt("d_homesick", "有人对着海坐了一整天", 11, "rift", 4, 12,
+        "不干活，不说话，就那么看着海平线。叫他也只应一声。",
+        [mor1(-8, "random", "想家"), mor(-2)], "bad", "队伍里少了一股劲"),
+    evt("d_wind", "一阵横风掀翻了摊开的东西", 12, "storm", 3, 12,
+        "刚摆好的木料、湿布、接水的叶子被卷得满滩都是。",
+        [add(wood=-2, vine=-1), mor(-2)], "bad", "白忙一场"),
+    evt("d_badwater", "有人喝了不该喝的那潭水", 9, "pool", 3, 12,
+        "渴急了解了一时之需，半个时辰后抱着肚子蹲下去。",
+        [status("sick", "random"), status("poisoned", "random"), mor(-2)], "bad", "病从口入"),
+    evt("d_crabswarm", "螃蟹爬进了棚屋", 9, "beast", 4, 12,
+        "半夜听见的窸窣不是老鼠。天亮时棚里一地钳子，粮袋被夹开。",
+        [add(food=-2), chance(0.4, [hurt(1, "random", "蟹钳")]), mor(-1)], "mixed", "一地不速之客"),
+    evt("d_storm_pass", "风暴绕过去了", 10, "storm", 6, 12,
+        "云墙在几海里外拐了个弯。雨没落下来，风倒是抽了半天。所有人都盯着那道弯看。",
+        [mor(4), add(water=2)], "good", "今天不算最坏的一天"),
+    evt("d_old_camp", "林子里有旧营地的痕迹", 9, "campfire", 5, 12,
+        "塌了一半的石灶、锈钉、一小堆贝壳。有人在这儿待过，而且离开了——或者没有。",
+        [add(wood=2, bandage=1), mor(-1), note("没人问那个「或者没有」")], "mixed", "别人的十二天"),
+
+    # ---------------- 追加夜间事件
+    evt("n_fire_low", "火堆快灭了", 14, "campfire", 2, 12,
+        "后半夜柴不够，火缩成一点红。守夜的人把最后几根添进去，一直没敢合眼。",
+        [mor(-2), add(stamina=-1), chance(0.35, [status("sick", "random")])], "bad", "冷了一夜", night=True, verdict="fail"),
+    evt("n_footsteps", "沙滩上有别的脚印", 12, "arrival", 3, 12,
+        "清早发现一串不属于任何人的脚印，从水边来，又回到水边去。",
+        [mor(-3), mor1(-3, "random", "疑神疑鬼")], "bad", "岛上好像不止你们", night=True, verdict="fail"),
+    evt("n_laugh", "有人梦里笑出了声", 10, "rift", 3, 12,
+        "笑得很轻，接着又没了。第二天谁都不承认。",
+        [mor(2), mor1(-2, "random")], "neutral", "说不清是好是坏", night=True, verdict="mixed"),
+    evt("n_moon", "云开了一道缝，月亮很亮", 13, "arrival", 1, 12,
+        "整片滩被照成灰白。有人爬起来看了很久，回去睡得比哪天都沉。",
+        [mor(4), add(stamina=2)], "good", "难得睡了个整觉", night=True, verdict="success"),
+    evt("n_shellfish", "涨潮送上来一堆贝", 11, "beast", 2, 12,
+        "值夜的人听见哗啦一声，拿火把一照，浅水里全是。",
+        [add(food=4), mor(2)], "good", "夜里加了一餐", night=True, verdict="success"),
+    evt("n_cough", "咳声一整夜没停", 12, "wound", 4, 12,
+        "棚里此起彼伏，谁也没睡成。天亮时地上多了几口带血的痰。",
+        [status("sick", "random"), mor(-3), add(stamina=-2)], "bad", "病在传", night=True, verdict="fail"),
+    evt("n_repair", "守夜的人顺手把松掉的绳都勒了一遍", 10, "shelter", 3, 12,
+        "反正睡不着，摸黑把棚顶和料堆都检查了一遍，还压紧了两处。",
+        [flag(shelter=True), mor(2), add(vine=1)], "good", "一夜没白熬", night=True, verdict="success"),
+    evt("n_thief_in", "有人半夜翻过粮袋，没拿", 10, "crate", 5, 12,
+        "守夜的看见一个影子蹲在袋子前，站了会儿，又空着手回去了。谁也没点破。",
+        [mor(-3), mor1(-5, "random", "没说出口")], "bad", "比偷了更让人难受", night=True, verdict="fail"),
+    evt("n_star", "三个人一起看了会儿星星", 9, "campfire", 2, 12,
+        "没人提船，也没提风暴。就那么仰着，直到有一颗慢慢划过去。",
+        [mor(5)], "good", "很久没这样了", night=True, verdict="success"),
+    evt("n_leak", "棚顶漏了一夜", 12, "storm", 4, 12,
+        "没下雨也漏——是露水顺着缝滴。挪了三次位置，最后挤在一块干地方到天亮。",
+        [add(stamina=-2), mor(-2), chance(0.3, [status("sick", "random")])], "bad", "又是一夜没睡", night=True, verdict="fail"),
+]
+
+
 # ---------------------------------------------------------------- 结局
 ENDINGS = {
     "rescue": {
@@ -1649,7 +2033,153 @@ ENDINGS = {
             "和一道用碎镜拼成的、再也不会亮的光。"
         ),
     },
+    # ---------------- 隐藏结局：不逃了，三个人在岛上过一辈子
+    "island_forever": {
+        "title": "留下来的人",
+        "subtitle": " HIDDEN ENDING · 三个人，一辈子",
+        "illust": "shelter",
+        "tier": "secret",
+        "secret": True,
+        "desc": "不点火，不推筏。三个人决定把这座岛，过成一辈子。",
+        "body": (
+            "第十二天清晨，风暴擦着岛的北边过去了。\n\n"
+            "高地上那面镜面被 {captain} 取下来，扣进沙里。木筏没有推下水，"
+            "而是拆成了棚屋的柱子和一张长桌。没有人对这个决定投过票，"
+            "但也没有一个人反对。\n\n"
+            "后来他们在泉眼边开出一块地，种下了从残骸里找到的几粒种子。"
+            "{survivors} 把日子过成了潮水的形状：退潮去捡，涨潮补网，"
+            "雨季前压一次棚顶，夜里轮流守那堆从不熄灭的火。\n\n"
+            "很多很多年以后，有一艘船真的路过，远远看见岛上有炊烟，"
+            "还有三个人影在滩上并排走着。船长举起望远镜看了很久，"
+            "最后没有靠岸 —— 有些信号不是求救，是「我们挺好的」。\n\n"
+            "他们谁也没回去。可谁也不是被困住的。"
+        ),
+    },
 }
+
+# 结局收录用的「一句话简介」：集中补，避免动每个结局的字面量。
+_ENDING_DESC = {
+    "rescue": "求救信号被巡逻船看见，三个人一起上了船。",
+    "raft_escape": "自制木筏扛住了第一道浪，三个人划到航线上获救。",
+    "signal_lost": "装置在风暴里垮了，离被看见只差一点。",
+    "raft_lost": "木筏离岸不远就散了架，谁也没能走成。",
+    "split": "有人在一个没有风的早上离开，队伍再没凑齐。",
+    "dehydration": "水先喝完了，人一个接一个停下。",
+    "starvation": "最后一点力气用来添柴，火堆还是灭了。",
+    "injury_death": "伤口发了黑，没有绷带，也没有下一次。",
+    "all_dead": "风暴过后，岛上重新只剩下风和浪。",
+    "island_forever": "不点火，不推筏。三个人决定把这座岛，过成一辈子。",
+}
+for _eid, _desc in _ENDING_DESC.items():
+    if _eid in ENDINGS:
+        ENDINGS[_eid]["desc"] = _desc
+    ENDINGS[_eid].setdefault("secret", False)
+
+# 结局收录的展示顺序（隐藏结局压在最后）
+ENDING_ORDER = [
+    "rescue", "raft_escape",
+    "signal_lost", "raft_lost", "split",
+    "dehydration", "starvation", "injury_death", "all_dead",
+    "island_forever",
+]
+
+
+# ---------------------------------------------------------------- 难度
+# 三档难度。数值由引擎在 createRun / successChance / resolveNight / 事件结算处读取，
+# 剧本只负责声明，保证「唯一数据源」。normal 是基线（所有倍率 = 1）。
+DIFFICULTIES = [
+    {
+        "id": "easy",
+        "label": "简单",
+        "subtitle": "先活下来，别的慢慢学",
+        "detail": "开局多带物资、行动更易成功、坏事件更少、代价更轻。适合第一次上岛。",
+        "initialBonus": {"food": 8, "water": 8, "stamina": 4, "bandage": 2},
+        "successBonus": 0.12,
+        "dayEventChance": 0.30,
+        "badEventWeight": 0.65,
+        "hurtScale": 0.65,
+        "nightRation": 1,
+        "moraleScale": 0.8,
+    },
+    {
+        "id": "normal",
+        "label": "适中",
+        "subtitle": "原汁原味的十二天",
+        "detail": "标准资源、标准概率。每一次派遣都得想清楚派谁去。",
+        "initialBonus": {},
+        "successBonus": 0.0,
+        "dayEventChance": 0.55,
+        "badEventWeight": 1.0,
+        "hurtScale": 1.0,
+        "nightRation": 1,
+        "moraleScale": 1.0,
+    },
+    {
+        "id": "hard",
+        "label": "困难",
+        "subtitle": "风暴不会等你",
+        "detail": "开局物资吃紧、行动更难成、坏事件更凶、受伤更重。活着本身就是本事。",
+        "initialBonus": {"food": -5, "water": -5, "stamina": -3, "bandage": -1},
+        "successBonus": -0.10,
+        "dayEventChance": 0.80,
+        "badEventWeight": 1.6,
+        "hurtScale": 1.4,
+        "nightRation": 1,
+        "moraleScale": 1.25,
+    },
+]
+
+
+# ---------------------------------------------------------------- 行动随机池
+# 「行动的样数增很多，每天的选择行动选项都是随机的」：
+# 每天 = 1 张当天主线剧情卡（保证主线可推进）+ N 张从大池确定性抽出的通用卡。
+# 抽样用 (seed, day) 派生的独立 RNG，不消耗主随机序列 —— 同一局同一天永远一致，
+# 换一局 / 换一天选项就完全不同；分层保证每天至少有一张产水、一张产食物的卡。
+#
+# 老卡（d*/s*/r*/p*）没有 tag，用下面这张表补；新卡（g*）在 gact() 里自带。
+_LEGACY_META = {
+    # Day1 / Day2 开场卡：只在前几天进池
+    "d1-a": ("water", 5, 1, 3), "d1-b": ("food", 5, 1, 3), "d1-c": ("material", 5, 1, 4),
+    "d2-a": ("water", 4, 1, 4), "d2-b": ("material", 4, 1, 5), "d2-c": ("build", 4, 1, 6),
+    # 主线卡（progress / 剧情锚点）：不进随机池，由 DAYS 固定给出
+    # 通用池 p-* 老卡
+    "p-water": ("water", 5, 1, 12),
+    "p-food": ("food", 5, 1, 12),
+    "p-scavenge": ("material", 5, 1, 12),
+    "p-rest": ("care", 4, 1, 12),
+    "p-treat": ("care", 4, 1, 12),
+    "p-build": ("build", 4, 1, 12),
+}
+
+ACTION_POOL = []
+for _card in ACTIONS:
+    _cid = _card["id"]
+    # 主线剧情卡（sN-a / rN-a / s12-a / r12-a）固定按天出现，不进随机池
+    _is_main = (_cid.startswith(("s", "r")) and len(_cid) >= 4 and _cid[1:2].isdigit())
+    if _is_main:
+        continue
+    if "tag" in _card:
+        _meta = (_card["tag"], _card.get("weight", 4), _card.get("poolMin", 1), _card.get("poolMax", 12))
+    else:
+        _meta = _LEGACY_META.get(_cid)
+    if not _meta:
+        continue
+    _tag, _w, _lo, _hi = _meta
+    ACTION_POOL.append({
+        "id": _cid, "tag": _tag, "weight": _w, "minDay": _lo, "maxDay": _hi,
+        "secret": _cid == "g-stay",
+    })
+
+ACTION_POOL_CONFIG = {
+    "generalPerDay": 4,        # 每天随机通用卡张数
+    "generalPerFinalDay": 3,   # 第 12 天决战日少一张，聚焦
+    "guaranteeTags": ["water", "food"],  # 分层保证
+    "stayFromDay": 8,          # 隐藏结局线索卡从这天起才可能进池
+}
+
+# 白天随机事件池 / 夜晚事件池的 id 清单（供前端按 night 字段过滤，无需再 hardcode）
+DAY_EVENT_IDS = [e["id"] for e in EVENTS if not e.get("night")]
+NIGHT_EVENT_IDS = [e["id"] for e in EVENTS if e.get("night")]
 
 
 # ---------------------------------------------------------------- 值夜与分配
@@ -1697,15 +2227,23 @@ RATION_OPTIONS = [
 
 
 SCENARIO = {
+    # 存档格式版本保持 3（老存档仍可读，新增字段都有默认值），内容版本单独标 4
     "version": 3,
+    "contentVersion": 4,
     "totalDays": 12,
     "routeLockDay": 3,
     "days": DAYS,
     "actions": ACTIONS,
     "events": EVENTS,
     "endings": ENDINGS,
+    "endingOrder": ENDING_ORDER,
     "watchOptions": WATCH_OPTIONS,
     "rationOptions": RATION_OPTIONS,
+    "difficulties": DIFFICULTIES,
+    "actionPool": ACTION_POOL,
+    "actionPoolConfig": ACTION_POOL_CONFIG,
+    "dayEventIds": DAY_EVENT_IDS,
+    "nightEventIds": NIGHT_EVENT_IDS,
 }
 
 

@@ -160,6 +160,8 @@ interface Batch {
   good: number;
   regret: number;
   bad: number;
+  /** v4 隐藏结局档位：不并入好/遗憾/坏，单独统计 */
+  secret: number;
   none: number;
   avgDay: number;
   aliveHistogram: Record<number, number>;
@@ -177,6 +179,7 @@ function runBatch(policy: Policy, n: number): Batch {
     good: count('good'),
     regret: count('regret'),
     bad: count('bad'),
+    secret: count('secret'),
     none: count('none'),
     avgDay: results.reduce((sum, r) => sum + r.day, 0) / n,
     aliveHistogram,
@@ -185,6 +188,7 @@ function runBatch(policy: Policy, n: number): Batch {
   console.log(
     `[balance] ${policy.padEnd(6)} 好 ${(batch.good / n * 100).toFixed(1)}% · ` +
     `遗憾 ${(batch.regret / n * 100).toFixed(1)}% · 坏 ${(batch.bad / n * 100).toFixed(1)}% · ` +
+    `隐藏 ${(batch.secret / n * 100).toFixed(1)}% · ` +
     `未结束 ${batch.none} · 平均存活 ${batch.avgDay.toFixed(1)} 天 · ` +
     `活下来人数 ${JSON.stringify(batch.aliveHistogram)}`,
   );
@@ -217,6 +221,13 @@ describe('平衡性回归（前端引擎）', () => {
     expect(CHAIN.regret + RANDOM.regret).toBeGreaterThan(0);
     // 坏结局（全灭）由下方构造状态兜底验证；这里也统计实际发生率
     expect(ALL.some((r) => r.tier === 'bad')).toBe(true);
+  });
+
+  it('v4 隐藏结局在真实对局中可达，且必须 3 人全存活', () => {
+    expect(CHAIN.secret + RANDOM.secret).toBeGreaterThan(0);
+    for (const result of ALL) {
+      if (result.tier === 'secret') expect(result.alive).toBe(3);
+    }
   });
 
   it('结局档位与活下来的人数一致', () => {

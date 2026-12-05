@@ -1,5 +1,6 @@
 {
   "version": 3,
+  "contentVersion": 4,
   "totalDays": 12,
   "routeLockDay": 3,
   "days": [
@@ -2460,6 +2461,2072 @@
           }
         ]
       }
+    },
+    {
+      "id": "g-water-1",
+      "title": "把帆布四角吊起来接雨",
+      "subtitle": "云压得很低，说不定今晚就有",
+      "stamina": 2,
+      "skill": "water",
+      "illust": "storm",
+      "chance": 0.8,
+      "tag": "water",
+      "weight": 5,
+      "poolMin": 1,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "接了小半桶，浑浊但能喝",
+        "text": [
+          "雨来得快，去得也快。帆布兜住的那点水带着布味，没人嫌。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "water": 5
+            }
+          },
+          {
+            "morale": 1
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "布被风撕开，只接到底儿",
+        "text": [
+          "一阵横风把帆布掀翻，水全洒进沙里。只从褶皱里刮出小半壶。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "water": 2
+            }
+          },
+          {
+            "morale": -1
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-water-2",
+      "title": "在沙丘背风面挖渗水坑",
+      "subtitle": "咸水旁边往往有一层淡水",
+      "stamina": 3,
+      "skill": "water",
+      "illust": "pool",
+      "chance": 0.7,
+      "tag": "water",
+      "weight": 4,
+      "poolMin": 2,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "渗出一坑能喝的淡水",
+        "text": [
+          "挖到半米深，沙壁开始渗出清水。舌头顶到上颚的那一下，三个人都没说话。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "water": 6
+            }
+          },
+          {
+            "morale": 2
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "挖到的是咸水",
+        "text": [
+          "坑里渗出来的水一尝就是咸的，白挖了半天，还搭进去不少力气。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "water": 1
+            }
+          },
+          {
+            "hurt": {
+              "who": "assigned0",
+              "amount": 1,
+              "reason": "挖坑脱力"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-water-3",
+      "title": "用藤蔓把岩壁的水引下来",
+      "subtitle": "一滴一滴，接一整夜也够",
+      "stamina": 3,
+      "skill": "build",
+      "illust": "pool",
+      "chance": 0.72,
+      "tag": "water",
+      "weight": 4,
+      "poolMin": 2,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "接了满满两壶",
+        "text": [
+          "把藤剖成半槽，斜插进岩缝，下头拿叶子接着。天亮时壶是满的。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "water": 5,
+              "vine": 1
+            }
+          },
+          {
+            "morale": 1
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "藤槽漏了",
+        "text": [
+          "水顺着藤壁渗走了一大半，只接到浅浅一层。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "water": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-water-4",
+      "title": "找椰子树",
+      "subtitle": "有椰子就有水，也有肉",
+      "stamina": 3,
+      "skill": "forage",
+      "illust": "forest",
+      "chance": 0.65,
+      "tag": "water",
+      "weight": 4,
+      "poolMin": 2,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "砍下六七个青椰",
+        "text": [
+          "林子边缘有一排椰树。椰汁微涩，但比沙滤水好喝太多，椰肉还能顶一顿。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "water": 5,
+              "food": 2
+            }
+          },
+          {
+            "morale": 2
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "椰子树太高，摔了一个",
+        "text": [
+          "爬到一半手滑，人摔进灌木丛，只捡到两个被猴子啃过的落地椰。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "water": 2,
+              "food": 1
+            }
+          },
+          {
+            "hurt": {
+              "who": "assigned0",
+              "amount": 2,
+              "reason": "爬树摔落"
+            }
+          },
+          {
+            "status": {
+              "who": "assigned0",
+              "add": "injury"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-water-5",
+      "title": "清晨去叶片上刮露水",
+      "subtitle": "天亮前那一个小时最值钱",
+      "stamina": 2,
+      "skill": "forage",
+      "illust": "pool",
+      "chance": 0.78,
+      "tag": "water",
+      "weight": 4,
+      "poolMin": 1,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "一片一片，刮了一壶",
+        "text": [
+          "趁太阳没出来，拿贝壳沿叶缘刮。慢，但攒到日出也有一壶。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "water": 4
+            }
+          },
+          {
+            "morale": 1
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "起晚了，露水已经干了",
+        "text": [
+          "等摸到林子，叶子已经晒热。只刮到几滴，沾在指尖上。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "water": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-water-6",
+      "title": "溯溪找到上游活水",
+      "subtitle": "越往上越清",
+      "stamina": 4,
+      "skill": "swim",
+      "illust": "forest",
+      "chance": 0.62,
+      "tag": "water",
+      "weight": 3,
+      "poolMin": 3,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "石壁下涌出一股凉泉",
+        "text": [
+          "绕过三道塌下来的树干，水声变清了。有人直接把脸埋进去，喝到呛。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "water": 7
+            }
+          },
+          {
+            "morale": 3
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "上游是死水潭",
+        "text": [
+          "走了很远，尽头是一潭发绿的水，漂着蚊蚋。只能原路退回。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "water": 1
+            }
+          },
+          {
+            "hurt": {
+              "who": "assigned0",
+              "amount": 1,
+              "reason": "溯溪划伤"
+            }
+          },
+          {
+            "chance": {
+              "p": 0.4,
+              "effects": [
+                {
+                  "status": {
+                    "who": "assigned0",
+                    "add": "sick"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-food-1",
+      "title": "退潮后翻遍潮间带",
+      "subtitle": "礁石缝里全是能吃的",
+      "stamina": 3,
+      "skill": "forage",
+      "illust": "beast",
+      "chance": 0.75,
+      "tag": "food",
+      "weight": 5,
+      "poolMin": 1,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "捡了一兜贝和海螺",
+        "text": [
+          "藤壶、贻贝、几只小螺。用石头砸开，生吃也甜。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 5
+            }
+          },
+          {
+            "morale": 1
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "只找到几只空壳",
+        "text": [
+          "这一片被鸟先翻过一遍，剩下的全是空壳。手还被藤壶割了道口子。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 2
+            }
+          },
+          {
+            "hurt": {
+              "who": "assigned0",
+              "amount": 1,
+              "reason": "藤壶割伤"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-food-2",
+      "title": "编个鱼笼下到礁石外",
+      "subtitle": "等它一夜，比追它一天划算",
+      "stamina": 3,
+      "skill": "build",
+      "illust": "crate",
+      "chance": 0.68,
+      "tag": "food",
+      "weight": 4,
+      "poolMin": 2,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "笼里钻进两条鱼",
+        "text": [
+          "用藤和细枝编了个倒须笼，压上石头沉下去。清晨提起来，里头有货。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 6,
+              "vine": 1
+            }
+          },
+          {
+            "morale": 2
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "笼子被浪冲散了",
+        "text": [
+          "绳子磨断，捞上来时只剩半边框架，鱼一条没有。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 1,
+              "wood": -1
+            }
+          },
+          {
+            "morale": -2
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-food-3",
+      "title": "挖林子里的野芋",
+      "subtitle": "得先认准，认错要出人命",
+      "stamina": 3,
+      "skill": "forage",
+      "illust": "forest",
+      "chance": 0.66,
+      "tag": "food",
+      "weight": 4,
+      "poolMin": 2,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "挖到一堆粉糯的块茎",
+        "text": [
+          "烤熟后绵软顶饿。有人一口气吃了两个，被按住说留着明天。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 5
+            }
+          },
+          {
+            "morale": 1
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "舌头麻了半宿",
+        "text": [
+          "有一种长得太像，混进了两颗。当晚有人嘴麻得说不出话。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 2
+            }
+          },
+          {
+            "status": {
+              "who": "assigned0",
+              "add": "poisoned"
+            }
+          },
+          {
+            "morale": -2
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-food-4",
+      "title": "夜里举火把抓螃蟹",
+      "subtitle": "光一照，它们就不动了",
+      "stamina": 3,
+      "skill": "hunt",
+      "illust": "beast",
+      "chance": 0.7,
+      "tag": "food",
+      "weight": 4,
+      "poolMin": 2,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "捉了半篓，钳子还在动",
+        "text": [
+          "礁石缝里一只只夹出来，火把烧到只剩半截。回营地烤了一整夜。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 5
+            }
+          },
+          {
+            "morale": 2
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "被钳得满手是血",
+        "text": [
+          "螃蟹不少，但抓的人手指被夹开两道口子，火把还燎了袖子。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 3
+            }
+          },
+          {
+            "hurt": {
+              "who": "assigned0",
+              "amount": 1,
+              "reason": "蟹钳"
+            }
+          },
+          {
+            "status": {
+              "who": "assigned0",
+              "add": "injury"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-food-5",
+      "title": "爬上崖壁掏海鸟窝",
+      "subtitle": "蛋，还有不会飞的雏鸟",
+      "stamina": 4,
+      "skill": "climb",
+      "illust": "arrival",
+      "chance": 0.6,
+      "tag": "food",
+      "weight": 3,
+      "poolMin": 3,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "捧回来六枚蛋",
+        "text": [
+          "母鸟在头顶盘旋尖叫。蛋是热的，攥在手里能感觉到。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 5
+            }
+          },
+          {
+            "morale": 2
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "脚下的石台塌了",
+        "text": [
+          "踩碎一层风化岩，人滑下来两米，蛋也全摔了。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 1
+            }
+          },
+          {
+            "hurt": {
+              "who": "assigned0",
+              "amount": 3,
+              "reason": "坠崖"
+            }
+          },
+          {
+            "status": {
+              "who": "assigned0",
+              "add": "injury"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-food-6",
+      "title": "捞浅滩的海藻和海葡萄",
+      "subtitle": "不好吃，但顶饿",
+      "stamina": 2,
+      "skill": "forage",
+      "illust": "forest",
+      "chance": 0.8,
+      "tag": "food",
+      "weight": 4,
+      "poolMin": 1,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "捞了满满一兜",
+        "text": [
+          "海葡萄咬破时有点咸腥，海藻煮过能成一大锅。够垫一天。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 4
+            }
+          },
+          {
+            "morale": 1
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "混进了不能吃的",
+        "text": [
+          "有一种滑腻腻的褐藻，吃完有人胃里翻江倒海。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 2
+            }
+          },
+          {
+            "chance": {
+              "p": 0.5,
+              "effects": [
+                {
+                  "status": {
+                    "who": "assigned0",
+                    "add": "sick"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-food-7",
+      "title": "守着浅水叉鱼",
+      "subtitle": "得站得住，也得沉住气",
+      "stamina": 3,
+      "skill": "hunt",
+      "illust": "beast",
+      "chance": 0.64,
+      "tag": "food",
+      "weight": 4,
+      "poolMin": 2,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "叉到一条不小的",
+        "text": [
+          "水才到膝盖。等了很久，一叉下去，鱼在木棍头上扭。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 6
+            }
+          },
+          {
+            "morale": 3
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "站到腿麻，一无所获",
+        "text": [
+          "影子一晃就全散了。太阳把人晒得发晕，回去时脚都抬不起来。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 1
+            }
+          },
+          {
+            "status": {
+              "who": "assigned0",
+              "add": "heatstroke"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-mat-1",
+      "title": "沿着潮线捡浮木",
+      "subtitle": "浪会替你把木头送过来",
+      "stamina": 3,
+      "skill": "scavenge",
+      "illust": "crate",
+      "chance": 0.76,
+      "tag": "material",
+      "weight": 5,
+      "poolMin": 1,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "拖回一大捆能用的木料",
+        "text": [
+          "涨潮线上一排断枝和船板碎块，挑直的捆了，够补两回棚顶。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "wood": 4,
+              "vine": 1
+            }
+          },
+          {
+            "morale": 1
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "全是泡烂的软木",
+        "text": [
+          "看着一大堆，一掰就碎，能用的没几根。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "wood": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-mat-2",
+      "title": "进林子剥藤皮搓绳",
+      "subtitle": "绳比木头还紧缺",
+      "stamina": 3,
+      "skill": "haul",
+      "illust": "forest",
+      "chance": 0.72,
+      "tag": "material",
+      "weight": 5,
+      "poolMin": 1,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "搓出三大捆藤绳",
+        "text": [
+          "选的是韧的那种，泡过水再搓，勒进木头里不会松。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "vine": 4
+            }
+          },
+          {
+            "morale": 1
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "藤上的刺扎了一手",
+        "text": [
+          "没认出带刺的品种，收是收了些，手背肿了一片。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "vine": 2
+            }
+          },
+          {
+            "status": {
+              "who": "assigned0",
+              "add": "injury"
+            }
+          },
+          {
+            "morale": -1
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-mat-3",
+      "title": "翻岛另一侧的新残骸",
+      "subtitle": "风暴总在往岸上推东西",
+      "stamina": 4,
+      "skill": "scavenge",
+      "illust": "arrival",
+      "chance": 0.6,
+      "tag": "material",
+      "weight": 4,
+      "poolMin": 3,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "撬出木料、绳和一片镜面",
+        "text": [
+          "半截舱壁卡在礁石缝里。拆开后有硬木、一捆尼龙绳，还有块没碎的玻璃。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "wood": 3,
+              "vine": 2,
+              "mirror": 1,
+              "bandage": 1
+            }
+          },
+          {
+            "morale": 3
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "走了趟空路",
+        "text": [
+          "绕到岛背面只看到几片烂塑料。回来的路涨潮，蹚水时把鞋冲走了。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "wood": 1
+            }
+          },
+          {
+            "hurt": {
+              "who": "assigned0",
+              "amount": 1,
+              "reason": "礁石划伤"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-mat-4",
+      "title": "磨贝壳做刀和刮片",
+      "subtitle": "没有铁，就用更硬的东西",
+      "stamina": 2,
+      "skill": "build",
+      "illust": "crate",
+      "chance": 0.74,
+      "tag": "material",
+      "weight": 4,
+      "poolMin": 1,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "磨出几片趁手的刃",
+        "text": [
+          "大砗磲的边缘在石头上磨出锋口，削藤、刮鱼鳞都好使。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "bandage": 1,
+              "vine": 1
+            }
+          },
+          {
+            "morale": 2
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "刃口崩了",
+        "text": [
+          "磨到一半裂开，碎壳划破掌心，只留下几片凑合能用的。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "vine": 1
+            }
+          },
+          {
+            "hurt": {
+              "who": "assigned0",
+              "amount": 1,
+              "reason": "碎壳划伤"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-mat-5",
+      "title": "收集树脂和防水胶",
+      "subtitle": "补缝隙全靠它",
+      "stamina": 3,
+      "skill": "forage",
+      "illust": "forest",
+      "chance": 0.66,
+      "tag": "material",
+      "weight": 4,
+      "poolMin": 3,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "刮了一罐黏稠的树脂",
+        "text": [
+          "树干上凝着琥珀色的硬块，加热后能封住筏子的缝。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "vine": 2,
+              "wood": 1
+            }
+          },
+          {
+            "morale": 1
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "沾得满手洗不掉",
+        "text": [
+          "树脂是收到了，可它粘住手指和头发，折腾到天黑才弄开。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "vine": 1
+            }
+          },
+          {
+            "morale": -1
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-mat-6",
+      "title": "拆旧棚，把好料挑出来重搭",
+      "subtitle": "拆了才能补新的",
+      "stamina": 4,
+      "skill": "build",
+      "illust": "shelter",
+      "chance": 0.7,
+      "tag": "material",
+      "weight": 3,
+      "poolMin": 4,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "省出一批能用的料",
+        "text": [
+          "旧棚顶压着的船板其实还结实，重新归置后多出好几根横梁。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "wood": 3,
+              "vine": 1
+            }
+          },
+          {
+            "flag": {
+              "shelter": true
+            }
+          },
+          {
+            "morale": 2
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "拆完搭不回去了",
+        "text": [
+          "一拆就散，凑合支起来的棚比原先还漏风。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "wood": 1
+            }
+          },
+          {
+            "flag": {
+              "shelter": false
+            }
+          },
+          {
+            "morale": -3
+          }
+        ]
+      },
+      "lock": {
+        "wood": 1
+      },
+      "lockText": "需要 1 份木材"
+    },
+    {
+      "id": "g-mat-7",
+      "title": "在碎石滩挑能反光的玻璃",
+      "subtitle": "求救线上，一块碎镜就是一寸光",
+      "stamina": 3,
+      "skill": "scavenge",
+      "illust": "signal",
+      "chance": 0.6,
+      "tag": "material",
+      "weight": 3,
+      "poolMin": 3,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "凑出一小片可用的反光面",
+        "text": [
+          "被浪磨圆的玻璃片，挑角度最平的几块，用树脂粘成一整面。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "mirror": 1,
+              "vine": 1
+            }
+          },
+          {
+            "morale": 2
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "全是磨花的雾面",
+        "text": [
+          "捡了一堆，对着太阳一照全是散的，反不出东西。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "wood": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-care-1",
+      "title": "今天只歇半天",
+      "subtitle": "再硬撑下去，人会先坏",
+      "stamina": 0,
+      "skill": "",
+      "illust": "campfire",
+      "chance": 1.0,
+      "tag": "care",
+      "weight": 5,
+      "poolMin": 1,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "缓过来一口气",
+        "text": [
+          "轮着躺，火边始终留一个人。醒来时肩膀没那么沉了。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "stamina": 7
+            }
+          },
+          {
+            "morale": 3
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "躺着反而更难受",
+        "text": [
+          "一停下来，浑身哪儿都开始疼，谁也没真睡着。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "stamina": 5
+            }
+          },
+          {
+            "morale": -1
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-care-2",
+      "title": "烧一锅盐水给伤口清创",
+      "subtitle": "疼，但比烂着强",
+      "stamina": 2,
+      "skill": "treat",
+      "illust": "wound",
+      "chance": 0.78,
+      "tag": "care",
+      "weight": 4,
+      "poolMin": 2,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "伤口清干净了",
+        "text": [
+          "水烧开晾温，把沾沙的旧布一条条揭下来。有人咬着木棍没出声。"
+        ],
+        "effects": [
+          {
+            "treat_all": true
+          },
+          {
+            "add": {
+              "bandage": -1
+            }
+          },
+          {
+            "morale": 2
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "绷带不够，只顾得上最重的",
+        "text": [
+          "只够给伤得最厉害的那个重新包一遍，其余人接着忍。"
+        ],
+        "effects": [
+          {
+            "treat_worst": true
+          },
+          {
+            "morale": -2
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-care-3",
+      "title": "去林子里找能敷伤的草药",
+      "subtitle": "有些叶子确实管用",
+      "stamina": 3,
+      "skill": "forage",
+      "illust": "forest",
+      "chance": 0.65,
+      "tag": "care",
+      "weight": 4,
+      "poolMin": 3,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "捣了一摊清凉的糊",
+        "text": [
+          "嚼碎了敷在肿处，没多久就凉下来。烧也像是退了一点。"
+        ],
+        "effects": [
+          {
+            "cure": {
+              "who": "weakest",
+              "remove": "fever"
+            }
+          },
+          {
+            "cure": {
+              "who": "weakest",
+              "remove": "poisoned"
+            }
+          },
+          {
+            "heal": {
+              "who": "weakest",
+              "amount": 2
+            }
+          },
+          {
+            "morale": 2
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "认错了，越敷越红",
+        "text": [
+          "那种草汁是刺激的，敷上去伤口灼得发烫。"
+        ],
+        "effects": [
+          {
+            "status": {
+              "who": "weakest",
+              "add": "injury"
+            }
+          },
+          {
+            "morale": -2
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-care-4",
+      "title": "整夜守着最虚的那个人",
+      "subtitle": "有人守着，就没那么容易走",
+      "stamina": 2,
+      "skill": "watch",
+      "illust": "campfire",
+      "chance": 0.85,
+      "tag": "care",
+      "weight": 4,
+      "poolMin": 3,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "天亮时他还在",
+        "text": [
+          "一晚上喂了三次水，把湿布换了七八回。凌晨那阵最险，撑过去了。"
+        ],
+        "effects": [
+          {
+            "heal": {
+              "who": "weakest",
+              "amount": 2
+            }
+          },
+          {
+            "cure": {
+              "who": "weakest",
+              "remove": "fever"
+            }
+          },
+          {
+            "morale": 4
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "守的人自己先垮了",
+        "text": [
+          "熬到后半夜，守的人靠着棚柱睡死过去，病人凉了一宿。"
+        ],
+        "effects": [
+          {
+            "morale": -2
+          },
+          {
+            "status": {
+              "who": "weakest",
+              "add": "sick"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-care-5",
+      "title": "把最后一点存粮煮成热汤",
+      "subtitle": "热的东西能把人拉回来",
+      "stamina": 2,
+      "skill": "forage",
+      "illust": "campfire",
+      "chance": 0.9,
+      "tag": "care",
+      "weight": 4,
+      "poolMin": 1,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "一人一碗，手都暖了",
+        "text": [
+          "汤很稀，但三个人捧着碗蹲在火边，谁也没提明天。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": -2
+            }
+          },
+          {
+            "morale": 4
+          },
+          {
+            "add": {
+              "stamina": 2
+            }
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "火太大，锅翻了",
+        "text": [
+          "一个没端稳，半锅汤倒进沙里。剩下的谁也不肯先喝。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": -2
+            }
+          },
+          {
+            "morale": -2
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-care-6",
+      "title": "把话摊开说一次",
+      "subtitle": "憋着比饿着更磨人",
+      "stamina": 1,
+      "skill": "",
+      "illust": "rift",
+      "chance": 0.85,
+      "tag": "care",
+      "weight": 4,
+      "poolMin": 3,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "吵完，反而松了",
+        "text": [
+          "有人先说了句「我怕」，然后就都说了。没解决什么，但没人再摔东西。"
+        ],
+        "effects": [
+          {
+            "morale": 6
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "越说越僵",
+        "text": [
+          "一句话接一句话，最后有人转身走到沙滩尽头，一整天没回来。"
+        ],
+        "effects": [
+          {
+            "morale": -4
+          },
+          {
+            "morale_one": {
+              "who": "random",
+              "value": -4,
+              "why": "争执"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-risk-1",
+      "title": "爬崖掏野蜂窝",
+      "subtitle": "蜜是能救命的热量和药",
+      "stamina": 4,
+      "skill": "climb",
+      "illust": "beast",
+      "chance": 0.52,
+      "tag": "risk",
+      "weight": 3,
+      "poolMin": 3,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "割下一整块蜜脾",
+        "text": [
+          "烟熏了半天，蜂群散开。蜜脾滴着稠金色的东西，够吃好几天。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 7,
+              "bandage": 1
+            }
+          },
+          {
+            "heal": {
+              "who": "assigned0",
+              "amount": 1
+            }
+          },
+          {
+            "morale": 4
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "被蜇得满脸是包",
+        "text": [
+          "烟没压住，蜂群炸开。滚下坡时怀里只攥着半块碎巢。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 2
+            }
+          },
+          {
+            "hurt": {
+              "who": "assigned0",
+              "amount": 3,
+              "reason": "蜂群蜇伤"
+            }
+          },
+          {
+            "status": {
+              "who": "assigned0",
+              "add": "poisoned"
+            }
+          },
+          {
+            "morale": -3
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-risk-2",
+      "title": "泅到外礁那边看看",
+      "subtitle": "退潮时露出来的那片，从没上去过",
+      "stamina": 4,
+      "skill": "swim",
+      "illust": "raft",
+      "chance": 0.55,
+      "tag": "risk",
+      "weight": 3,
+      "poolMin": 4,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "拖回一整箱没泡透的补给",
+        "text": [
+          "外礁背面卡着一只密封箱。撬开是压缩饼干和一卷绷带，包装还是干的。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 7,
+              "bandage": 2,
+              "water": 2
+            }
+          },
+          {
+            "morale": 5
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "浪把人拍在礁石上",
+        "text": [
+          "回程涨潮，一个浪横着砸过来，人撞在礁棱上，箱子也脱了手。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 1
+            }
+          },
+          {
+            "hurt": {
+              "who": "assigned0",
+              "amount": 4,
+              "reason": "撞上礁石"
+            }
+          },
+          {
+            "status": {
+              "who": "assigned0",
+              "add": "injury"
+            }
+          },
+          {
+            "morale": -3
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-risk-3",
+      "title": "钻进礁石下那个黑洞",
+      "subtitle": "里头可能有东西，也可能是别的什么东西的窝",
+      "stamina": 4,
+      "skill": "climb",
+      "illust": "arrival",
+      "chance": 0.5,
+      "tag": "risk",
+      "weight": 3,
+      "poolMin": 4,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "洞里堆着上一批人留下的东西",
+        "text": [
+          "干燥、避风，还有一只锈住的铁盒：刀、绳、半瓶药。像有人也在这儿撑过。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "vine": 3,
+              "bandage": 2,
+              "wood": 2
+            }
+          },
+          {
+            "flag": {
+              "shelter": true
+            }
+          },
+          {
+            "morale": 4
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "里头有活物",
+        "text": [
+          "摸进去两步，黑暗里响起一串急促的响动。退出时肩膀被划开一道。"
+        ],
+        "effects": [
+          {
+            "hurt": {
+              "who": "assigned0",
+              "amount": 3,
+              "reason": "洞中受袭"
+            }
+          },
+          {
+            "status": {
+              "who": "assigned0",
+              "add": "injury"
+            }
+          },
+          {
+            "morale": -3
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-risk-4",
+      "title": "徒手去石缝里摸鳗",
+      "subtitle": "那东西又肥又滑",
+      "stamina": 3,
+      "skill": "hunt",
+      "illust": "beast",
+      "chance": 0.5,
+      "tag": "risk",
+      "weight": 3,
+      "poolMin": 3,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "拖出一条手臂粗的",
+        "text": [
+          "被咬了两口，但那条鳗够三个人吃一整天，油水足得发亮。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 8
+            }
+          },
+          {
+            "morale": 3
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "手被死死咬住",
+        "text": [
+          "指节见了骨，鳗却挣断了往深处钻。血在海水里散成一片淡红。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 1
+            }
+          },
+          {
+            "hurt": {
+              "who": "assigned0",
+              "amount": 3,
+              "reason": "鳗鱼咬伤"
+            }
+          },
+          {
+            "status": {
+              "who": "assigned0",
+              "add": "injury"
+            }
+          },
+          {
+            "chance": {
+              "p": 0.4,
+              "effects": [
+                {
+                  "status": {
+                    "who": "assigned0",
+                    "add": "poisoned"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-risk-5",
+      "title": "试吃那种没见过的红果",
+      "subtitle": "鸟在吃它，应该……大概没事",
+      "stamina": 2,
+      "skill": "forage",
+      "illust": "forest",
+      "chance": 0.5,
+      "tag": "risk",
+      "weight": 3,
+      "poolMin": 2,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "甜得惊人，还没事",
+        "text": [
+          "一小口，再一小口。竟然是甜的，一整串都摘了下来。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "food": 6
+            }
+          },
+          {
+            "morale": 3
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "半个时辰后全吐了",
+        "text": [
+          "先是发晕，然后胃里翻。有人抖了一整夜，第二天还站不稳。"
+        ],
+        "effects": [
+          {
+            "status": {
+              "who": "assigned0",
+              "add": "poisoned"
+            }
+          },
+          {
+            "hurt": {
+              "who": "assigned0",
+              "amount": 2,
+              "reason": "毒果"
+            }
+          },
+          {
+            "morale": -3
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-risk-6",
+      "title": "顶着暴雨去抢收晾着的东西",
+      "subtitle": "再等一刻就全泡汤了",
+      "stamina": 4,
+      "skill": "haul",
+      "illust": "storm",
+      "chance": 0.55,
+      "tag": "risk",
+      "weight": 3,
+      "poolMin": 4,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "东西抢回来了，人也没事",
+        "text": [
+          "雨横着扫，三个人连拖带抱把木料和粮袋全塞进棚。淋透了，但什么都没丢。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "wood": 2,
+              "food": 2,
+              "vine": 1
+            }
+          },
+          {
+            "morale": 3
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "抢回来了，人冻得发抖",
+        "text": [
+          "东西是保住了，可当晚就有人开始咳，火堆添到天亮也没暖过来。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "wood": 1,
+              "food": 1
+            }
+          },
+          {
+            "status": {
+              "who": "assigned0",
+              "add": "sick"
+            }
+          },
+          {
+            "hurt": {
+              "who": "assigned0",
+              "amount": 1,
+              "reason": "淋雨"
+            }
+          },
+          {
+            "morale": -2
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-build-1",
+      "title": "给棚屋再压一层船板",
+      "subtitle": "风一年比一年横",
+      "stamina": 3,
+      "skill": "build",
+      "illust": "shelter",
+      "chance": 0.78,
+      "tag": "build",
+      "weight": 4,
+      "poolMin": 2,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "棚顶压死了，风掀不动",
+        "text": [
+          "两层板错着叠，四角用藤压进沙里。夜里听风声，第一次觉得远。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "wood": -2
+            }
+          },
+          {
+            "flag": {
+              "shelter": true
+            }
+          },
+          {
+            "morale": 4
+          },
+          {
+            "add": {
+              "stamina": 2
+            }
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "板子不够，只补了半边",
+        "text": [
+          "压到一半料就用完了，另外半边照旧啪啪响了一夜。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "wood": -1
+            }
+          },
+          {
+            "morale": -1
+          }
+        ]
+      },
+      "lock": {
+        "wood": 2
+      },
+      "lockText": "需要 2 份木材"
+    },
+    {
+      "id": "g-build-2",
+      "title": "搭个晾晒架把鱼和湿布架起来",
+      "subtitle": "东西一潮就全完了",
+      "stamina": 2,
+      "skill": "build",
+      "illust": "campfire",
+      "chance": 0.8,
+      "tag": "build",
+      "weight": 4,
+      "poolMin": 2,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "架起来了，营地像个样子",
+        "text": [
+          "四根叉木一横杆，鱼剖开挂上去，湿布搭在背风面。火边终于不那么乱。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "wood": 1,
+              "food": 2
+            }
+          },
+          {
+            "morale": 3
+          },
+          {
+            "flag": {
+              "shelter": true
+            }
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "架子塌了",
+        "text": [
+          "绑得不牢，挂上东西就歪，鱼掉进沙里全得重洗。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "wood": 1
+            }
+          },
+          {
+            "morale": -1
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-build-3",
+      "title": "绕着营地挖一圈排水沟",
+      "subtitle": "下一场雨就见分晓",
+      "stamina": 3,
+      "skill": "haul",
+      "illust": "storm",
+      "chance": 0.74,
+      "tag": "build",
+      "weight": 4,
+      "poolMin": 3,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "水顺着沟走了",
+        "text": [
+          "挖到没过脚踝，引向低处的石缝。后来那场大雨，棚里居然是干的。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "wood": -1
+            }
+          },
+          {
+            "morale": 3
+          },
+          {
+            "add": {
+              "stamina": 1
+            }
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "挖到石头，白费力气",
+        "text": [
+          "底下整片是岩盘，刨了半天只出一道浅槽，该进的水照样进。"
+        ],
+        "effects": [
+          {
+            "morale": -2
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-build-4",
+      "title": "垒个石灶，把火围起来",
+      "subtitle": "火稳了，饭和人才稳",
+      "stamina": 3,
+      "skill": "build",
+      "illust": "campfire",
+      "chance": 0.76,
+      "tag": "build",
+      "weight": 4,
+      "poolMin": 1,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "火不再被风扯得到处跑",
+        "text": [
+          "三面石头挡风，上头架一块平石。煮东西快了，柴也省了。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "wood": 1
+            }
+          },
+          {
+            "morale": 3
+          },
+          {
+            "add": {
+              "food": 2
+            }
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "烟倒灌，熏了一棚",
+        "text": [
+          "风口没算对，烟全压回棚里，呛得三个人眼泪直流。"
+        ],
+        "effects": [
+          {
+            "morale": -2
+          },
+          {
+            "status": {
+              "who": "random",
+              "add": "sick"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-build-5",
+      "title": "把零散藤头都编成整绳",
+      "subtitle": "到用的时候才发现没一根够长",
+      "stamina": 2,
+      "skill": "build",
+      "illust": "crate",
+      "chance": 0.85,
+      "tag": "build",
+      "weight": 4,
+      "poolMin": 1,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "盘了三大圈长绳",
+        "text": [
+          "短头接短头，编成能捆筏子的长度。一圈圈盘好挂在棚柱上。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "vine": 3
+            }
+          },
+          {
+            "morale": 2
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "接扣没打牢",
+        "text": [
+          "编是编了，一使劲就从接扣处脱开，只能拆了重来。"
+        ],
+        "effects": [
+          {
+            "add": {
+              "vine": 1
+            }
+          },
+          {
+            "morale": -1
+          }
+        ]
+      }
+    },
+    {
+      "id": "g-stay",
+      "title": "把退路拆了，就留在这",
+      "subtitle": "不点火，不推筏。三个人，够了",
+      "stamina": 2,
+      "skill": "build",
+      "illust": "shelter",
+      "chance": 1.0,
+      "tag": "stay",
+      "weight": 9,
+      "poolMin": 8,
+      "poolMax": 12,
+      "ok": {
+        "verdict": "success",
+        "headline": "没人反对。三个人开始给棚屋打地基",
+        "text": [
+          "队长把那块镜面从架子上取下来，扣在沙里。「不等船了。」没人接话，但也没人去拦。\n\n那天下午，三个人第一次不是为「离开」而干活：清出一块平地，把棚屋往里挪，垒起能挡一整个雨季的石墙。海还在那儿，只是不再是要跨过去的东西了。"
+        ],
+        "effects": [
+          {
+            "flag": {
+              "stay_forever": true
+            }
+          },
+          {
+            "flag": {
+              "shelter": true
+            }
+          },
+          {
+            "morale": 8
+          },
+          {
+            "add": {
+              "food": 3,
+              "water": 3,
+              "wood": 2
+            }
+          },
+          {
+            "note": "你们决定不走了 —— 这座岛从「困住你们的地方」变成了「家」"
+          }
+        ]
+      },
+      "bad": {
+        "verdict": "mixed",
+        "headline": "犹豫了一整天，最后还是拆了",
+        "text": [
+          "话说到一半又停了。可天黑时谁也没再去碰那堆反光片。第二天清早，棚屋的地基已经清出一块。"
+        ],
+        "effects": [
+          {
+            "flag": {
+              "stay_forever": true
+            }
+          },
+          {
+            "flag": {
+              "shelter": true
+            }
+          },
+          {
+            "morale": 6
+          },
+          {
+            "add": {
+              "food": 2,
+              "water": 2
+            }
+          },
+          {
+            "note": "你们决定不走了 —— 这座岛从「困住你们的地方」变成了「家」"
+          }
+        ]
+      }
     }
   ],
   "events": [
@@ -3186,6 +5253,905 @@
       "tone": "good",
       "verdict": "success",
       "headline": "守夜捡到一条鱼"
+    },
+    {
+      "id": "d_flotsam",
+      "title": "一箱没拆封的罐头",
+      "weight": 14,
+      "illust": "crate",
+      "minDay": 1,
+      "maxDay": 12,
+      "night": false,
+      "text": "退潮后沙面上卡着一只铝箱，封条完好。撬开是十二听罐头，标签被泡糊了，里头还没胀。",
+      "effects": [
+        {
+          "add": {
+            "food": 6,
+            "water": 2
+          }
+        },
+        {
+          "morale": 4
+        }
+      ],
+      "tone": "good",
+      "verdict": "success",
+      "headline": "一顿谁都没敢多吃的饱饭"
+    },
+    {
+      "id": "d_turtle",
+      "title": "搁浅的海龟",
+      "weight": 10,
+      "illust": "beast",
+      "minDay": 2,
+      "maxDay": 12,
+      "night": false,
+      "text": "一只绿海龟被浪推上沙滩，翻不过身。三个人围着看了很久。",
+      "effects": [
+        {
+          "add": {
+            "food": 7
+          }
+        },
+        {
+          "morale": 2
+        },
+        {
+          "chance": {
+            "p": 0.3,
+            "effects": [
+              {
+                "status": {
+                  "who": "random",
+                  "add": "sick"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "tone": "good",
+      "verdict": "success",
+      "headline": "够吃两天的肉"
+    },
+    {
+      "id": "d_rain",
+      "title": "一阵没有风的透雨",
+      "weight": 16,
+      "illust": "storm",
+      "minDay": 2,
+      "maxDay": 12,
+      "night": false,
+      "text": "雨直直落下来，不打旋。所有能盛水的东西都摆出去了，人仰着脸张嘴。",
+      "effects": [
+        {
+          "add": {
+            "water": 7
+          }
+        },
+        {
+          "morale": 3
+        },
+        {
+          "cure": {
+            "who": "weakest",
+            "remove": "heatstroke"
+          }
+        }
+      ],
+      "tone": "good",
+      "verdict": "success",
+      "headline": "水满了，人也缓过来了"
+    },
+    {
+      "id": "d_bamboo",
+      "title": "一片成材的竹丛",
+      "weight": 12,
+      "illust": "forest",
+      "minDay": 3,
+      "maxDay": 12,
+      "night": false,
+      "text": "往岛腹地多走了半小时，撞见一整片竹子。轻、直、能剖，比湿木好用太多。",
+      "effects": [
+        {
+          "add": {
+            "wood": 4,
+            "vine": 2
+          }
+        },
+        {
+          "morale": 2
+        }
+      ],
+      "tone": "good",
+      "verdict": "success",
+      "headline": "材料自己送上门"
+    },
+    {
+      "id": "d_message",
+      "title": "漂来的漂流瓶",
+      "weight": 9,
+      "illust": "crate",
+      "minDay": 3,
+      "maxDay": 12,
+      "night": false,
+      "text": "瓶里卷着一张湿透的纸，字大半糊了，只认得出「……东北方向有航线」。",
+      "effects": [
+        {
+          "morale": 5
+        },
+        {
+          "note": "有人说这算个念想，也有人说这什么都算不上"
+        }
+      ],
+      "tone": "good",
+      "verdict": "success",
+      "headline": "一点点方向感"
+    },
+    {
+      "id": "d_medic",
+      "title": "残骸里的急救包",
+      "weight": 10,
+      "illust": "wound",
+      "minDay": 2,
+      "maxDay": 12,
+      "night": false,
+      "text": "碎船板下压着一只褪色红包的急救包，绷带和药膏居然还是干的。",
+      "effects": [
+        {
+          "add": {
+            "bandage": 3
+          }
+        },
+        {
+          "treat_worst": true
+        },
+        {
+          "morale": 2
+        }
+      ],
+      "tone": "good",
+      "verdict": "success",
+      "headline": "伤病有救了"
+    },
+    {
+      "id": "d_calm",
+      "title": "难得一整天没风",
+      "weight": 12,
+      "illust": "arrival",
+      "minDay": 1,
+      "maxDay": 12,
+      "night": false,
+      "text": "海平得像块板子。三个人什么也没干，在沙滩上坐了半天，谁也没提船。",
+      "effects": [
+        {
+          "morale": 5
+        },
+        {
+          "add": {
+            "stamina": 3
+          }
+        }
+      ],
+      "tone": "good",
+      "verdict": "success",
+      "headline": "绷了太久的弦松了一下"
+    },
+    {
+      "id": "d_nest",
+      "title": "一窝没人要的蛋",
+      "weight": 11,
+      "illust": "beast",
+      "minDay": 2,
+      "maxDay": 10,
+      "night": false,
+      "text": "草丛深处一窝温热的蛋，母鸟不见了。捧回去时还烫手。",
+      "effects": [
+        {
+          "add": {
+            "food": 4
+          }
+        },
+        {
+          "morale": 1
+        }
+      ],
+      "tone": "good",
+      "verdict": "success",
+      "headline": "白捡了一顿"
+    },
+    {
+      "id": "d_spring2",
+      "title": "石缝里冒出的新泉",
+      "weight": 10,
+      "illust": "pool",
+      "minDay": 4,
+      "maxDay": 12,
+      "night": false,
+      "text": "前几天还没有的一道细流，从石缝里渗出来，凉得扎牙。",
+      "effects": [
+        {
+          "add": {
+            "water": 6
+          }
+        },
+        {
+          "cure": {
+            "who": "weakest",
+            "remove": "sick"
+          }
+        }
+      ],
+      "tone": "good",
+      "verdict": "success",
+      "headline": "水的问题松了一天"
+    },
+    {
+      "id": "d_heat",
+      "title": "正午的日头把人晒晕了",
+      "weight": 14,
+      "illust": "arrival",
+      "minDay": 2,
+      "maxDay": 12,
+      "night": false,
+      "text": "没躲处，干到一半有人直挺挺跪下去，嘴唇起皮，半天认不出人。",
+      "effects": [
+        {
+          "hurt": {
+            "who": "random",
+            "amount": 2,
+            "reason": "日晒"
+          }
+        },
+        {
+          "status": {
+            "who": "random",
+            "add": "heatstroke"
+          }
+        },
+        {
+          "morale": -3
+        }
+      ],
+      "tone": "bad",
+      "verdict": "fail",
+      "headline": "有人中暑了"
+    },
+    {
+      "id": "d_cut",
+      "title": "踩碎一片锋利的贝壳",
+      "weight": 13,
+      "illust": "wound",
+      "minDay": 1,
+      "maxDay": 12,
+      "night": false,
+      "text": "光脚踩下去，脚底一道深口子，血立刻洇进沙里。",
+      "effects": [
+        {
+          "hurt": {
+            "who": "random",
+            "amount": 2,
+            "reason": "贝壳割伤"
+          }
+        },
+        {
+          "status": {
+            "who": "random",
+            "add": "injury"
+          }
+        },
+        {
+          "morale": -2
+        }
+      ],
+      "tone": "bad",
+      "verdict": "fail",
+      "headline": "伤口得赶紧处理"
+    },
+    {
+      "id": "d_rats",
+      "title": "粮袋底下被啃穿了",
+      "weight": 12,
+      "illust": "crate",
+      "minDay": 2,
+      "maxDay": 12,
+      "night": false,
+      "text": "挪袋子时才发现底下一圈牙印，碎屑撒了一地。",
+      "effects": [
+        {
+          "add": {
+            "food": -3
+          }
+        },
+        {
+          "morale": -2
+        }
+      ],
+      "tone": "bad",
+      "verdict": "fail",
+      "headline": "口粮又少一截"
+    },
+    {
+      "id": "d_gull_raid",
+      "title": "海鸟俯冲抢了晾着的鱼",
+      "weight": 11,
+      "illust": "beast",
+      "minDay": 2,
+      "maxDay": 12,
+      "night": false,
+      "text": "一整群鸥突然压下来，等挥着手赶开，架上只剩几副骨架。",
+      "effects": [
+        {
+          "add": {
+            "food": -2
+          }
+        },
+        {
+          "morale": -2
+        }
+      ],
+      "tone": "bad",
+      "verdict": "fail",
+      "headline": "到嘴的没了"
+    },
+    {
+      "id": "d_argue",
+      "title": "为一根绳子吵到动手",
+      "weight": 12,
+      "illust": "rift",
+      "minDay": 3,
+      "maxDay": 12,
+      "night": false,
+      "text": "谁该用那捆长绳，两句不合就推搡起来。绳子被扯断，人也被拉开。",
+      "effects": [
+        {
+          "add": {
+            "vine": -2
+          }
+        },
+        {
+          "morale": -5
+        },
+        {
+          "morale_one": {
+            "who": "random",
+            "value": -4,
+            "why": "动手"
+          }
+        }
+      ],
+      "tone": "bad",
+      "verdict": "fail",
+      "headline": "绳断了，话也重了"
+    },
+    {
+      "id": "d_mold",
+      "title": "存粮长了一层白毛",
+      "weight": 10,
+      "illust": "forest",
+      "minDay": 4,
+      "maxDay": 12,
+      "night": false,
+      "text": "潮气到底还是钻进了袋子。能挑出来的没剩多少。",
+      "effects": [
+        {
+          "add": {
+            "food": -3
+          }
+        },
+        {
+          "chance": {
+            "p": 0.4,
+            "effects": [
+              {
+                "status": {
+                  "who": "random",
+                  "add": "sick"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "tone": "bad",
+      "verdict": "fail",
+      "headline": "又得勒紧一天"
+    },
+    {
+      "id": "d_slip",
+      "title": "抬木头时坡太陡",
+      "weight": 12,
+      "illust": "wound",
+      "minDay": 2,
+      "maxDay": 12,
+      "night": false,
+      "text": "湿坡上一个人脚下一滑，横木压着小腿滚了下去。当时还能走，夜里就肿了。",
+      "effects": [
+        {
+          "hurt": {
+            "who": "random",
+            "amount": 3,
+            "reason": "滚木压伤"
+          }
+        },
+        {
+          "status": {
+            "who": "random",
+            "add": "injury"
+          }
+        },
+        {
+          "morale": -2
+        }
+      ],
+      "tone": "bad",
+      "verdict": "fail",
+      "headline": "少了个能干重活的"
+    },
+    {
+      "id": "d_jelly",
+      "title": "浅水里漂着一片水母",
+      "weight": 10,
+      "illust": "beast",
+      "minDay": 3,
+      "maxDay": 12,
+      "night": false,
+      "text": "透明得几乎看不见。等腿上一阵灼痛，已经迟了。",
+      "effects": [
+        {
+          "hurt": {
+            "who": "random",
+            "amount": 2,
+            "reason": "水母蜇伤"
+          }
+        },
+        {
+          "status": {
+            "who": "random",
+            "add": "poisoned"
+          }
+        },
+        {
+          "morale": -2
+        }
+      ],
+      "tone": "bad",
+      "verdict": "fail",
+      "headline": "蜇伤又烧又麻"
+    },
+    {
+      "id": "d_homesick",
+      "title": "有人对着海坐了一整天",
+      "weight": 11,
+      "illust": "rift",
+      "minDay": 4,
+      "maxDay": 12,
+      "night": false,
+      "text": "不干活，不说话，就那么看着海平线。叫他也只应一声。",
+      "effects": [
+        {
+          "morale_one": {
+            "who": "random",
+            "value": -8,
+            "why": "想家"
+          }
+        },
+        {
+          "morale": -2
+        }
+      ],
+      "tone": "bad",
+      "verdict": "fail",
+      "headline": "队伍里少了一股劲"
+    },
+    {
+      "id": "d_wind",
+      "title": "一阵横风掀翻了摊开的东西",
+      "weight": 12,
+      "illust": "storm",
+      "minDay": 3,
+      "maxDay": 12,
+      "night": false,
+      "text": "刚摆好的木料、湿布、接水的叶子被卷得满滩都是。",
+      "effects": [
+        {
+          "add": {
+            "wood": -2,
+            "vine": -1
+          }
+        },
+        {
+          "morale": -2
+        }
+      ],
+      "tone": "bad",
+      "verdict": "fail",
+      "headline": "白忙一场"
+    },
+    {
+      "id": "d_badwater",
+      "title": "有人喝了不该喝的那潭水",
+      "weight": 9,
+      "illust": "pool",
+      "minDay": 3,
+      "maxDay": 12,
+      "night": false,
+      "text": "渴急了解了一时之需，半个时辰后抱着肚子蹲下去。",
+      "effects": [
+        {
+          "status": {
+            "who": "random",
+            "add": "sick"
+          }
+        },
+        {
+          "status": {
+            "who": "random",
+            "add": "poisoned"
+          }
+        },
+        {
+          "morale": -2
+        }
+      ],
+      "tone": "bad",
+      "verdict": "fail",
+      "headline": "病从口入"
+    },
+    {
+      "id": "d_crabswarm",
+      "title": "螃蟹爬进了棚屋",
+      "weight": 9,
+      "illust": "beast",
+      "minDay": 4,
+      "maxDay": 12,
+      "night": false,
+      "text": "半夜听见的窸窣不是老鼠。天亮时棚里一地钳子，粮袋被夹开。",
+      "effects": [
+        {
+          "add": {
+            "food": -2
+          }
+        },
+        {
+          "chance": {
+            "p": 0.4,
+            "effects": [
+              {
+                "hurt": {
+                  "who": "random",
+                  "amount": 1,
+                  "reason": "蟹钳"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "morale": -1
+        }
+      ],
+      "tone": "mixed",
+      "verdict": "fail",
+      "headline": "一地不速之客"
+    },
+    {
+      "id": "d_storm_pass",
+      "title": "风暴绕过去了",
+      "weight": 10,
+      "illust": "storm",
+      "minDay": 6,
+      "maxDay": 12,
+      "night": false,
+      "text": "云墙在几海里外拐了个弯。雨没落下来，风倒是抽了半天。所有人都盯着那道弯看。",
+      "effects": [
+        {
+          "morale": 4
+        },
+        {
+          "add": {
+            "water": 2
+          }
+        }
+      ],
+      "tone": "good",
+      "verdict": "success",
+      "headline": "今天不算最坏的一天"
+    },
+    {
+      "id": "d_old_camp",
+      "title": "林子里有旧营地的痕迹",
+      "weight": 9,
+      "illust": "campfire",
+      "minDay": 5,
+      "maxDay": 12,
+      "night": false,
+      "text": "塌了一半的石灶、锈钉、一小堆贝壳。有人在这儿待过，而且离开了——或者没有。",
+      "effects": [
+        {
+          "add": {
+            "wood": 2,
+            "bandage": 1
+          }
+        },
+        {
+          "morale": -1
+        },
+        {
+          "note": "没人问那个「或者没有」"
+        }
+      ],
+      "tone": "mixed",
+      "verdict": "fail",
+      "headline": "别人的十二天"
+    },
+    {
+      "id": "n_fire_low",
+      "title": "火堆快灭了",
+      "weight": 14,
+      "illust": "campfire",
+      "minDay": 2,
+      "maxDay": 12,
+      "night": true,
+      "text": "后半夜柴不够，火缩成一点红。守夜的人把最后几根添进去，一直没敢合眼。",
+      "effects": [
+        {
+          "morale": -2
+        },
+        {
+          "add": {
+            "stamina": -1
+          }
+        },
+        {
+          "chance": {
+            "p": 0.35,
+            "effects": [
+              {
+                "status": {
+                  "who": "random",
+                  "add": "sick"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "tone": "bad",
+      "verdict": "fail",
+      "headline": "冷了一夜"
+    },
+    {
+      "id": "n_footsteps",
+      "title": "沙滩上有别的脚印",
+      "weight": 12,
+      "illust": "arrival",
+      "minDay": 3,
+      "maxDay": 12,
+      "night": true,
+      "text": "清早发现一串不属于任何人的脚印，从水边来，又回到水边去。",
+      "effects": [
+        {
+          "morale": -3
+        },
+        {
+          "morale_one": {
+            "who": "random",
+            "value": -3,
+            "why": "疑神疑鬼"
+          }
+        }
+      ],
+      "tone": "bad",
+      "verdict": "fail",
+      "headline": "岛上好像不止你们"
+    },
+    {
+      "id": "n_laugh",
+      "title": "有人梦里笑出了声",
+      "weight": 10,
+      "illust": "rift",
+      "minDay": 3,
+      "maxDay": 12,
+      "night": true,
+      "text": "笑得很轻，接着又没了。第二天谁都不承认。",
+      "effects": [
+        {
+          "morale": 2
+        },
+        {
+          "morale_one": {
+            "who": "random",
+            "value": -2,
+            "why": ""
+          }
+        }
+      ],
+      "tone": "neutral",
+      "verdict": "mixed",
+      "headline": "说不清是好是坏"
+    },
+    {
+      "id": "n_moon",
+      "title": "云开了一道缝，月亮很亮",
+      "weight": 13,
+      "illust": "arrival",
+      "minDay": 1,
+      "maxDay": 12,
+      "night": true,
+      "text": "整片滩被照成灰白。有人爬起来看了很久，回去睡得比哪天都沉。",
+      "effects": [
+        {
+          "morale": 4
+        },
+        {
+          "add": {
+            "stamina": 2
+          }
+        }
+      ],
+      "tone": "good",
+      "verdict": "success",
+      "headline": "难得睡了个整觉"
+    },
+    {
+      "id": "n_shellfish",
+      "title": "涨潮送上来一堆贝",
+      "weight": 11,
+      "illust": "beast",
+      "minDay": 2,
+      "maxDay": 12,
+      "night": true,
+      "text": "值夜的人听见哗啦一声，拿火把一照，浅水里全是。",
+      "effects": [
+        {
+          "add": {
+            "food": 4
+          }
+        },
+        {
+          "morale": 2
+        }
+      ],
+      "tone": "good",
+      "verdict": "success",
+      "headline": "夜里加了一餐"
+    },
+    {
+      "id": "n_cough",
+      "title": "咳声一整夜没停",
+      "weight": 12,
+      "illust": "wound",
+      "minDay": 4,
+      "maxDay": 12,
+      "night": true,
+      "text": "棚里此起彼伏，谁也没睡成。天亮时地上多了几口带血的痰。",
+      "effects": [
+        {
+          "status": {
+            "who": "random",
+            "add": "sick"
+          }
+        },
+        {
+          "morale": -3
+        },
+        {
+          "add": {
+            "stamina": -2
+          }
+        }
+      ],
+      "tone": "bad",
+      "verdict": "fail",
+      "headline": "病在传"
+    },
+    {
+      "id": "n_repair",
+      "title": "守夜的人顺手把松掉的绳都勒了一遍",
+      "weight": 10,
+      "illust": "shelter",
+      "minDay": 3,
+      "maxDay": 12,
+      "night": true,
+      "text": "反正睡不着，摸黑把棚顶和料堆都检查了一遍，还压紧了两处。",
+      "effects": [
+        {
+          "flag": {
+            "shelter": true
+          }
+        },
+        {
+          "morale": 2
+        },
+        {
+          "add": {
+            "vine": 1
+          }
+        }
+      ],
+      "tone": "good",
+      "verdict": "success",
+      "headline": "一夜没白熬"
+    },
+    {
+      "id": "n_thief_in",
+      "title": "有人半夜翻过粮袋，没拿",
+      "weight": 10,
+      "illust": "crate",
+      "minDay": 5,
+      "maxDay": 12,
+      "night": true,
+      "text": "守夜的看见一个影子蹲在袋子前，站了会儿，又空着手回去了。谁也没点破。",
+      "effects": [
+        {
+          "morale": -3
+        },
+        {
+          "morale_one": {
+            "who": "random",
+            "value": -5,
+            "why": "没说出口"
+          }
+        }
+      ],
+      "tone": "bad",
+      "verdict": "fail",
+      "headline": "比偷了更让人难受"
+    },
+    {
+      "id": "n_star",
+      "title": "三个人一起看了会儿星星",
+      "weight": 9,
+      "illust": "campfire",
+      "minDay": 2,
+      "maxDay": 12,
+      "night": true,
+      "text": "没人提船，也没提风暴。就那么仰着，直到有一颗慢慢划过去。",
+      "effects": [
+        {
+          "morale": 5
+        }
+      ],
+      "tone": "good",
+      "verdict": "success",
+      "headline": "很久没这样了"
+    },
+    {
+      "id": "n_leak",
+      "title": "棚顶漏了一夜",
+      "weight": 12,
+      "illust": "storm",
+      "minDay": 4,
+      "maxDay": 12,
+      "night": true,
+      "text": "没下雨也漏——是露水顺着缝滴。挪了三次位置，最后挤在一块干地方到天亮。",
+      "effects": [
+        {
+          "add": {
+            "stamina": -2
+          }
+        },
+        {
+          "morale": -2
+        },
+        {
+          "chance": {
+            "p": 0.3,
+            "effects": [
+              {
+                "status": {
+                  "who": "random",
+                  "add": "sick"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "tone": "bad",
+      "verdict": "fail",
+      "headline": "又是一夜没睡"
     }
   ],
   "endings": {
@@ -3194,65 +6160,104 @@
       "subtitle": "巡逻船沿着那道光找了过来",
       "illust": "signal",
       "tier": "good",
-      "body": "风暴过后的第二天清晨，一艘船的影子出现在海平线上。它没有走直线，而是沿着那道光的反方向一路找过来。\n\n上船之前，{survivors} 三个人站在沙滩上回头看了一眼这座岛。它看起来很小，小得像一块随手就能扔掉的石头。\n\n后来有人问你们那十二天是怎么过的。{captain} 想了很久，说：「每天都在选，选错了就少一个人。」"
+      "body": "风暴过后的第二天清晨，一艘船的影子出现在海平线上。它没有走直线，而是沿着那道光的反方向一路找过来。\n\n上船之前，{survivors} 三个人站在沙滩上回头看了一眼这座岛。它看起来很小，小得像一块随手就能扔掉的石头。\n\n后来有人问你们那十二天是怎么过的。{captain} 想了很久，说：「每天都在选，选错了就少一个人。」",
+      "desc": "求救信号被巡逻船看见，三个人一起上了船。",
+      "secret": false
     },
     "raft_escape": {
       "title": "筏子撑住了",
       "subtitle": "三个人，一片海，没有回头路",
       "illust": "raft",
       "tier": "good",
-      "body": "筏子冲过第一道浪的时候，所有人都以为它要散。它没有。\n\n第二天下午，{survivors} 在筏上看到了一条船的航迹。他们把手举起来，举了很久，胳膊酸得发抖也不敢放下去。\n\n三天后他们被捞了上来。{captain} 是最后一个上船的，他回头看了一眼那只已经只剩骨架的木筏。"
+      "body": "筏子冲过第一道浪的时候，所有人都以为它要散。它没有。\n\n第二天下午，{survivors} 在筏上看到了一条船的航迹。他们把手举起来，举了很久，胳膊酸得发抖也不敢放下去。\n\n三天后他们被捞了上来。{captain} 是最后一个上船的，他回头看了一眼那只已经只剩骨架的木筏。",
+      "desc": "自制木筏扛住了第一道浪，三个人划到航线上获救。",
+      "secret": false
     },
     "signal_lost": {
       "title": "功亏一篑",
       "subtitle": "装置没能在风暴里撑住",
       "illust": "signal",
       "tier": "regret",
-      "body": "架子撑到了最后一天，镜面没有。风把整个装置从高地上掀下去的时候，没有人上去拦——拦也拦不住。\n\n风暴过去之后，{survivors} 在高地下面找到了那几片碎镜。有人蹲下去捡，捡起来又扔了。\n\n但这十二天不是白过的。你们把能做的都做到了，只是差那么一点点。"
+      "body": "架子撑到了最后一天，镜面没有。风把整个装置从高地上掀下去的时候，没有人上去拦——拦也拦不住。\n\n风暴过去之后，{survivors} 在高地下面找到了那几片碎镜。有人蹲下去捡，捡起来又扔了。\n\n但这十二天不是白过的。你们把能做的都做到了，只是差那么一点点。",
+      "desc": "装置在风暴里垮了，离被看见只差一点。",
+      "secret": false
     },
     "raft_lost": {
       "title": "筏子散了",
       "subtitle": "离岸三百米，木头开始分开",
       "illust": "raft",
       "tier": "regret",
-      "body": "筏子出了浅水区就开始进水。先是藤松了，然后是横木，最后整只筏子像被拆开一样散在水里。\n\n{survivors} 抓着同一根木头漂了半夜，天亮时被浪推回了岛的另一侧。\n\n你们躺在沙滩上，看着那些漂走的木头，谁都没有哭。只是从那天起，没有人再提起「走」这个字。"
+      "body": "筏子出了浅水区就开始进水。先是藤松了，然后是横木，最后整只筏子像被拆开一样散在水里。\n\n{survivors} 抓着同一根木头漂了半夜，天亮时被浪推回了岛的另一侧。\n\n你们躺在沙滩上，看着那些漂走的木头，谁都没有哭。只是从那天起，没有人再提起「走」这个字。",
+      "desc": "木筏离岸不远就散了架，谁也没能走成。",
+      "secret": false
     },
     "split": {
       "title": "各自散去",
       "subtitle": "没有吵架，只是某天早上少了一个人",
       "illust": "rift",
       "tier": "regret",
-      "body": "{dead} 在一个没有风的早上走了。带走了半壶水、一卷绷带，还有一句没说完的话。\n\n剩下的人找了一整天，在岛的背面找到了脚印，通向雨林深处。没有人提议去追。\n\n队伍还在，但已经不是一个队伍了。{survivors} 守着棚屋，一直守到最后一天。"
+      "body": "{dead} 在一个没有风的早上走了。带走了半壶水、一卷绷带，还有一句没说完的话。\n\n剩下的人找了一整天，在岛的背面找到了脚印，通向雨林深处。没有人提议去追。\n\n队伍还在，但已经不是一个队伍了。{survivors} 守着棚屋，一直守到最后一天。",
+      "desc": "有人在一个没有风的早上离开，队伍再没凑齐。",
+      "secret": false
     },
     "dehydration": {
       "title": "最后一口水",
       "subtitle": "喉咙干得说不出话",
       "illust": "pool",
       "tier": "bad",
-      "body": "水在第十二天之前就喝完了。最后一天，有人舔石头上残留的湿气，有人把嘴巴贴在湿沙上。\n\n{dead} 是最先不动的那个。其余的人守着他，守到自己也不动了。\n\n这座岛上不缺雨。缺的是把雨接住的力气。"
+      "body": "水在第十二天之前就喝完了。最后一天，有人舔石头上残留的湿气，有人把嘴巴贴在湿沙上。\n\n{dead} 是最先不动的那个。其余的人守着他，守到自己也不动了。\n\n这座岛上不缺雨。缺的是把雨接住的力气。",
+      "desc": "水先喝完了，人一个接一个停下。",
+      "secret": false
     },
     "starvation": {
       "title": "火堆灭了",
       "subtitle": "最后一点力气用来添柴，然后就没有了",
       "illust": "campfire",
       "tier": "bad",
-      "body": "先是走不动，然后是站不起来，最后连说话都省了。\n\n{dead} 把最后半块饼干分成三份，谁也不肯多拿一份。那块饼干在手里放了很久，最后谁都没吃。\n\n火堆在某个夜里灭了。第二天没有太阳。"
+      "body": "先是走不动，然后是站不起来，最后连说话都省了。\n\n{dead} 把最后半块饼干分成三份，谁也不肯多拿一份。那块饼干在手里放了很久，最后谁都没吃。\n\n火堆在某个夜里灭了。第二天没有太阳。",
+      "desc": "最后一点力气用来添柴，火堆还是灭了。",
+      "secret": false
     },
     "injury_death": {
       "title": "伤口没有好",
       "subtitle": "没有绷带，没有干净的水，也没有下一次",
       "illust": "wound",
       "tier": "bad",
-      "body": "伤口开始发黑的时候，所有人都知道来不及了。\n\n有人在最后那晚一直握着他的手，说了很多话。大部分是废话，但没有人在意是不是废话。\n\n{dead} 在天亮之前没了呼吸。剩下的人没有力气再挖一个坑。"
+      "body": "伤口开始发黑的时候，所有人都知道来不及了。\n\n有人在最后那晚一直握着他的手，说了很多话。大部分是废话，但没有人在意是不是废话。\n\n{dead} 在天亮之前没了呼吸。剩下的人没有力气再挖一个坑。",
+      "desc": "伤口发了黑，没有绷带，也没有下一次。",
+      "secret": false
     },
     "all_dead": {
       "title": "无人幸存",
       "subtitle": "岛上重新只剩下风和浪",
       "illust": "storm",
       "tier": "bad",
-      "body": "最后一个人是在沙滩上停下来的。他面朝海，像是想再看一眼。\n\n棚屋还在，架子还在，木筏还在。没有人再来用它们。\n\n很多年以后，如果有一艘船路过这座岛，会看到三堆石头，和一道用碎镜拼成的、再也不会亮的光。"
+      "body": "最后一个人是在沙滩上停下来的。他面朝海，像是想再看一眼。\n\n棚屋还在，架子还在，木筏还在。没有人再来用它们。\n\n很多年以后，如果有一艘船路过这座岛，会看到三堆石头，和一道用碎镜拼成的、再也不会亮的光。",
+      "desc": "风暴过后，岛上重新只剩下风和浪。",
+      "secret": false
+    },
+    "island_forever": {
+      "title": "留下来的人",
+      "subtitle": " HIDDEN ENDING · 三个人，一辈子",
+      "illust": "shelter",
+      "tier": "secret",
+      "secret": true,
+      "desc": "不点火，不推筏。三个人决定把这座岛，过成一辈子。",
+      "body": "第十二天清晨，风暴擦着岛的北边过去了。\n\n高地上那面镜面被 {captain} 取下来，扣进沙里。木筏没有推下水，而是拆成了棚屋的柱子和一张长桌。没有人对这个决定投过票，但也没有一个人反对。\n\n后来他们在泉眼边开出一块地，种下了从残骸里找到的几粒种子。{survivors} 把日子过成了潮水的形状：退潮去捡，涨潮补网，雨季前压一次棚顶，夜里轮流守那堆从不熄灭的火。\n\n很多很多年以后，有一艘船真的路过，远远看见岛上有炊烟，还有三个人影在滩上并排走着。船长举起望远镜看了很久，最后没有靠岸 —— 有些信号不是求救，是「我们挺好的」。\n\n他们谁也没回去。可谁也不是被困住的。"
     }
   },
+  "endingOrder": [
+    "rescue",
+    "raft_escape",
+    "signal_lost",
+    "raft_lost",
+    "split",
+    "dehydration",
+    "starvation",
+    "injury_death",
+    "all_dead",
+    "island_forever"
+  ],
   "watchOptions": [
     {
       "id": "watch",
@@ -3292,5 +6297,529 @@
       "subtitle": "快撑不住的人先吃",
       "detail": "伤病最重的人先吃（生命 +1、士气 +3）；不够时健康的人先挨饿。"
     }
+  ],
+  "difficulties": [
+    {
+      "id": "easy",
+      "label": "简单",
+      "subtitle": "先活下来，别的慢慢学",
+      "detail": "开局多带物资、行动更易成功、坏事件更少、代价更轻。适合第一次上岛。",
+      "initialBonus": {
+        "food": 8,
+        "water": 8,
+        "stamina": 4,
+        "bandage": 2
+      },
+      "successBonus": 0.12,
+      "dayEventChance": 0.3,
+      "badEventWeight": 0.65,
+      "hurtScale": 0.65,
+      "nightRation": 1,
+      "moraleScale": 0.8
+    },
+    {
+      "id": "normal",
+      "label": "适中",
+      "subtitle": "原汁原味的十二天",
+      "detail": "标准资源、标准概率。每一次派遣都得想清楚派谁去。",
+      "initialBonus": {},
+      "successBonus": 0.0,
+      "dayEventChance": 0.55,
+      "badEventWeight": 1.0,
+      "hurtScale": 1.0,
+      "nightRation": 1,
+      "moraleScale": 1.0
+    },
+    {
+      "id": "hard",
+      "label": "困难",
+      "subtitle": "风暴不会等你",
+      "detail": "开局物资吃紧、行动更难成、坏事件更凶、受伤更重。活着本身就是本事。",
+      "initialBonus": {
+        "food": -5,
+        "water": -5,
+        "stamina": -3,
+        "bandage": -1
+      },
+      "successBonus": -0.1,
+      "dayEventChance": 0.8,
+      "badEventWeight": 1.6,
+      "hurtScale": 1.4,
+      "nightRation": 1,
+      "moraleScale": 1.25
+    }
+  ],
+  "actionPool": [
+    {
+      "id": "d1-a",
+      "tag": "water",
+      "weight": 5,
+      "minDay": 1,
+      "maxDay": 3,
+      "secret": false
+    },
+    {
+      "id": "d1-b",
+      "tag": "food",
+      "weight": 5,
+      "minDay": 1,
+      "maxDay": 3,
+      "secret": false
+    },
+    {
+      "id": "d1-c",
+      "tag": "material",
+      "weight": 5,
+      "minDay": 1,
+      "maxDay": 4,
+      "secret": false
+    },
+    {
+      "id": "d2-a",
+      "tag": "water",
+      "weight": 4,
+      "minDay": 1,
+      "maxDay": 4,
+      "secret": false
+    },
+    {
+      "id": "d2-b",
+      "tag": "material",
+      "weight": 4,
+      "minDay": 1,
+      "maxDay": 5,
+      "secret": false
+    },
+    {
+      "id": "d2-c",
+      "tag": "build",
+      "weight": 4,
+      "minDay": 1,
+      "maxDay": 6,
+      "secret": false
+    },
+    {
+      "id": "p-water",
+      "tag": "water",
+      "weight": 5,
+      "minDay": 1,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "p-food",
+      "tag": "food",
+      "weight": 5,
+      "minDay": 1,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "p-scavenge",
+      "tag": "material",
+      "weight": 5,
+      "minDay": 1,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "p-rest",
+      "tag": "care",
+      "weight": 4,
+      "minDay": 1,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "p-treat",
+      "tag": "care",
+      "weight": 4,
+      "minDay": 1,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "p-build",
+      "tag": "build",
+      "weight": 4,
+      "minDay": 1,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-water-1",
+      "tag": "water",
+      "weight": 5,
+      "minDay": 1,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-water-2",
+      "tag": "water",
+      "weight": 4,
+      "minDay": 2,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-water-3",
+      "tag": "water",
+      "weight": 4,
+      "minDay": 2,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-water-4",
+      "tag": "water",
+      "weight": 4,
+      "minDay": 2,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-water-5",
+      "tag": "water",
+      "weight": 4,
+      "minDay": 1,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-water-6",
+      "tag": "water",
+      "weight": 3,
+      "minDay": 3,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-food-1",
+      "tag": "food",
+      "weight": 5,
+      "minDay": 1,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-food-2",
+      "tag": "food",
+      "weight": 4,
+      "minDay": 2,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-food-3",
+      "tag": "food",
+      "weight": 4,
+      "minDay": 2,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-food-4",
+      "tag": "food",
+      "weight": 4,
+      "minDay": 2,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-food-5",
+      "tag": "food",
+      "weight": 3,
+      "minDay": 3,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-food-6",
+      "tag": "food",
+      "weight": 4,
+      "minDay": 1,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-food-7",
+      "tag": "food",
+      "weight": 4,
+      "minDay": 2,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-mat-1",
+      "tag": "material",
+      "weight": 5,
+      "minDay": 1,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-mat-2",
+      "tag": "material",
+      "weight": 5,
+      "minDay": 1,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-mat-3",
+      "tag": "material",
+      "weight": 4,
+      "minDay": 3,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-mat-4",
+      "tag": "material",
+      "weight": 4,
+      "minDay": 1,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-mat-5",
+      "tag": "material",
+      "weight": 4,
+      "minDay": 3,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-mat-6",
+      "tag": "material",
+      "weight": 3,
+      "minDay": 4,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-mat-7",
+      "tag": "material",
+      "weight": 3,
+      "minDay": 3,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-care-1",
+      "tag": "care",
+      "weight": 5,
+      "minDay": 1,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-care-2",
+      "tag": "care",
+      "weight": 4,
+      "minDay": 2,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-care-3",
+      "tag": "care",
+      "weight": 4,
+      "minDay": 3,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-care-4",
+      "tag": "care",
+      "weight": 4,
+      "minDay": 3,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-care-5",
+      "tag": "care",
+      "weight": 4,
+      "minDay": 1,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-care-6",
+      "tag": "care",
+      "weight": 4,
+      "minDay": 3,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-risk-1",
+      "tag": "risk",
+      "weight": 3,
+      "minDay": 3,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-risk-2",
+      "tag": "risk",
+      "weight": 3,
+      "minDay": 4,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-risk-3",
+      "tag": "risk",
+      "weight": 3,
+      "minDay": 4,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-risk-4",
+      "tag": "risk",
+      "weight": 3,
+      "minDay": 3,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-risk-5",
+      "tag": "risk",
+      "weight": 3,
+      "minDay": 2,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-risk-6",
+      "tag": "risk",
+      "weight": 3,
+      "minDay": 4,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-build-1",
+      "tag": "build",
+      "weight": 4,
+      "minDay": 2,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-build-2",
+      "tag": "build",
+      "weight": 4,
+      "minDay": 2,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-build-3",
+      "tag": "build",
+      "weight": 4,
+      "minDay": 3,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-build-4",
+      "tag": "build",
+      "weight": 4,
+      "minDay": 1,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-build-5",
+      "tag": "build",
+      "weight": 4,
+      "minDay": 1,
+      "maxDay": 12,
+      "secret": false
+    },
+    {
+      "id": "g-stay",
+      "tag": "stay",
+      "weight": 9,
+      "minDay": 8,
+      "maxDay": 12,
+      "secret": true
+    }
+  ],
+  "actionPoolConfig": {
+    "generalPerDay": 4,
+    "generalPerFinalDay": 3,
+    "guaranteeTags": [
+      "water",
+      "food"
+    ],
+    "stayFromDay": 8
+  },
+  "dayEventIds": [
+    "drift_box",
+    "snake",
+    "spring",
+    "rotten_fruit",
+    "quarrel",
+    "birds",
+    "flood",
+    "beast",
+    "shark",
+    "tide",
+    "wreck",
+    "fever_event",
+    "gull",
+    "fire",
+    "cave",
+    "rain_clean",
+    "d_flotsam",
+    "d_turtle",
+    "d_rain",
+    "d_bamboo",
+    "d_message",
+    "d_medic",
+    "d_calm",
+    "d_nest",
+    "d_spring2",
+    "d_heat",
+    "d_cut",
+    "d_rats",
+    "d_gull_raid",
+    "d_argue",
+    "d_mold",
+    "d_slip",
+    "d_jelly",
+    "d_homesick",
+    "d_wind",
+    "d_badwater",
+    "d_crabswarm",
+    "d_storm_pass",
+    "d_old_camp"
+  ],
+  "nightEventIds": [
+    "night_safe",
+    "night_cry",
+    "night_beast",
+    "night_rain",
+    "night_storm",
+    "night_supply_loss",
+    "night_rat",
+    "night_dream",
+    "night_windfall",
+    "n_fire_low",
+    "n_footsteps",
+    "n_laugh",
+    "n_moon",
+    "n_shellfish",
+    "n_cough",
+    "n_repair",
+    "n_thief_in",
+    "n_star",
+    "n_leak"
   ]
 }

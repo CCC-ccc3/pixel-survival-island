@@ -10,16 +10,26 @@
  */
 
 import type { GameState, Route } from '../state';
+import { createRng, type Rng } from '../rng';
 import { charName, SKILL_LABELS } from './roster';
 import {
   ACTION_BY_ID,
+  ACTION_POOL,
+  ACTION_POOL_CONFIG,
   DAYS,
   RATION_OPTIONS,
   WATCH_OPTIONS,
   type ActionBranch,
   type ActionDef as ScriptAction,
   type DayDef,
+  type PoolEntry,
 } from './script';
+
+/** id → tag（随机池元数据），供平衡策略与界面标签使用 */
+export const POOL_TAG: Record<string, string> = ACTION_POOL.reduce((acc, entry) => {
+  acc[entry.id] = entry.tag;
+  return acc;
+}, {} as Record<string, string>);
 
 export const ROUTE_LABEL: Record<Exclude<Route, null>, string> = {
   signal: '求救信号线',
@@ -72,7 +82,22 @@ export interface Action {
   minWorkers: number;
   maxWorkers: number;
   costText: string;
+  /** 随机池分类标签（water/food/material/care/risk/build/stay） */
+  tag: string;
 }
+
+/** 分类标签的中文名，界面上给随机卡加一枚小徽章 */
+export const TAG_LABEL: Record<string, string> = {
+  water: '取水',
+  food: '食物',
+  material: '材料',
+  care: '休整',
+  risk: '冒险',
+  build: '营地',
+  stay: '？？？',
+  /** 固定保留的剧情主线卡（不进随机池），也给它一枚徽章便于和随机卡区分 */
+  story: '主线',
+};
 
 const CACHE = new Map<string, Action>();
 
@@ -97,6 +122,7 @@ function toAction(raw: ScriptAction): Action {
     minWorkers: Math.max(1, workers),
     maxWorkers: Math.max(1, raw.workers ?? 2),
     costText: staminaCost ? `体力 -${staminaCost}` : '无消耗',
+    tag: raw.tag || POOL_TAG[raw.id] || 'story',
   };
   CACHE.set(raw.id, action);
   return action;
@@ -111,14 +137,107 @@ export function allActions(): Action[] {
   return Object.values(ACTION_BY_ID).map(toAction);
 }
 
-/** 当天可选的三张牌：Day1-2 用通用表，Day3 起按路线取 */
-export function routeActionIds(state: GameState): string[] {
+/**
+ * v4：每天的行动选项由「大随机池」确定性抽出。
+ *
+ * - 抽卡用 `createRng(seed ^ day*GOLDEN, 固定盐)`，与 `state.rngCalls` 主随机序列完全隔离：
+ *   同一局、同一天无论刷新/存档恢复，抽到的卡永远一致；换一局或换一天则完全不同。
+ * - 分层保证：每天至少 1 张产水、1 张产食物的卡，物资链不会因随机而断。
+ * - 一张「当天剧情主线卡」固定保留（保证 signalProgress / raftProgress 可推进，好结局仍可达），
+ *   其余全部随机 —— 玩家每天看到 5 张卡，其中 4 张每局每天都不一样。
+ * - 隐藏结局线索卡 g-stay 从第 8 天起以低概率「偶遇」，不进常规池。
+ */
+function dayRng(state: GameState): Rng {
+  const day = Math.min(state.day, TOTAL_DAYS);
+  return createRng((state.seed ^ Math.imul(day, 0x9e3779b9)) >>> 0, 0x51ed270b);
+}
+
+/** 当天的剧情主线卡（固定保留，保证主线进度可推进） */
+function storyAnchorIds(state: GameState): string[] {
   const meta = DAY_META[Math.min(state.day, TOTAL_DAYS)];
   if (!meta) return [];
-  if (meta.actions && meta.actions.length) return [...meta.actions];
+  if (meta.actions && meta.actions.length) {
+    // Day1/2：连开场锚点也随机抽一张，让这两天同样「每天不同」
+    return [meta.actions[dayRng(state).int(meta.actions.length)]];
+  }
   const route = state.route ?? 'signal';
   const table = meta.routeActions ?? {};
-  return [...(table[route] ?? table.signal ?? [])];
+  const list = table[route] ?? table.signal ?? [];
+  // 只保留剧情主线卡（s/r 开头），table 里其余的 p-* 补给卡交给随机池
+  return list.filter((id) => /^[sr]\d/.test(id)).slice(0, 1);
+}
+
+/** 从大池里分层抽出 N 张通用卡（确定性） */
+function drawGeneralIds(state: GameState): string[] {
+  const cfg = ACTION_POOL_CONFIG;
+  const day = Math.min(state.day, TOTAL_DAYS);
+  const rng = dayRng(state);
+  const isFinal = day >= TOTAL_DAYS;
+  const count = isFinal ? cfg.generalPerFinalDay : cfg.generalPerDay;
+
+  const eligible: PoolEntry[] = ACTION_POOL.filter(
+    (entry) =>
+      entry.minDay <= day &&
+      day <= entry.maxDay &&
+      !entry.secret &&
+      (entry.id !== 'g-stay'),
+  );
+
+  const picked: string[] = [];
+  const used = new Set<string>();
+
+  // 1) 每个保证分类各抽 1 张（产水 / 产食物）
+  for (const tag of cfg.guaranteeTags) {
+    const group = eligible.filter((entry) => entry.tag === tag && !used.has(entry.id));
+    if (group.length) {
+      const entry = rng.weighted(group);
+      picked.push(entry.id);
+      used.add(entry.id);
+    }
+  }
+
+  // 2) 其余名额按权重加权补足（不重复）
+  let guard = 0;
+  while (picked.length < count && guard++ < 200) {
+    const rest = eligible.filter((entry) => !used.has(entry.id));
+    if (!rest.length) break;
+    const entry = rng.weighted(rest);
+    picked.push(entry.id);
+    used.add(entry.id);
+  }
+
+  // 3) 洗牌：让主线卡与随机卡的排列也随天变化
+  for (let i = picked.length - 1; i > 0; i -= 1) {
+    const j = rng.int(i + 1);
+    [picked[i], picked[j]] = [picked[j], picked[i]];
+  }
+  return picked;
+}
+
+/** 隐藏结局线索：第 8 天起以 40% 概率偶遇一张「？？？」卡 */
+function hiddenStayId(state: GameState): string | null {
+  const cfg = ACTION_POOL_CONFIG;
+  const day = Math.min(state.day, TOTAL_DAYS);
+  if (day < cfg.stayFromDay || state.stayForever) return null;
+  const rng = dayRng(state);
+  // 用几次抽样消耗，避免与常规抽卡共用同一个随机值导致强相关
+  rng.next();
+  rng.next();
+  return rng.chance(0.4) ? 'g-stay' : null;
+}
+
+export function routeActionIds(state: GameState): string[] {
+  const anchor = storyAnchorIds(state);
+  const general = drawGeneralIds(state);
+  const hidden = hiddenStayId(state);
+  const ids = [...anchor, ...general];
+  if (hidden && !ids.includes(hidden)) {
+    // 插在中间偏后的位置，不抢主线卡的视线
+    const at = Math.min(ids.length, 2 + (Math.min(state.day, TOTAL_DAYS) % 3));
+    ids.splice(at, 0, hidden);
+  }
+  // 去重
+  return Array.from(new Set(ids));
 }
 
 export function getDayActions(state: GameState): Action[] {
@@ -154,6 +273,9 @@ export interface ActionOption {
   skill: string;
   skillLabel: string;
   lockedReason: string | null;
+  tag: string;
+  tagLabel: string;
+  secret: boolean;
 }
 
 export function availableActions(state: GameState): ActionOption[] {
@@ -166,6 +288,9 @@ export function availableActions(state: GameState): ActionOption[] {
     skill: action.skill,
     skillLabel: action.skillLabel,
     lockedReason: lockReason(state, action),
+    tag: action.tag,
+    tagLabel: TAG_LABEL[action.tag] ?? '',
+    secret: action.id === 'g-stay',
   }));
 }
 

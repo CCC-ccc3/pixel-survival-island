@@ -14,17 +14,25 @@ import { CAST, CHARACTER_BY_ID } from '@/game/data/characters';
 import { CAPTAIN_MORALE_BONUS, type MemberId } from '@/game/data/roster';
 import { autoTrio, createRun } from '@/game/engine';
 import { randomSeed } from '@/game/rng';
+import { DIFFICULTY_LIST, type Difficulty } from '@/game/state';
 import { saveGame } from '@/lib/api';
 import { hasSession } from '@/lib/auth';
 import { saveRun } from '@/lib/runStore';
 
 const TEAM_SIZE = 3;
 
+const DIFF_ACCENT: Record<Difficulty, string> = {
+  easy: '#6fbf73',
+  normal: '#f2b544',
+  hard: '#e0574c',
+};
+
 export default function CrewPage() {
   const router = useRouter();
   const [seed, setSeed] = useState(1);
   const [selected, setSelected] = useState<MemberId[]>([]);
   const [captain, setCaptain] = useState<MemberId | null>(null);
+  const [difficulty, setDifficulty] = useState<Difficulty>('normal');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -73,7 +81,7 @@ export default function CrewPage() {
     setBusy(true);
     setError(null);
     try {
-      const state = createRun(seed, selected, captain);
+      const state = createRun(seed, selected, captain, difficulty);
       await saveGame({
         day: state.day,
         phase: 'day',
@@ -93,8 +101,9 @@ export default function CrewPage() {
     if (selected.length < TEAM_SIZE) return `还差 ${TEAM_SIZE - selected.length} 个人`;
     if (!captain) return '点下面三个槽位，指定一名队长';
     const team = selected.map((id) => CHARACTER_BY_ID[id]?.name ?? id).join(' + ');
-    return `${team} · 队长 ${CHARACTER_BY_ID[captain]?.name ?? captain}`;
-  }, [selected, captain]);
+    const diffLabel = DIFFICULTY_LIST.find((item) => item.id === difficulty)?.label ?? '';
+    return `${team} · 队长 ${CHARACTER_BY_ID[captain]?.name ?? captain} · ${diffLabel}难度`;
+  }, [selected, captain, difficulty]);
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-3 py-5 sm:px-4 lg:px-8">
@@ -157,6 +166,39 @@ export default function CrewPage() {
             </button>
           );
         })}
+      </section>
+
+      {/* 难度选择 */}
+      <section className="pixel-panel mt-3 p-3" data-difficulty-select>
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-1">
+          <h2 className="text-[11px] tracking-[0.25em] text-muted">选择难度 · 影响开局物资、成功率与随机事件</h2>
+          <span className="text-[10px] text-[#5d7386]">一局之内不可更改</span>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {DIFFICULTY_LIST.map((option) => {
+            const picked = difficulty === option.id;
+            const accent = DIFF_ACCENT[option.id];
+            return (
+              <button
+                key={option.id}
+                type="button"
+                data-difficulty={option.id}
+                aria-pressed={picked}
+                onClick={() => setDifficulty(option.id)}
+                className={`border-2 p-2.5 text-left transition-all hover:-translate-y-0.5 ${
+                  picked ? 'bg-[#21334a]' : 'border-line bg-panel-2'
+                }`}
+                style={picked ? { borderColor: accent } : undefined}
+              >
+                <p className="flex items-center gap-1.5 text-sm font-bold" style={{ color: picked ? accent : undefined }}>
+                  <span className={picked ? '' : 'text-sand'}>{option.label}</span>
+                  <span className="text-[9px] font-normal tracking-wider text-muted">{option.subtitle}</span>
+                </p>
+                <p className="mt-1 text-[10px] leading-snug text-[#8fb2c6]">{option.detail}</p>
+              </button>
+            );
+          })}
+        </div>
       </section>
 
       {/* 三个槽位：点一下换队长 */}

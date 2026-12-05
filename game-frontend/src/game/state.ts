@@ -13,12 +13,15 @@ import {
   plusKey,
   type MemberId,
 } from './data/roster';
+import { DIFFICULTIES, type DifficultyDef } from './data/script';
 
 export type Phase = 'day' | 'night' | 'ending';
 export type Route = 'signal' | 'raft' | null;
 export type Tone = 'good' | 'bad' | 'neutral' | 'grim';
 export type Verdict = 'success' | 'mixed' | 'fail' | 'fatal' | 'neutral';
-export type EndingTier = 'good' | 'regret' | 'bad';
+/** secret = 隐藏结局专属档位 */
+export type EndingTier = 'good' | 'regret' | 'bad' | 'secret';
+export type Difficulty = 'easy' | 'normal' | 'hard';
 
 export type EndingId =
   | 'rescue'
@@ -29,7 +32,37 @@ export type EndingId =
   | 'split'
   | 'signal_lost'
   | 'raft_lost'
-  | 'all_dead';
+  | 'all_dead'
+  | 'island_forever';
+
+const FALLBACK_DIFFICULTY: DifficultyDef = {
+  id: 'normal',
+  label: '适中',
+  subtitle: '原汁原味的十二天',
+  detail: '标准资源、标准概率。',
+  initialBonus: {},
+  successBonus: 0,
+  dayEventChance: 0.55,
+  badEventWeight: 1,
+  hurtScale: 1,
+  nightRation: 1,
+  moraleScale: 1,
+};
+
+export const DIFFICULTY_BY_ID: Record<Difficulty, DifficultyDef> = {
+  easy: DIFFICULTIES.find((item) => item.id === 'easy') ?? FALLBACK_DIFFICULTY,
+  normal: DIFFICULTIES.find((item) => item.id === 'normal') ?? FALLBACK_DIFFICULTY,
+  hard: DIFFICULTIES.find((item) => item.id === 'hard') ?? FALLBACK_DIFFICULTY,
+};
+
+export const DIFFICULTY_LIST: DifficultyDef[] = (
+  ['easy', 'normal', 'hard'] as Difficulty[]
+).map((id) => DIFFICULTY_BY_ID[id]);
+
+/** 老存档没有 difficulty 字段，兜底为适中 */
+export function difficultyOf(state: GameState): DifficultyDef {
+  return DIFFICULTY_BY_ID[state.difficulty ?? 'normal'] ?? FALLBACK_DIFFICULTY;
+}
 
 export type StatusKey = 'injury' | 'poisoned' | 'heatstroke' | 'sick' | 'disabled' | 'fever';
 
@@ -117,6 +150,10 @@ export interface GameState {
   raftReinforced: boolean;
   signalDamaged: boolean;
   raftDamaged: boolean;
+  /** 隐藏结局线索：玩家选过「留下来」 */
+  stayForever?: boolean;
+  /** 难度（老存档缺字段 → normal） */
+  difficulty?: Difficulty;
   seed: number;
   rngCalls: number;
   log: LogEntry[];
@@ -183,9 +220,12 @@ export function createInitialState(
   seed: number,
   ids: MemberId[] = ['naiwa', 'naifen', 'nacha'],
   captain: MemberId = ids[0],
+  difficulty: Difficulty = 'normal',
 ): GameState {
   const crewIds = Array.from(new Set(ids)).slice(0, 3);
   const cap = crewIds.includes(captain) ? captain : crewIds[0];
+  const bonus = DIFFICULTY_BY_ID[difficulty].initialBonus;
+  const bump = (base: number, key: string) => Math.max(0, base + (bonus[key] ?? 0));
   return {
     version: 3,
     day: INITIAL.day,
@@ -193,10 +233,12 @@ export function createInitialState(
     route: null,
     captain: cap,
     crew: makeCrew(crewIds, cap),
-    food: INITIAL.food,
-    water: INITIAL.water,
-    stamina: INITIAL.stamina,
-    bandage: INITIAL.bandage,
+    food: bump(INITIAL.food, 'food'),
+    water: bump(INITIAL.water, 'water'),
+    stamina: bump(INITIAL.stamina, 'stamina'),
+    bandage: bump(INITIAL.bandage, 'bandage'),
+    stayForever: false,
+    difficulty,
     inventory: { wood: 0, vine: 0, mirror: 0 },
     shelter: false,
     signalProgress: 0,

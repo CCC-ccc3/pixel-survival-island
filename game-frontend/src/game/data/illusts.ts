@@ -65,6 +65,7 @@ export const ENDING_ILLUST: Record<EndingId, string> = {
   signal_lost: 'storm',
   raft_lost: 'storm',
   all_dead: 'desolate',
+  island_forever: 'shelter',
 };
 
 /** 路线锁定场景 */

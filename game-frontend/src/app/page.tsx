@@ -57,9 +57,10 @@ export default function LoginPage() {
             像素生存岛
           </h1>
           <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">
-            五天，一场正在逼近的风暴，三个被冲上孤岛的人。
+            十二天，一场正在逼近的风暴，三个被冲上孤岛的人。
             <br />
-            求救，还是造筏？每一个选择，都要用食物、淡水、体力和信任去换。
+            每天能做什么都是随机的。求救、造筏，还是干脆不走了？
+            每一个选择，都要用食物、淡水、体力和信任去换。
           </p>
 
           <div className="mt-7 flex flex-wrap items-end gap-2 sm:gap-4">
@@ -82,9 +83,9 @@ export default function LoginPage() {
 
           <div className="mt-7 grid grid-cols-3 gap-2 text-center">
             {[
-              { label: '单局时长', value: '3–6 分钟' },
-              { label: '逃生路线', value: '2 条' },
-              { label: '结局', value: '6 种' },
+              { label: '天数', value: '12 天' },
+              { label: '难度', value: '3 档' },
+              { label: '结局', value: '10 种' },
             ].map((item) => (
               <div key={item.label} className="pixel-panel-soft px-2 py-2">
                 <p className="text-[10px] tracking-widest text-muted">{item.label}</p>

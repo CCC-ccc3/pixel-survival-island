@@ -8,7 +8,7 @@
  */
 
 import { charName } from './roster';
-import { ENDINGS as RAW_ENDINGS, type EndingDef } from './script';
+import { ENDING_ORDER, ENDINGS as RAW_ENDINGS, type EndingDef } from './script';
 import type { EndingId, EndingTier, GameState } from '../state';
 
 export type { EndingId, EndingTier };
@@ -22,16 +22,21 @@ export const ENDINGS: Record<EndingId, Ending> = Object.entries(RAW_ENDINGS).red
   return acc;
 }, {} as Record<EndingId, Ending>);
 
+/** 结局收录页按此顺序铺网格 */
+export const ENDING_LIST: Ending[] = ENDING_ORDER.map((id) => ENDINGS[id as EndingId]).filter(Boolean);
+
 export const TIER_LABEL: Record<EndingTier, string> = {
   good: '好结局',
   regret: '遗憾结局',
   bad: '坏结局',
+  secret: '隐藏结局',
 };
 
 export const TIER_EN: Record<EndingTier, string> = {
   good: 'GOOD ENDING',
   regret: 'REGRET ENDING',
   bad: 'BAD ENDING',
+  secret: 'HIDDEN ENDING',
 };
 
 export function endingText(endingId: EndingId, state: GameState): string {
@@ -49,10 +54,11 @@ export function endingText(endingId: EndingId, state: GameState): string {
     .replace(/\{day\}/g, String(state.day));
 }
 
-/** 好 / 遗憾 / 坏：由「活下来几个人」和结局本身的基准档共同决定 */
+/** 好 / 遗憾 / 坏 / 隐藏：由「活下来几个人」和结局本身的基准档共同决定 */
 export function endingTier(endingId: EndingId, state: GameState): EndingTier {
   const base = ENDINGS[endingId]?.tier ?? 'regret';
   const alive = state.crew.filter((m) => m.alive).length;
+  if (base === 'secret') return alive >= 3 ? 'secret' : 'regret';
   if (base === 'good') return alive >= 3 ? 'good' : alive > 0 ? 'regret' : 'bad';
   if (base === 'bad') return 'bad';
   return 'regret';
