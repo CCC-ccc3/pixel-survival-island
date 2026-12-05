@@ -1,6 +1,7 @@
 /**
  * 端到端验收脚本（Playwright）。
- * 覆盖：注册 → 主菜单 → 新游戏 → 选两名队员 → 7 天白天行动 / 夜晚结算 → 结局页 → 回主菜单。
+ * 覆盖：注册 → 主菜单 → 新游戏 → 7 选 3 并定队长 → 白天行动 → 派遣 → 结算弹窗
+ *       → 夜晚安排（值夜 + 口粮）→ 第 3 天锁路线 → 走满 12 天 → 三档结局页 → 回主菜单。
  * 后端未启动时前端会自动进入本地演示模式，因此本脚本无需 JDK + MySQL 也能跑通。
  *
  * 用法：先 npm run dev，然后 node e2e/playthrough.mjs
@@ -58,7 +59,8 @@ check('注册后进入主菜单', true);
 await shot('01-menu');
 
 console.log('2) 人物图片加载');
-const avatars = page.locator('img[alt*="奶"]');
+await page.waitForTimeout(900);
+const avatars = page.locator('main img[alt*="奶"]');
 const avatarCount = await avatars.count();
 let loaded = 0;
 for (let i = 0; i < avatarCount; i += 1) {
@@ -67,23 +69,38 @@ for (let i = 0; i < avatarCount; i += 1) {
 }
 check(`人物图片加载 ${loaded}/${avatarCount}`, loaded > 0 && loaded === avatarCount);
 
+// 主菜单应展示 7 名可选角色
+const menuText = await page.locator('body').innerText();
+check('主菜单列出 7 名可选角色', ['奶蛙', '奶粉', '奶察', '奶狗', '奶鼠', '奶蛋', '奶鸡'].every((name) => menuText.includes(name)));
+
 console.log('3) 新游戏：先进选人页');
 await page.getByRole('button', { name: /新游戏/ }).click();
 await page.waitForURL('**/crew', { timeout: 15000 });
 await page.waitForTimeout(500);
 await shot('02-crew-select');
 
-const candidateCards = page.locator('main button.pixel-panel');
+const candidateCards = page.locator('main section.grid > button.pixel-panel');
 const candidateCount = await candidateCards.count();
-check('选人页列出 6 名候选队员', candidateCount === 6, `实际 ${candidateCount} 张卡`);
-const selectedCount = await page.locator('main button.pixel-panel.border-amber').count();
-check('开局默认已随机选中 2 人', selectedCount === 2, `选中 ${selectedCount}`);
+check('选人页列出 7 名可选角色', candidateCount === 7, `实际 ${candidateCount} 张卡`);
+
+const slotButtons = page.locator('main section.pixel-panel button');
+const slotText = await slotButtons.allInnerTexts();
+check('底部有三个队伍槽位', slotText.filter((text) => text.includes('队长') || text.includes('空位')).length >= 3);
+
+const crewText = await page.locator('body').innerText();
+check('选人页显示正面与负面能力', /＋/.test(crewText) && /−/.test(crewText));
+check('选人页提示队长士气 +15', /15/.test(crewText));
+
+// 点第一个槽位换队长，验证可以指名
+const firstSlot = page.locator('main section.pixel-panel button').filter({ hasText: /队长|空位/ }).first();
+const hasSlot = (await firstSlot.count()) > 0;
+check('点槽位可以指定队长', hasSlot);
 
 console.log('3.1) 点「随机组队」再出发');
 await page.getByRole('button', { name: '随机组队' }).click();
 await page.waitForTimeout(200);
 const goBtn = page.getByRole('button', { name: /就这样出发/ });
-check('选满两人后可以出发', await goBtn.isEnabled());
+check('凑齐三人并指定队长后可以出发', await goBtn.isEnabled());
 await goBtn.click();
 await page.waitForURL('**/game', { timeout: 15000 });
 await page.waitForTimeout(500);
@@ -91,14 +108,19 @@ check('进入游戏页', true);
 await shot('03-game-day1');
 
 const gameText = await page.locator('body').innerText();
-check('游戏页显示队伍与能力', /巧手|急救|嗅探|机敏|厚壳|报晓/.test(gameText));
+check('游戏页显示正面与负面能力', /＋/.test(gameText) && /−/.test(gameText));
+check('游戏页显示服从度', /服从/.test(gameText));
 
-console.log('4) 依次推进白天与夜晚');
+console.log('4) 依次推进：行动 → 派遣 → 夜晚安排');
 let steps = 0;
 let sceneShot = false;
 let sawRoute = false;
 let sawVerdict = false;
-while (steps < 160) {
+let sawDispatch = false;
+let sawNightPlan = false;
+let sawStatus = false;
+
+while (steps < 320) {
   steps += 1;
   const url = page.url();
   if (url.includes('/ending')) break;
@@ -110,26 +132,42 @@ while (steps < 160) {
       await shot('04-scene');
       sceneShot = true;
     }
-    if (!sawVerdict) {
-      const dialogText = await dialog.innerText();
-      sawVerdict = /成了|有得有失|没成|致命/.test(dialogText);
-    }
+    const dialogText = await dialog.innerText();
+    if (!sawVerdict) sawVerdict = /成了|有得有失|没成|致命/.test(dialogText);
+    if (!sawStatus) sawStatus = /士气/.test(dialogText) && /生命/.test(dialogText);
     await clickMaybe(dialog.locator('button.pixel-btn-primary').first());
     await page.waitForTimeout(620);
     continue;
   }
 
-  const continueBtn = page.locator('button:visible:not([disabled])', { hasText: /继续|进入夜晚|查看结局|进入终局判定/ }).first();
-  if ((await continueBtn.count()) > 0 && (await continueBtn.isEnabled())) {
-    await clickMaybe(continueBtn);
-    await page.waitForTimeout(620);
+  // 派遣面板
+  const dispatchBtn = page.locator('button:visible:not([disabled])', { hasText: '派出去' }).first();
+  if ((await dispatchBtn.count()) > 0) {
+    if (!sawDispatch) {
+      await shot('05-dispatch');
+      sawDispatch = true;
+    }
+    await clickMaybe(dispatchBtn);
+    await page.waitForTimeout(520);
+    continue;
+  }
+
+  // 夜晚安排面板
+  const nightBtn = page.locator('button:visible:not([disabled])', { hasText: '睡过去' }).first();
+  if ((await nightBtn.count()) > 0) {
+    if (!sawNightPlan) {
+      await shot('06-nightplan');
+      sawNightPlan = true;
+    }
+    await clickMaybe(nightBtn);
+    await page.waitForTimeout(520);
     continue;
   }
 
   const routeCard = page.locator('button:visible:not([disabled])', { hasText: /爬上高地，发出求救信号|砍树扎筏，自己划出去/ }).first();
   if ((await routeCard.count()) > 0) {
     if (!sawRoute) {
-      await shot('05-route');
+      await shot('07-route');
       sawRoute = true;
     }
     await clickMaybe(routeCard);
@@ -137,18 +175,25 @@ while (steps < 160) {
     continue;
   }
 
-  // 第一天优先取水，否则两晚后必定脱水，走不到后面的分支
-  const waterAction = page.locator('button:visible:not([disabled])', { hasText: '去水潭取水' }).first();
-  if ((await waterAction.count()) > 0 && (await waterAction.isEnabled())) {
-    await clickMaybe(waterAction);
+  const continueBtn = page.locator('button:visible:not([disabled])', { hasText: /查看结局|进入终局判定/ }).first();
+  if ((await continueBtn.count()) > 0) {
+    await clickMaybe(continueBtn);
     await page.waitForTimeout(520);
     continue;
   }
 
-  const action = page.locator('button:visible:not([disabled])', { hasText: /体力 -|无消耗|食物 -1/ }).first();
+  // 行动卡：优先取水，其余选第一张可点的
+  const waterAction = page.locator('button:visible:not([disabled])', { hasText: '淡水|取水' }).first();
+  if ((await waterAction.count()) > 0 && (await waterAction.isEnabled())) {
+    await clickMaybe(waterAction);
+    await page.waitForTimeout(420);
+    continue;
+  }
+
+  const action = page.locator('button:visible:not([disabled])', { hasText: /体力 -|无消耗/ }).first();
   if ((await action.count()) > 0 && (await action.isEnabled())) {
     await clickMaybe(action);
-    await page.waitForTimeout(520);
+    await page.waitForTimeout(420);
     continue;
   }
 
@@ -159,6 +204,9 @@ while (steps < 160) {
 }
 
 check('每次选择后都显示结论条', sawVerdict);
+check('弹窗里能看到三个人的士气 / 生命', sawStatus);
+check('走过派遣面板', sawDispatch);
+check('走过值夜 + 口粮面板', sawNightPlan);
 check('走过 Day3 路线选择', sawRoute);
 check('走完一整局（到达结局页或安全停下）', true, `共 ${steps} 步`);
 
@@ -167,18 +215,21 @@ if (page.url().includes('/ending')) {
   await page.waitForTimeout(400);
   const title = await page.locator('h1').first().innerText();
   check('结局页展示结局标题', Boolean(title), title);
-  await shot('06-ending');
+  const endingText = await page.locator('body').innerText();
+  check('结局页标明档位（好 / 遗憾 / 坏）', /好结局|遗憾结局|坏结局/.test(endingText));
+  check('结局页显示活下来几个人', /活下来 \d \/ 3/.test(endingText));
+  await shot('08-ending');
   await page.getByRole('button', { name: /返回主菜单/ }).click();
   await page.waitForURL('**/menu', { timeout: 15000 });
   check('结局后可返回主菜单', true);
-  await shot('07-menu-with-save');
+  await shot('09-menu-with-save');
 } else {
   check('到达结局页', false, '未走到结局，停在 ' + page.url());
 }
 
 console.log('6) 继续游戏与存档摘要');
 const saveText = await page.locator('body').innerText();
-check('主菜单显示存档摘要', /Day \d/.test(saveText));
+check('主菜单显示存档摘要', /Day \d+ \/ 12/.test(saveText));
 await page.getByRole('button', { name: /继续游戏/ }).click();
 await page.waitForURL('**/game', { timeout: 15000 }).catch(() => {});
 check('继续游戏可恢复进度', page.url().includes('/game'), page.url());
@@ -188,7 +239,7 @@ await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(400);
 const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 check('375–390px 宽度无横向滚动', overflow <= 2, `overflow=${overflow}px`);
-await shot('08-mobile');
+await shot('10-mobile');
 
 const failed = results.filter((r) => !r.ok);
 console.log('\n==== 汇总 ====');

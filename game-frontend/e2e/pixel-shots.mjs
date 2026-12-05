@@ -1,6 +1,7 @@
 /**
  * 像素视觉验收截图（Playwright）。
- * 覆盖：选人页 → 白天背景 → 行动弹窗（打字中/打完）→ 夜晚背景 → 风暴背景 → 结局页。
+ * 覆盖：选人页 → 白天背景 → 派遣面板 → 行动弹窗（淡入/打字/全文）→
+ *       值夜面板 → 夜晚弹窗 → 逐天背景 → 结局页 → 窄屏。
  * 后端未启动时自动走本地演示模式，无需 JDK + MySQL。
  *
  * 用法：先 npm run dev，然后 node e2e/pixel-shots.mjs
@@ -48,84 +49,103 @@ await page.waitForURL('**/game', { timeout: 15000 });
 await page.waitForTimeout(1200);
 await shot('01-day-backdrop');
 
-console.log('2) 行动弹窗（淡入 + 打字）');
-const water = page.locator('button:visible:not([disabled])', { hasText: '去水潭取水' }).first();
-if ((await water.count()) === 0) throw new Error('没找到取水行动');
-await water.click();
+console.log('2) 派遣面板');
+const action = page.locator('button:visible:not([disabled])', { hasText: /体力 -|无消耗/ }).first();
+if ((await action.count()) === 0) throw new Error('没找到行动卡');
+await action.click();
+await page.waitForTimeout(500);
+await shot('02-dispatch');
+
+console.log('3) 行动弹窗（淡入 + 打字）');
+await page.locator('button:visible:not([disabled])', { hasText: '派出去' }).first().click();
 await page.waitForTimeout(260);
-await shot('02-dialog-fade-in');
+await shot('03-dialog-fade-in');
 await page.waitForTimeout(900);
-await shot('03-dialog-typing');
+await shot('04-dialog-typing');
 
 // 点击弹窗正文区域 → 直接出全文
 const dialog = page.locator('.story-layer');
 await dialog.click({ position: { x: 900, y: 300 } });
 await page.waitForTimeout(280);
-await shot('04-dialog-full-text');
+await shot('05-dialog-full-text');
 
-console.log('3) 推进整局，逐天记录背景');
+console.log('4) 推进整局，逐天记录背景');
 const seenDays = new Set();
+let nightPlanShot = false;
 let nightDialogShot = false;
 let guard = 0;
 
-while (guard < 160 && !page.url().includes('/ending')) {
+const clickMaybe = async (locator) => {
+  try {
+    await locator.click({ timeout: 2000 });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+while (guard < 220 && !page.url().includes('/ending')) {
   guard += 1;
 
   const dialogs = await page.locator('.story-layer').count();
   if (dialogs > 0) {
-    // 夜晚弹窗：遮罩下面就是夜晚背景，单独存一张
     if (!nightDialogShot) {
-      const tag = await page.locator('.story-layer .pixel-tag').first().innerText().catch(() => '');
       const title = await page.locator('.story-layer h2').first().innerText().catch(() => '');
       if (title.includes('夜晚')) {
-        await shot('06-night-dialog');
+        await shot('07-night-dialog');
         nightDialogShot = true;
       }
-      void tag;
     }
-    await page.locator('.story-layer button.pixel-btn-primary').first().click();
+    await clickMaybe(page.locator('.story-layer button.pixel-btn-primary').first());
     await page.waitForTimeout(520);
     continue;
   }
 
   // 无弹窗 = 选择界面，此时背景完整可见
   const header = await page.locator('header').first().innerText().catch(() => '');
-  const dayMatch = header.match(/Day (\d)/);
+  const dayMatch = header.match(/Day (\d+)/);
   const day = dayMatch ? dayMatch[1] : '?';
   if (day !== '?' && !seenDays.has(day)) {
     seenDays.add(day);
     await page.waitForTimeout(950); // 等背景叠化结束
-    await shot(`day${day}-backdrop`);
+    await shot(`day${day.padStart(2, '0')}-backdrop`);
+  }
+
+  // 值夜面板
+  const nightBtn = page.locator('button:visible:not([disabled])', { hasText: '睡过去' }).first();
+  if ((await nightBtn.count()) > 0) {
+    if (!nightPlanShot) {
+      await page.waitForTimeout(400);
+      await shot('06-nightplan');
+      nightPlanShot = true;
+    }
+    await clickMaybe(nightBtn);
+    await page.waitForTimeout(520);
+    continue;
   }
 
   const judge = page.locator('button:visible:not([disabled])', { hasText: '进入终局判定' }).first();
   if ((await judge.count()) > 0) {
-    await judge.click();
+    await clickMaybe(judge);
     await page.waitForTimeout(460);
     continue;
   }
   const routeCard = page.locator('button:visible:not([disabled])', { hasText: /爬上高地，发出求救信号|砍树扎筏，自己划出去/ }).first();
   if ((await routeCard.count()) > 0) {
-    await routeCard.click();
+    await clickMaybe(routeCard);
     await page.waitForTimeout(520);
     continue;
   }
-  const water = page.locator('button:visible:not([disabled])', { hasText: '去水潭取水' }).first();
-  if ((await water.count()) > 0) {
-    await water.click();
+  const dispatch = page.locator('button:visible:not([disabled])', { hasText: '派出去' }).first();
+  if ((await dispatch.count()) > 0) {
+    await clickMaybe(dispatch);
     await page.waitForTimeout(520);
     continue;
   }
-  const action = page.locator('button:visible:not([disabled])', { hasText: /体力 -|无消耗/ }).first();
-  if ((await action.count()) > 0) {
-    await action.click();
-    await page.waitForTimeout(520);
-    continue;
-  }
-  const nightBtn = page.locator('button:visible:not([disabled])', { hasText: '进入夜晚' }).first();
-  if ((await nightBtn.count()) > 0) {
-    await nightBtn.click();
-    await page.waitForTimeout(520);
+  const card = page.locator('button:visible:not([disabled])', { hasText: /体力 -|无消耗/ }).first();
+  if ((await card.count()) > 0) {
+    await clickMaybe(card);
+    await page.waitForTimeout(420);
     continue;
   }
   console.log('  ! 卡住，可见按钮：', await page.locator('button:visible:not([disabled])').allInnerTexts());
@@ -133,20 +153,20 @@ while (guard < 160 && !page.url().includes('/ending')) {
   break;
 }
 
-console.log('4) 结局');
+console.log('5) 结局');
 if (page.url().includes('/ending')) {
   await page.waitForTimeout(700);
-  await shot('09-ending');
+  await shot('08-ending');
 } else {
   console.log('  ! 未走到结局，停在', page.url());
 }
 
-console.log('5) 窄屏');
+console.log('6) 窄屏');
 await page.setViewportSize({ width: 390, height: 844 });
 await page.goto(`${BASE}/game`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(600);
 
-// 如果上一局已经结束，/game 会重定向到 /ending；「再来一局」先去选人页，选完才进 /game
+// 如果上一局已经结束，/game 会重定向到 /ending；「再来一局」先去选人页
 if (page.url().includes('/ending')) {
   const again = page.getByRole('button', { name: /再来一局/ }).first();
   if ((await again.count()) > 0) {
@@ -161,14 +181,20 @@ if (page.url().includes('/ending')) {
     }
   }
 }
-await shot('10-mobile');
+await shot('09-mobile');
 
-// 移动端弹窗：单列布局，插图在上，确认不溢出
-const mobileAction = page.locator('button:visible:not([disabled])', { hasText: /体力 -|无消耗/ }).first();
-if ((await mobileAction.count()) > 0) {
-  await mobileAction.click();
-  await page.waitForTimeout(900);
-  await shot('11-mobile-dialog');
+// 移动端：派遣面板 + 弹窗各一张
+const mobileCard = page.locator('button:visible:not([disabled])', { hasText: /体力 -|无消耗/ }).first();
+if ((await mobileCard.count()) > 0) {
+  await mobileCard.click();
+  await page.waitForTimeout(700);
+  await shot('10-mobile-dispatch');
+  const mobileDispatch = page.locator('button:visible:not([disabled])', { hasText: '派出去' }).first();
+  if ((await mobileDispatch.count()) > 0) {
+    await mobileDispatch.click();
+    await page.waitForTimeout(900);
+    await shot('11-mobile-dialog');
+  }
 }
 
 const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

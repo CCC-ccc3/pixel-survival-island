@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Scene } from '@/game/engine';
 import type { Delta, Verdict } from '@/game/state';
+import { TIER_LABEL } from '@/game/data/endings';
 import { asset } from '@/lib/asset';
 
 const CHARS_PER_PAGE = 170;
@@ -202,7 +203,13 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
               Day {scene.day} · {KIND_LABEL[scene.kind]}
             </p>
           </div>
-          <span className="pixel-tag shrink-0">{pages.length > 1 ? `${pageIndex + 1} / ${pages.length}` : '剧情'}</span>
+          <span className="pixel-tag shrink-0">
+            {scene.kind === 'ending' && scene.tier
+              ? TIER_LABEL[scene.tier]
+              : pages.length > 1
+                ? `${pageIndex + 1} / ${pages.length}`
+                : '剧情'}
+          </span>
         </div>
 
         <div className="grid gap-0 sm:grid-cols-[minmax(0,44%)_minmax(0,1fr)]">
@@ -280,6 +287,38 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
               {page.slice(0, typed)}
               {typing && <span className="story-caret" />}
             </p>
+
+            {scene.crewStatus && scene.crewStatus.length > 0 && (
+              <div className="mt-3 grid grid-cols-3 gap-1.5">
+                {scene.crewStatus.map((member) => {
+                  const low = member.morale <= 30;
+                  return (
+                    <div
+                      key={member.name}
+                      className="border px-1.5 py-1"
+                      style={{
+                        borderColor: member.alive ? (low ? '#5a2020' : '#2b3f52') : '#2f3742',
+                        backgroundColor: member.alive ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.35)',
+                        opacity: member.alive ? 1 : 0.6,
+                      }}
+                    >
+                      <p className="flex items-center gap-1 truncate text-[10px] font-bold text-sand">
+                        {member.name}
+                        {member.captain && <span className="text-amber">★</span>}
+                        {!member.alive && <span className="text-danger">阵亡</span>}
+                      </p>
+                      <p className="text-[9px] tabular-nums text-muted">
+                        士气 <b style={{ color: low ? '#e0574c' : '#6fbf73' }}>{member.morale}</b> · 生命{' '}
+                        <b className="text-sand">{member.hp}</b>
+                      </p>
+                      <p className="truncate text-[9px] text-[#8fb2c6]">
+                        {member.statuses.length ? member.statuses.join('·') : '正常'}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
             {scene.deltas.length > 0 && (
               <div className="mt-3 border-t-2 border-line-soft pt-2.5">

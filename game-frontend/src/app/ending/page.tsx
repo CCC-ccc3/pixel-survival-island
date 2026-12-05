@@ -1,27 +1,53 @@
 'use client';
 
+/**
+ * 结局页：好 / 遗憾 / 坏三档。
+ *
+ * 档位不是写死的，而是按「活下来几个人」算出来的：
+ *   好结局   三个人一起逃出去
+ *   遗憾结局 有人没撑住，剩下的逃出去了
+ *   坏结局   一个都没剩
+ * 所以同一个结局 id 在不同一局里可能落在不同档位上。
+ */
+
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import CharacterAvatar from '@/components/CharacterAvatar';
 import PixelIcon from '@/components/PixelIcon';
 import PixelBackdrop from '@/components/PixelBackdrop';
-import { ENDING_ILLUST } from '@/game/data/illusts';
-import { asset } from '@/lib/asset';
-import { crewOf } from '@/game/data/characters';
+import { CHARACTER_BY_ID, crewOf } from '@/game/data/characters';
 import { ROUTE_LABEL } from '@/game/data/days';
+import { TIER_EN, TIER_LABEL } from '@/game/data/endings';
 import { describeEnding } from '@/game/engine';
+import { asset } from '@/lib/asset';
 import { loadRun } from '@/lib/runStore';
 import { hasSession } from '@/lib/auth';
-import { TOTAL_DAYS, type GameState } from '@/game/state';
+import { TOTAL_DAYS, type EndingTier, type GameState } from '@/game/state';
 
 interface EndingView {
-  id: keyof typeof ENDING_ILLUST;
+  id: string;
   title: string;
-  type: 'good' | 'bad';
+  tier: EndingTier;
   subtitle: string;
   text: string;
-  hint: string;
-  main: boolean;
+  illust: string;
+  alive: number;
+  crew: Array<{ name: string; morale: number; hp: number; alive: boolean; captain: boolean; statuses: string[] }>;
+}
+
+const TIER_COLOR: Record<EndingTier, string> = {
+  good: '#6fbf73',
+  regret: '#e0a04c',
+  bad: '#c74a3f',
+};
+
+/** 档位说明要按「活下来几个人」分支，否则 3/3 全员活着却写「有人留在了岛上」会自相矛盾 */
+function tierText(tier: EndingTier, alive: number): string {
+  if (tier === 'good') return '三个人一起上了船。目标完成了。';
+  if (tier === 'bad') return '一个都没剩。风暴过后，这座岛什么都没留下。';
+  if (alive >= 3) return '三个人都还在，但谁也没走成 —— 岛把所有人都留下了。';
+  if (alive > 0) return '有人留在了岛上。剩下的人逃出去了 —— 这算赢，但没人会这么说。';
+  return '没有人回来。';
 }
 
 export default function EndingPage() {
@@ -46,10 +72,9 @@ export default function EndingPage() {
       return;
     }
     setState(snapshot.state);
-    setEnding(describeEnding(snapshot.state));
+    setEnding(describeEnding(snapshot.state) as EndingView);
   }, [router]);
 
-  /** 再来一局：回到选人页，重新抽一份队伍（沿用同一套开局流程） */
   const restart = () => {
     if (busy) return;
     setBusy(true);
@@ -64,119 +89,143 @@ export default function EndingPage() {
     );
   }
 
-  const good = ending.type === 'good';
-  const accent = good ? '#6fbf73' : '#e0574c';
-
-  const illust = ENDING_ILLUST[ending.id] ?? 'desolate';
+  const accent = TIER_COLOR[ending.tier];
 
   return (
     <>
-      <PixelBackdrop weather={good ? 'day' : 'storm'} />
+      <PixelBackdrop weather={ending.tier === 'good' ? 'day' : 'storm'} />
       <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col justify-start px-4 py-10 lg:justify-center">
-      <div className="pixel-panel overflow-hidden">
-        {/* 结局插图：与剧情弹窗同一套像素图 */}
-        <div className="relative h-44 w-full overflow-hidden border-b-2 border-line-soft bg-[#0a1119] sm:h-56">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={asset(`/images/illust/${illust}.png`)}
-            alt=""
-            className="h-full w-full object-cover"
-            style={{ imageRendering: 'pixelated', filter: 'brightness(1.55) contrast(1.08) saturate(1.05)' }}
-            draggable={false}
-          />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-panel/95 via-panel/10 to-transparent" />
-        </div>
-        <div
-          className="border-b-2 px-5 py-4 sm:px-7"
-          style={{ borderColor: accent, backgroundColor: good ? 'rgba(111,191,115,0.08)' : 'rgba(224,87,76,0.08)' }}
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className="border-2 px-2 py-0.5 text-[10px] font-bold tracking-[0.25em]"
-              style={{ color: accent, borderColor: accent }}
-            >
-              {good ? 'GOOD ENDING' : 'BAD ENDING'}
-            </span>
-            <span className="pixel-tag">{ending.main ? '主结局' : '判定补充结局'}</span>
-            <span className="text-[10px] tracking-wider text-muted">第 {Math.min(state.day, TOTAL_DAYS)} 天结束</span>
-          </div>
-          <h1 className="text-shadow-hard mt-2 text-3xl font-black tracking-[0.12em]" style={{ color: accent }}>
-            {ending.title}
-          </h1>
-          <p className="mt-1 text-[11px] tracking-[0.15em] text-muted">{ending.subtitle}</p>
-        </div>
-
-        <div className="px-5 py-5 sm:px-7">
-          <p className="whitespace-pre-line text-[13px] leading-[2] text-[#d9d2c2]">{ending.text}</p>
-
-          <div className="pixel-divider my-5" />
-
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {[
-              { label: '存活', value: `${Math.min(state.day, TOTAL_DAYS)} 天` },
-              { label: '路线', value: state.route ? ROUTE_LABEL[state.route] : '未选定' },
-              { label: '剩余食物', value: `${state.food}` },
-              { label: '剩余淡水', value: `${state.water}` },
-            ].map((item) => (
-              <div key={item.label} className="pixel-panel-soft px-2 py-2 text-center">
-                <p className="text-[10px] tracking-widest text-muted">{item.label}</p>
-                <p className="mt-0.5 text-sm font-bold text-sand">{item.value}</p>
-              </div>
-            ))}
+        <div className="pixel-panel overflow-hidden">
+          {/* 结局插图 */}
+          <div className="relative h-44 w-full overflow-hidden border-b-2 border-line-soft bg-[#0a1119] sm:h-56">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={asset(`/images/illust/${ending.illust}.png`)}
+              alt=""
+              className="h-full w-full object-cover"
+              style={{ imageRendering: 'pixelated', filter: 'brightness(1.55) contrast(1.08) saturate(1.05)' }}
+              draggable={false}
+            />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-panel/95 via-panel/10 to-transparent" />
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted">
-            <span className="flex items-center gap-1.5">
-              <PixelIcon name="hp" size={12} color={accent} />
-              生命 {state.hp}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <PixelIcon name="morale" size={12} color="#6fbf73" />
-              士气 {state.morale}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <PixelIcon name="food" size={12} color="#f2b544" />
-              体力 {state.stamina}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <PixelIcon name="bandage" size={12} color="#d9a3a3" />
-              绷带 {state.bandage}
-            </span>
+          <div
+            className="border-b-2 px-5 py-4 sm:px-7"
+            style={{ borderColor: accent, backgroundColor: `${accent}14` }}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className="border-2 px-2 py-0.5 text-[10px] font-bold tracking-[0.25em]"
+                style={{ color: accent, borderColor: accent }}
+              >
+                {TIER_EN[ending.tier]}
+              </span>
+              <span className="pixel-tag">{TIER_LABEL[ending.tier]}</span>
+              <span className="pixel-tag">活下来 {ending.alive} / 3</span>
+              <span className="text-[10px] tracking-wider text-muted">撑到第 {Math.min(state.day, TOTAL_DAYS)} 天</span>
+            </div>
+            <h1 className="text-shadow-hard mt-2 text-3xl font-black tracking-[0.12em]" style={{ color: accent }}>
+              {ending.title}
+            </h1>
+            <p className="mt-1 text-[11px] tracking-[0.15em] text-muted">{ending.subtitle}</p>
           </div>
 
-          <p className="mt-4 border-l-2 border-line pl-2 text-[10px] leading-relaxed text-[#5d7386]">
-            触发条件：{ending.hint}
-          </p>
+          <div className="px-5 py-5 sm:px-7">
+            <p className="whitespace-pre-line text-[13px] leading-[2] text-[#d9d2c2]">{ending.text}</p>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            {crewOf(state.members).map((character) => (
-              <div key={character.id} className="flex items-center gap-1.5">
-                <CharacterAvatar character={character} size={36} framed={false} className="opacity-80" />
-                <div className="leading-tight">
-                  <p className="text-[10px] font-bold text-sand">{character.name}</p>
-                  <p className="text-[9px] text-[#5d7386]">{character.id === 'naiva' ? '队长' : character.role}</p>
+            <div className="pixel-divider my-5" />
+
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {[
+                { label: '存活', value: `${Math.min(state.day, TOTAL_DAYS)} / ${TOTAL_DAYS} 天` },
+                { label: '活下来', value: `${ending.alive} / 3 人` },
+                { label: '路线', value: state.route ? ROUTE_LABEL[state.route] : '未选定' },
+                { label: '队长', value: CHARACTER_BY_ID[state.captain]?.name ?? '—' },
+              ].map((item) => (
+                <div key={item.label} className="pixel-panel-soft px-2 py-2 text-center">
+                  <p className="text-[10px] tracking-widest text-muted">{item.label}</p>
+                  <p className="mt-0.5 text-sm font-bold text-sand">{item.value}</p>
                 </div>
-              </div>
-            ))}
-            <p className="ml-1 basis-full text-[10px] leading-relaxed text-muted sm:basis-auto">
-              {good ? '这一局的三个人都活了下来。回主菜单可以再试另一条路线。' : '这一局到此为止。换一条路、换一套队伍，结果可能完全不同。'}
+              ))}
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted">
+              <span className="flex items-center gap-1.5">
+                <PixelIcon name="food" size={12} color="#f2b544" />
+                食物 {state.food}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <PixelIcon name="water" size={12} color="#55a8c2" />
+                淡水 {state.water}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <PixelIcon name="stamina" size={12} color="#d8c76a" />
+                体力 {state.stamina}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <PixelIcon name="bandage" size={12} color="#d9a3a3" />
+                绷带 {state.bandage}
+              </span>
+              {state.route && (
+                <span className="flex items-center gap-1.5">
+                  <PixelIcon name={state.route === 'signal' ? 'signal' : 'raft'} size={12} color="#8fb2c6" />
+                  进度 {state.route === 'signal' ? state.signalProgress : state.raftProgress}
+                </span>
+              )}
+            </div>
+
+            <p className="mt-4 border-l-2 pl-2 text-[11px] leading-relaxed text-[#8fb2c6]" style={{ borderColor: accent }}>
+              {tierText(ending.tier, ending.alive)}
             </p>
+
+            {/* 三个人的下场 */}
+            <div className="mt-4 grid gap-2 sm:grid-cols-3">
+              {crewOf(state.crew.map((m) => m.id)).map((character) => {
+                const member = state.crew.find((m) => m.id === character.id);
+                if (!member) return null;
+                return (
+                  <div
+                    key={character.id}
+                    className={`flex items-center gap-2 border-2 px-2 py-1.5 ${
+                      member.alive ? 'border-line bg-panel-2' : 'border-line-soft bg-[#0b141d] opacity-65'
+                    }`}
+                  >
+                    <CharacterAvatar character={character} size={36} framed={false} className="opacity-85" />
+                    <div className="min-w-0 leading-tight">
+                      <p className="flex items-center gap-1 truncate text-[11px] font-bold text-sand">
+                        {character.name}
+                        {member.id === state.captain && <span className="text-[9px] text-amber">★</span>}
+                      </p>
+                      <p className={`text-[9px] ${member.alive ? 'text-good' : 'text-danger'}`}>
+                        {member.alive ? '活着' : member.fled ? '自己走了' : '死了'}
+                      </p>
+                      <p className="truncate text-[9px] text-[#5d7386]">
+                        士气 {member.morale} · 生命 {member.hp}
+                        {Object.keys(member.statuses).length ? ` · 带伤 ${Object.keys(member.statuses).length} 处` : ''}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => router.push('/menu')} className="pixel-btn text-sm">
+                返回主菜单
+              </button>
+              <button type="button" onClick={restart} disabled={busy} className="pixel-btn pixel-btn-primary text-sm">
+                {busy ? '正在重启…' : '再来一局'}
+              </button>
+              <p className="ml-1 basis-full text-[10px] leading-relaxed text-muted sm:basis-auto">
+                换一套队伍、换一条路线，结局档位会完全不同。
+              </p>
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap justify-end gap-2 border-t-2 border-line-soft px-5 py-4 sm:px-7">
-          <button type="button" onClick={() => router.push('/menu')} className="pixel-btn text-sm">
-            返回主菜单
-          </button>
-          <button type="button" onClick={restart} disabled={busy} className="pixel-btn pixel-btn-primary text-sm">
-            {busy ? '正在重启…' : '再来一局'}
-          </button>
-        </div>
-      </div>
-
-      <p className="mt-3 text-center text-[10px] text-[#4f6373]">
-        结局文案来自剧本原文，未做删改。本局随机种子：{state.seed}
-      </p>
+        <p className="mt-3 text-center text-[10px] text-[#4f6373]">
+          结局文案来自剧本原文，未做删改。本局随机种子：{state.seed}
+        </p>
       </main>
     </>
   );

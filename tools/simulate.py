@@ -1,161 +1,174 @@
-"""无界面批量模拟：批量打局，统计结局分布与崩溃情况。
+"""批量压测：用两种打法各跑 N 局，看结局分布与死亡人数。
 
-    python tools/simulate.py 2000            # 两种打法各跑一遍
-    python tools/simulate.py 2000 chain      # 只跑目标导向打法
-    python tools/simulate.py 2000 random     # 只跑乱点打法
+    python tools/simulate.py 400 both
+    python tools/simulate.py 400 chain
+    python tools/simulate.py 400 random
 
-两种打法故意保留差异：
-  random  完全乱点，代表"第一次玩、还没搞懂规则的人"——用来压测崩溃与死锁；
-  chain   目标导向，代表"看懂要求后按主线推进的人"——用来看游戏到底能不能赢。
-好结局如果连 chain 都拿不到，说明设计有死结，不是难度问题。
+「目标导向」= 每天优先推主线卡、派人派最对口的、值夜、伤病优先。
+「乱点」= 随机抽行动、随机派人、不守夜、平均分。
+两者差距就是「这个游戏有没有策略空间」的量化答案。
 """
 
 from __future__ import annotations
 
 import os
-import random
 import sys
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from game.data import ENDINGS, get_day_actions
-from game.engine import auto_pair, decide_ending, lock_route, perform_action, resolve_night
-from game.rng import Rng
-from game.state import SCORE, GameState
-
-# 目标导向打法用：开局前先想好走哪条线，前两天据此准备材料
-_INTENT = {"route": "signal"}
-
-HEAL_WORDS = ("救", "伤", "养", "停", "守")
-SUPPLY_WORDS = ("囤", "吃", "林", "礁")
-
-# 主线推进动作按 id 认，不按标题猜，免得"抢修/抢救"这类动作被误当成建造
-SIGNAL_BUILD = ("d3-signal-a", "d4-signal-a", "d6-signal-a")
-SIGNAL_STABLE = ("d4-signal-b", "d6-signal-a")
-RAFT_BUILD = ("d3-raft-a", "d4-raft-a", "d5-raft-b")
-RAFT_REINFORCE = ("d6-raft-b",)
+from game.data import ENDINGS, ending_tier, get_day_actions, lock_reason  # noqa: E402
+from game.engine import (  # noqa: E402
+    can_dispatch,
+    dispatch_options,
+    lock_route,
+    perform_action,
+    resolve_night,
+    start_game,
+)
+from game.roster import random_trio  # noqa: E402
+from game.rng import Rng  # noqa: E402
+from game.state import TOTAL_DAYS, alive_members  # noqa: E402
 
 
-def _live(state: GameState):
-    return [a for a in get_day_actions(state) if not (a.lock and a.lock(state))]
+def _pick_team(rng: Rng):
+    ids = random_trio(rng)
+    return ids, ids[0]
 
 
-def _chain_pick(state: GameState, actions):
-    """目标导向：先保命，再推进主线，最后补物资。"""
-    if state.water <= 3:
-        for a in actions:
-            if "水" in a.title or "囤" in a.title:
-                return a
-    if state.injury or state.fever or state.hp <= 5:
-        for a in actions:
-            if any(k in a.title for k in HEAL_WORDS):
-                return a
-    if state.morale <= 25:
-        for a in actions:
-            if "人心" in a.title or "停" in a.title:
-                return a
-    if state.route is None and _INTENT["route"] == "signal" and state.mirror < 2:
-        for a in actions:
-            if "礁" in a.title:
-                return a
-    if state.route is None and _INTENT["route"] == "raft" and state.vine < 3:
-        for a in actions:
-            if "雨林" in a.title or "林子" in a.title:
-                return a
-    if state.route == "signal":
-        if state.signal_progress < SCORE["signal_ready"]:
-            for a in actions:
-                if a.id in SIGNAL_BUILD:
-                    return a
-        if not state.signal_stable:
-            for a in actions:
-                if a.id in SIGNAL_STABLE:
-                    return a
-    if state.route == "raft":
-        if state.raft_progress < SCORE["raft_ready"]:
-            for a in actions:
-                if a.id in RAFT_BUILD:
-                    return a
-        if state.day >= 6 and not state.raft_reinforced:
-            for a in actions:
-                if a.id in RAFT_REINFORCE:
-                    return a
-        if state.raft_progress < SCORE["raft_full"] and state.day <= 5:
-            for a in actions:
-                if a.id in RAFT_BUILD:
-                    return a
-    for a in actions:
-        if any(k in a.title for k in SUPPLY_WORDS):
-            return a
-    return actions[0]
+def _assign(state, action, policy, rng: Rng):
+    options = dispatch_options(state, action)
+    if not options:
+        return []
+    if policy == "random":
+        size = 1 if action.max_workers < 2 else rng.randint(2) + 1
+        pool = list(options)
+        first = rng.pick(pool)
+        picked = [first["id"]]
+        if size > 1:
+            rest = [o["id"] for o in pool if o["id"] != first["id"]]
+            if rest and can_dispatch(state, action, picked + [rng.pick(rest)]) is None:
+                picked.append(rng.pick(rest))
+        return picked
+
+    ranked = sorted(options, key=lambda o: (-o["points"], -o["obedience"]))
+    best = [ranked[0]["id"]]
+    if action.max_workers >= 2 and len(ranked) > 1:
+        two = best + [ranked[1]["id"]]
+        if can_dispatch(state, action, two) is None:
+            return two
+    return best
 
 
-def _random_pick(state: GameState, actions, rng: Rng):
-    return rng.pick(actions)
+YIELD = {
+    "p-water": ("water",),
+    "p-food": ("food",),
+    "p-scavenge": ("wood", "vine", "mirror", "bandage"),
+    "p-build": ("shelter",),
+    "p-treat": (),
+    "p-rest": ("stamina",),
+}
 
 
-def play_one(seed: int, policy: str = "chain", intent: str | None = None) -> str:
-    members = auto_pair(seed)
-    plan = intent or ("signal" if seed % 2 else "raft")
-    _INTENT["route"] = plan
-    state = GameState(seed=seed, members=members)
-    rng = Rng(seed ^ 0x5F3759DF)
-    picker = _random_pick if policy == "random" else _chain_pick
+def _choose_action(state, policy, rng: Rng):
+    all_today = get_day_actions(state)
+    actions = [a for a in all_today if not lock_reason(state, a)]
+    if not actions:
+        return None
+    if policy == "random":
+        return rng.pick(actions)
 
-    guard = 0
-    while state.phase != "ending" and guard < 40:
-        guard += 1
+    # 目标导向：能推主线就推主线；主线被材料卡住，就先去补那样材料
+    story = [a for a in actions if a.id[0] in ("s", "r", "d")]
+    if story:
+        return story[0]
+
+    blocked = [a for a in all_today if lock_reason(state, a)]
+    missing = []
+    for action in blocked:
+        missing.extend(k for k, need in action.lock.items() if getattr(state, k, 0) < need)
+    if missing:
+        want = missing[0]
+        for action in actions:
+            if want in YIELD.get(action.id, ()):
+                return action
+    pools = [a for a in actions if a.id.startswith("p-")]
+    return pools[0] if pools else actions[0]
+
+
+def play_one(seed: int, policy: str = "chain") -> dict:
+    rng = Rng(seed, 0)
+    ids, captain = _pick_team(rng)
+    state = start_game(ids, captain, seed)
+    route = ("signal" if seed % 2 else "raft") if policy == "chain" else ("raft" if seed % 2 else "signal")
+
+    steps = 0
+    while state.phase != "ending" and steps < 60:
+        steps += 1
         if state.day == 3 and state.route is None:
-            route = ("signal" if rng.chance(0.5) else "raft") if policy == "random" else plan
             state, _ = lock_route(state, route)
+
+        action = _choose_action(state, policy, rng)
+        if action is None:
+            state, _ = resolve_night(state, "none", "fair")
             continue
-        actions = _live(state)
-        if not actions:
-            return "stuck_day%d" % state.day
-        if policy == "random":
-            pick = picker(state, actions, rng)
-        else:
-            pick = picker(state, actions)
-        state, scene = perform_action(state, pick.id)
+        assigned = _assign(state, action, policy, rng)
+        try:
+            state, _ = perform_action(state, action.id, assigned)
+        except ValueError:
+            state, _ = resolve_night(state, "none", "fair")
+            continue
         if state.phase == "ending":
             break
-        state, _ = resolve_night(state)
+        if policy == "chain":
+            state, _ = resolve_night(state, "watch", "weak")
+        else:
+            state, _ = resolve_night(state, "random", "fair")
 
-    if state.phase != "ending":
-        return decide_ending(state)
-    return state.ending_id or decide_ending(state)
-
-
-def report(total: int, policy: str) -> None:
-    base = random.randint(1, 2 ** 30)
-    counts = Counter()
-    days = []
-    for i in range(total):
-        seed = base + i
-        counts[play_one(seed, policy)] += 1
-        days.append(seed)
-
-    label = "乱点" if policy == "random" else "目标导向"
-    print("\n[%s] %d 局" % (label, total))
-    print("-" * 56)
-    for ending_id, n in counts.most_common():
-        end = ENDINGS.get(ending_id)
-        title = end.title if end else ending_id
-        tag = "好结局" if end and end.type == "good" else "坏结局"
-        print("  %-16s %-6s %6d  %5.1f%%" % (title, tag, n, n * 100.0 / total))
-    print("-" * 56)
-    good = sum(n for k, n in counts.items() if k in ENDINGS and ENDINGS[k].type == "good")
-    print("  好结局合计 %.1f%%" % (good * 100.0 / total))
+    alive = len(alive_members(state))
+    tier = ending_tier(state.ending_id, state) if state.ending_id else "none"
+    return {
+        "seed": seed,
+        "ending": state.ending_id or "none",
+        "tier": tier,
+        "day": min(state.day, TOTAL_DAYS),
+        "alive": alive,
+        "fled": len([m for m in state.crew if m.fled]),
+    }
 
 
-def main() -> None:
-    total = int(sys.argv[1]) if len(sys.argv) > 1 else 500
-    which = sys.argv[2] if len(sys.argv) > 2 else "both"
-    if which in ("both", "chain"):
-        report(total, "chain")
-    if which in ("both", "random"):
-        report(total, "random")
+TIER_LABEL = {"good": "好结局", "regret": "遗憾", "bad": "坏结局", "none": "未结束"}
+
+
+def run(count: int, policy: str):
+    results = [play_one(i + 1, policy) for i in range(count)]
+    tiers = Counter(r["tier"] for r in results)
+    endings = Counter(r["ending"] for r in results)
+    days = [r["day"] for r in results]
+    alive = Counter(r["alive"] for r in results)
+
+    label = {"chain": "目标导向", "random": "乱点"}.get(policy, policy)
+    print("=" * 58)
+    print("%s · %d 局" % (label, count))
+    print("  平均存活 %.1f 天（最早 %d / 最晚 %d）" % (sum(days) / len(days), min(days), max(days)))
+    for tier in ("good", "regret", "bad", "none"):
+        if tiers.get(tier):
+            print("  %-6s %5.1f%%  (%d)" % (TIER_LABEL[tier], tiers[tier] * 100.0 / count, tiers[tier]))
+    print("  活下来的人数：" + "，".join("%d 人 %d 局" % (k, v) for k, v in sorted(alive.items(), reverse=True)))
+    print("  结局明细：")
+    for ending_id, hits in endings.most_common():
+        title = ENDINGS.get(ending_id, {}).get("title", ending_id)
+        print("    %-14s %5.1f%%  %s" % (ending_id, hits * 100.0 / count, title))
+    return tiers
+
+
+def main():
+    count = int(sys.argv[1]) if len(sys.argv) > 1 else 300
+    mode = sys.argv[2] if len(sys.argv) > 2 else "both"
+    if mode in ("chain", "both"):
+        run(count, "chain")
+    if mode in ("random", "both"):
+        run(count, "random")
 
 
 if __name__ == "__main__":

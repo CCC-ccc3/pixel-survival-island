@@ -8,8 +8,8 @@ import pygame
 
 # ---------------------------------------------------------------- 尺寸
 SCREEN_W, SCREEN_H = 1280, 720
-HUD_H = 96
-CARD_W, CARD_H = 384, 176
+HUD_H = 112
+CARD_W, CARD_H = 384, 168
 
 # ---------------------------------------------------------------- 调色板
 BG_DEEP = (10, 14, 20)
@@ -41,6 +41,19 @@ VERDICT_COLORS = {
     "fail": BAD,
     "fatal": GRIM,
     "neutral": (128, 150, 166),
+}
+
+# 结局三档配色
+TIER_COLORS = {
+    "good": GOOD,
+    "regret": NEUTRAL,
+    "bad": GRIM,
+}
+
+TIER_LABEL = {
+    "good": "好结局",
+    "regret": "遗憾结局",
+    "bad": "坏结局",
 }
 
 VERDICT_LABEL = {

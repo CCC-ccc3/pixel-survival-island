@@ -2,8 +2,7 @@
 
     python tools/smoke.py 20
 
-从标题页开始，走"选人 → 出发 → 每天选行动 → 夜晚 → 结局"的完整链路，
-所以选人页和游戏页都在覆盖范围内。
+链路：标题页 → 选人（选 3 + 定队长）→ 出发 → 每天「选行动 → 派遣 → 值夜/分配 → 夜晚」→ 结局。
 """
 
 from __future__ import annotations
@@ -20,13 +19,11 @@ sys.path.insert(0, BASE)
 
 import pygame
 
-from game.engine import start_game
-from game.roster import MEMBER_IDS
+from game.engine import can_dispatch, start_game
+from game.roster import CHARACTER_IDS
 from ui.scenes import CrewScene, EndingScene, PlayScene
 
-MAX_STEPS = 6000
-
-HEAL_IDS = ("d2-c", "d3-raft-c", "d4-signal-c", "d4-raft-c", "d5-signal-c", "d5-raft-c", "d6-signal-c")
+MAX_STEPS = 9000
 
 
 def click(scene, pos):
@@ -34,42 +31,51 @@ def click(scene, pos):
 
 
 def _pick_action(state, cards):
-    """简单策略：水少先取水，有伤先处理，否则推进主线/第一张可用卡。"""
+    """简单策略：水少先取水，其次推进主线卡，最后随便一张能点的。"""
     usable = [c for c in cards if c.locked is None]
     if not usable:
         raise RuntimeError("第 %d 天三张卡全部不可选" % state.day)
-    if state.water <= 3:
+    if state.water <= 4:
         for c in usable:
-            if "水" in c.action.title or "囤" in c.action.title:
+            if c.action.id == "p-water":
                 return c
-    if state.injury or state.fever:
+    if state.food <= 4:
         for c in usable:
-            if c.action.id in HEAL_IDS:
+            if c.action.id == "p-food":
                 return c
-    for key in ("反光", "装置", "层", "筏", "藤", "树"):
-        for c in usable:
-            if key in c.action.title:
-                return c
+    for c in usable:
+        if c.action.id[:1] in ("s", "r", "d"):
+            return c
     return usable[0]
 
 
 def play(app, seed: int) -> str:
-    # 选人页：点两张卡再出发，顺便覆盖选人交互
     crew = CrewScene(app)
     app.scene = crew
     app._fade_dir = 0
     app._fade = 0
-    first = MEMBER_IDS[seed % len(MEMBER_IDS)]
-    second = MEMBER_IDS[(seed // 3 + 2) % len(MEMBER_IDS)]
-    if second == first:
-        second = MEMBER_IDS[(MEMBER_IDS.index(first) + 1) % len(MEMBER_IDS)]
-    click(crew, crew.cards[MEMBER_IDS.index(first)].rect.center)
-    click(crew, crew.cards[MEMBER_IDS.index(second)].rect.center)
-    if len(crew.selected) != 2:
-        raise RuntimeError("选人页没有成功选中两人")
+
+    picks = [CHARACTER_IDS[(seed + i * 2) % len(CHARACTER_IDS)] for i in range(3)]
+    picks = list(dict.fromkeys(picks))
+    while len(picks) < 3:
+        for cid in CHARACTER_IDS:
+            if cid not in picks:
+                picks.append(cid)
+                break
+    for mid in picks:
+        card = crew.cards[CHARACTER_IDS.index(mid)]
+        click(crew, card.rect.center)
+    if len(crew.selected) != 3:
+        raise RuntimeError("选人页没有成功选中三人：%s" % crew.selected)
+    # 把队长换成第二个，覆盖「点槽位换队长」
+    if len(crew.slot_rects) >= 2:
+        click(crew, crew.slot_rects[1][0].center)
+        if crew.captain != crew.selected[1]:
+            raise RuntimeError("点槽位没能换队长")
     click(crew, crew.btn_go.rect.center)
 
     steps = 0
+    saw_verdict = False
     while steps < MAX_STEPS:
         steps += 1
         app.step(0.016, [])
@@ -77,16 +83,42 @@ def play(app, seed: int) -> str:
 
         if isinstance(current, EndingScene):
             app.render()
-            return current.ending.id
+            return "%s(%s)" % (current.scene.ending_id, current.tier)
+
         if not isinstance(current, PlayScene) or app._fade_dir != 0:
             continue
 
         if current.dialog.active:
+            scene = current.dialog.scene
+            if scene and scene.verdict in ("success", "mixed", "fail", "fatal") and scene.headline:
+                saw_verdict = True
             current.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE))
-        elif current.mode == "route" and current.route_cards:
-            click(current, current.route_cards[0].rect.center)
+            continue
+
+        if current.mode == "route" and current.route_cards:
+            click(current, current.route_cards[seed % 2].rect.center)
         elif current.mode == "choose" and current.cards:
-            click(current, _pick_action(current.state, current.cards).rect.center)
+            card = _pick_action(current.state, current.cards)
+            click(current, card.rect.center)
+        elif current.mode == "dispatch":
+            action = current.pending_action
+            reason = can_dispatch(current.state, action, current.assigned)
+            if reason:
+                for tile in current.dispatch_tiles:
+                    if tile.key not in current.assigned:
+                        click(current, tile.rect.center)
+                        break
+            reason = can_dispatch(current.state, action, current.assigned)
+            if reason:
+                raise RuntimeError("派遣无法成立：%s" % reason)
+            if not current.confirm_rect.width:
+                raise RuntimeError("派遣确认按钮没有画出来")
+            click(current, current.confirm_rect.center)
+        elif current.mode == "nightplan":
+            click(current, current.watch_tiles[seed % 3].rect.center)
+            click(current, current.ration_tiles[seed % 3].rect.center)
+            click(current, current.confirm_rect.center)
+
     raise RuntimeError("流程没有在 %d 步内结束" % MAX_STEPS)
 
 

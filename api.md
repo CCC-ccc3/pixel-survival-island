@@ -159,7 +159,7 @@
 
 | 字段 | 类型 | 必填 | 约束 |
 | --- | --- | --- | --- |
-| day | int | 是 | 1–7（v2.0 起为 7 天，旧值 1–5 会被拒绝） |
+| day | int | 是 | 1–13（v3.0 为 12 天；第 12 夜结算后 `day` 为 13 再判定，故上限 13） |
 | phase | string | 是 | `day`/`night`/`ending` |
 | route | string\|null | 否 | `signal`/`raft`/null |
 | stateJson | string | 是 | ≤ 64KB，必须能通过前端 `GameState` 类型校验 |
@@ -174,22 +174,30 @@
 
 ```json
 {
-  "version": 1,
+  "version": 3,
   "day": 3,
   "phase": "day",
   "route": "signal",
-  "food": 4,
-  "water": 3,
+  "captain": "naiwa",
+  "crew": [
+    { "id": "naiwa", "morale": 77, "hp": 10, "alive": true, "fatigue": 1, "saved": false, "fled": false, "statuses": {} },
+    { "id": "naifen", "morale": 58, "hp": 8, "alive": true, "fatigue": 2, "saved": false, "fled": false, "statuses": { "injury": true } },
+    { "id": "nacha", "morale": 61, "hp": 10, "alive": true, "fatigue": 0, "saved": false, "fled": false, "statuses": {} }
+  ],
+  "food": 12,
+  "water": 11,
   "stamina": 11,
   "bandage": 2,
-  "morale": 72,
-  "hp": 10,
   "inventory": { "wood": 2, "vine": 0, "mirror": 1 },
-  "injury": false,
   "shelter": true,
   "signalProgress": 1,
   "raftProgress": 0,
-  "flags": { "highRiskSail": false, "raftReinforced": false, "diarrhea": false, "signalStable": false },
+  "signalStable": false,
+  "raftReinforced": false,
+  "signalDamaged": false,
+  "raftDamaged": false,
+  "nightWatch": null,
+  "lastAssigned": ["naifen"],
   "seed": 1738283921,
   "rngCalls": 37,
   "log": [
@@ -199,7 +207,8 @@
 }
 ```
 
-> `log` 仅保留最近 60 条，防止 stateJson 超出 64KB。
+> `log` 仅保留最近 80 条（`SCORE.maxLog`），防止 stateJson 超出 64KB。
+> 士气与生命不再存在根级：`morale` / `hp` / `injury` / `flags` 一律下沉到 `crew[i]`，根级只保留团队资源与主线字段。
 
 ### 2.5 删除存档（扩展）
 

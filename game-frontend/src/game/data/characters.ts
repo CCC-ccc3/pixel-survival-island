@@ -1,66 +1,73 @@
-import { MEMBERS, MEMBER_BY_ID, ABILITIES, type MemberId } from './roster';
+/**
+ * 角色展示层：把 roster 的定义拼上立绘路径，给选人页、队伍栏、结局页共用。
+ *
+ * 7 个角色全部可选，每个人都是一个「正面能力 + 负面能力」的组合；
+ * 立绘按 id 拼路径，同名 PNG 放进 public/images/characters/ 即可替换，代码不用改。
+ */
+
+import { CHARACTER_IDS, CHARACTERS as ROSTER, SKILL_LABELS, type AbilityDef, type CharacterDef, type MemberId, type SkillKey } from './roster';
 import { asset } from '@/lib/asset';
 
-export type CharacterId = 'naiva' | MemberId;
-
 export interface Character {
-  id: CharacterId;
+  id: MemberId;
   name: string;
+  /** 定位 / 正面能力，例如「木工 / 巧手」 */
   role: string;
+  title: string;
   /** 全身立绘（透明背景，竖版） */
   image: string;
   /** 头部特写方图，用在小尺寸头像处 */
   bust: string;
   tagline: string;
-  traits: string[];
+  voice: string;
+  plus: AbilityDef;
+  minus: AbilityDef;
+  skills: string[];
   /** 展示时角色身后的柔光色，取自角色主色 */
   glow: string;
+  def: CharacterDef;
 }
 
-/**
- * 人物图片资产：把同名 PNG 放进 public/images/characters/ 即可替换，代码不用改。
- * 要求：透明背景、竖版全身像、七张高度一致（默认 900px 高），
- * 背景必须真透明（不能是烘焙进 JPG 的棋盘格），否则深色面板上会露出白底。
- * 换上新的原始素材后可用 `node scripts/prepare-characters.mjs <src.jpg> <name>` 自动抠图。
- *
- * 主角奶娃固定在场且没有特殊能力；其余 6 人是候选队员，开局选 2 个。
- */
+function skillNames(skills: Partial<Record<SkillKey, number>>): string[] {
+  return Object.entries(skills)
+    .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
+    .map(([key, value]) => `${SKILL_LABELS[key] ?? key} ${value}`);
+}
 
-/** 主角：没有被动，唯一的"能力"是拍板 */
-export const LEADER: Character = {
-  id: 'naiva',
-  name: '奶娃',
-  role: '队长 / 玩家',
-  image: asset('/images/characters/naiva.png'),
-  bust: asset('/images/characters/naiva-bust.png'),
-  tagline: '所有抉择由你做出',
-  traits: ['没有专属能力', '每一次选择都决定所有人的生死与信任'],
-  glow: '#f2cf5b',
-};
-
-/** 6 名候选队员：角色信息取自 roster，图片按 id 拼路径 */
-export const CANDIDATES: Character[] = MEMBERS.map((member) => {
-  const ability = ABILITIES[member.ability];
+/** 7 名可选角色：角色信息取自 roster，图片按 id 拼路径 */
+export const CAST: Character[] = CHARACTER_IDS.map((id) => {
+  const def = ROSTER[id];
   return {
-    id: member.id,
-    name: member.name,
-    role: `${member.title} / ${ability.name}`,
-    image: asset(`/images/characters/${member.id}.png`),
-    bust: asset(`/images/characters/${member.id}-bust.png`),
-    tagline: member.tagline,
-    traits: [ability.brief, member.voice],
-    glow: member.color,
+    id,
+    name: def.name,
+    title: def.title,
+    role: `${def.title} / ${def.plus.name}`,
+    image: asset(`/images/characters/${id}.png`),
+    bust: asset(`/images/characters/${id}-bust.png`),
+    tagline: def.tagline,
+    voice: def.voice,
+    plus: def.plus,
+    minus: def.minus,
+    skills: skillNames(def.skills),
+    glow: def.color,
+    def,
   };
 });
 
-export const CHARACTERS: Character[] = [LEADER, ...CANDIDATES];
+export const CHARACTER_BY_ID = Object.fromEntries(CAST.map((item) => [item.id, item])) as Record<MemberId, Character>;
 
-export const CHARACTER_BY_ID = Object.fromEntries(CHARACTERS.map((item) => [item.id, item])) as Record<
-  CharacterId,
-  Character
->;
+/** 兼容旧名字 */
+export const CHARACTERS = CAST;
+export const CANDIDATES = CAST;
 
-/** 按当前队伍拼出「队长 + 两名队员」的展示列表 */
-export function crewOf(members: MemberId[]): Character[] {
-  return [LEADER, ...members.map((id) => CHARACTER_BY_ID[MEMBER_BY_ID[id].id])];
+export function character(id: MemberId): Character {
+  return CHARACTER_BY_ID[id];
 }
+
+/** 按当前队伍拼出展示列表（顺序 = 队伍顺序） */
+export function crewOf(ids: MemberId[]): Character[] {
+  return ids.map((id) => CHARACTER_BY_ID[id]).filter(Boolean);
+}
+
+/** 默认三人（剧本的主推组合） */
+export const DEFAULT_TRIO: MemberId[] = ['naiwa', 'naifen', 'nacha'];

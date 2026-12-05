@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import pygame
 
+from game.state import MORALE_CAP, STATUS_LABELS, TOTAL_DAYS
+
 from . import theme
 
 DIALOG_RECT = pygame.Rect(88, 56, 1104, 576)
@@ -193,7 +195,7 @@ class StoryDialog:
         while tf.size(title)[0] > rect.width - 240 and len(title) > 6:
             title = title[:-2] + "…"
         theme.draw_text(layer, title, tf, theme.TEXT, (rect.x + 38, rect.y + 18))
-        theme.draw_text(layer, "Day %d / 7" % scene.day, theme.font(14), theme.TEXT_FAINT,
+        theme.draw_text(layer, "Day %d / %d" % (scene.day, TOTAL_DAYS), theme.font(14), theme.TEXT_FAINT,
                         (rect.right - 108, rect.y + 30))
 
         self._draw_verdict(layer, rect)
@@ -201,6 +203,7 @@ class StoryDialog:
         self._draw_notes(layer, rect)
         self._draw_text(layer, rect)
         self._draw_deltas(layer, rect)
+        self._draw_crew(layer, rect)
         self._draw_footer(layer, rect)
 
     def _draw_verdict(self, layer, rect) -> None:
@@ -311,6 +314,54 @@ class StoryDialog:
             pygame.draw.rect(layer, color, (x, y, 3, 25), border_radius=2)
             theme.draw_text(layer, text, f, color, (x + 10, y + 4), shadow=False)
             x += w + 8
+
+    def _draw_crew(self, layer, rect) -> None:
+        crew = getattr(self.scene, "crew_status", None) or []
+        if not crew:
+            return
+        top = 452 + (rect.y - DIALOG_RECT.y)
+        theme.draw_text(layer, "队伍状态", theme.font(13, bold=True), theme.TEXT_FAINT,
+                        (TEXT_RECT.x, top), shadow=False)
+        pygame.draw.line(layer, (44, 62, 76), (TEXT_RECT.x + 66, top + 9), (TEXT_RECT.right, top + 9), 1)
+
+        x = TEXT_RECT.x
+        for member in crew[:3]:
+            card = pygame.Rect(x, top + 22, 172, 76)
+            fill = (20, 26, 35) if member["alive"] else (26, 22, 24)
+            theme.rounded_rect(layer, card, fill, radius=8, alpha=232)
+            name_color = (222, 230, 236) if member["alive"] else (140, 132, 134)
+            theme.draw_text(layer, member["name"], theme.font(13, bold=True), name_color,
+                            (card.x + 8, card.y + 6), shadow=False)
+            if member.get("captain"):
+                theme.draw_text(layer, "队长", theme.font(9, bold=True), theme.ACCENT,
+                                (card.x + 52, card.y + 8), shadow=False)
+            hp_color = theme.BAD if member["hp"] <= 3 else (170, 184, 196)
+            theme.draw_text(layer, "生命 %d" % member["hp"], theme.font(10), hp_color,
+                            (card.right - 46, card.y + 8), shadow=False)
+
+            ratio = max(0.0, min(1.0, member["morale"] / MORALE_CAP))
+            mcolor = theme.GOOD if member["morale"] >= 55 else (theme.ACCENT if member["morale"] >= 35 else theme.BAD)
+            pygame.draw.rect(layer, (34, 44, 58), (card.x + 8, card.y + 30, 120, 5), border_radius=2)
+            pygame.draw.rect(layer, mcolor, (card.x + 8, card.y + 30, int(120 * ratio), 5), border_radius=2)
+            theme.draw_text(layer, str(member["morale"]), theme.font(10, bold=True), mcolor,
+                            (card.x + 134, card.y + 26), shadow=False)
+
+            if member["statuses"]:
+                sx = card.x + 8
+                for label in member["statuses"][:4]:
+                    w = theme.font(9, bold=True).size(label)[0] + 10
+                    theme.rounded_rect(layer, (sx, card.y + 44, w, 15), (44, 24, 24), radius=4, alpha=235)
+                    theme.draw_text(layer, label, theme.font(9, bold=True), (226, 150, 130),
+                                    (sx + 5, card.y + 46), shadow=False)
+                    sx += w + 5
+            elif member["alive"]:
+                theme.draw_text(layer, "状态正常", theme.font(9), (120, 146, 132),
+                                (card.x + 8, card.y + 46), shadow=False)
+            else:
+                theme.draw_text(layer, "已离队", theme.font(9), (170, 120, 118),
+                                (card.x + 8, card.y + 46), shadow=False)
+
+            x += 184
 
     def _draw_footer(self, layer, rect) -> None:
         f = theme.font(14)

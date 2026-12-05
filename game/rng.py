@@ -50,12 +50,19 @@ class Rng:
         return items[self.randint(len(items))]
 
     def weighted(self, items):
+        """按 weight 抽一个。既支持带 .weight 的对象，也支持 {"weight": n} 的字典。"""
         if not items:
             raise ValueError("weighted: 空列表")
-        total = sum(item.weight for item in items)
+
+        def weight_of(item) -> float:
+            if isinstance(item, dict):
+                return float(item.get("weight", 1))
+            return float(getattr(item, "weight", 1))
+
+        total = sum(weight_of(item) for item in items)
         roll = self.next() * total
         for item in items:
-            roll -= item.weight
+            roll -= weight_of(item)
             if roll <= 0:
                 return item
         return items[-1]
