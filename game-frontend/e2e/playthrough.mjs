@@ -107,6 +107,14 @@ await page.waitForTimeout(500);
 check('进入游戏页', true);
 await shot('03-game-day1');
 
+// 主动写一次存档：真实后端模式下游戏页不会自动落库（只有点「保存进度」才写），
+// 否则结局后回主菜单时 fetchSave() 拿到 null，「继续游戏」会一直是禁用态。
+const saveBtn = page.getByRole('button', { name: /保存进度/ });
+if (await saveBtn.count()) {
+  await saveBtn.click();
+  await page.waitForTimeout(700);
+}
+
 const gameText = await page.locator('body').innerText();
 check('游戏页显示正面与负面能力', /＋/.test(gameText) && /−/.test(gameText));
 check('游戏页显示服从度', /服从/.test(gameText));
@@ -222,12 +230,23 @@ if (page.url().includes('/ending')) {
   await page.getByRole('button', { name: /返回主菜单/ }).click();
   await page.waitForURL('**/menu', { timeout: 15000 });
   check('结局后可返回主菜单', true);
-  await shot('09-menu-with-save');
 } else {
   check('到达结局页', false, '未走到结局，停在 ' + page.url());
 }
 
 console.log('6) 继续游戏与存档摘要');
+// 主菜单 mount 后会异步 fetchSave()，等按钮真正可用再断言，避免读到「读取中…」的中间态
+try {
+  await page.waitForFunction(() => {
+    const btn = Array.from(document.querySelectorAll('button')).find((b) =>
+      (b.textContent ?? '').includes('继续游戏'),
+    );
+    return Boolean(btn && !btn.disabled);
+  }, null, { timeout: 15000 });
+} catch {
+  // 交给下面的 check 报失败，不让脚本直接崩掉
+}
+await shot('09-menu-with-save');
 const saveText = await page.locator('body').innerText();
 check('主菜单显示存档摘要', /Day \d+ \/ 12/.test(saveText));
 await page.getByRole('button', { name: /继续游戏/ }).click();

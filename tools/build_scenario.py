@@ -1,11 +1,15 @@
-"""把唯一的剧本源 `game/scenario.py` 导出成网页版读的 JSON。
+"""把剧本源 `tools/scenario.py` 导出成网页端读的 JSON。
 
-网页版（TypeScript）与桌面版（Python）共用同一份剧本：
-  Python 直接 import game.scenario
-  TS      import src/game/data/scenario.json   ← 本脚本生成
+项目只有网页端一个运行时，但剧本本身用 Python 声明式地写更好维护
+（可以写辅助函数、做批量补全），所以保留这一层构建步骤：
+
+    tools/scenario.py   ──本脚本──▶   game-frontend/src/game/data/scenario.json
 
 改完剧本跑一次：
+
     python tools/build_scenario.py
+
+导出后 TypeScript 侧（`src/game/data/script.ts`）只做类型化加载，不再有任何剧本内容。
 """
 
 from __future__ import annotations
@@ -14,10 +18,11 @@ import json
 import os
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(TOOLS)
+sys.path.insert(0, TOOLS)
 
-from game.scenario import SCENARIO  # noqa: E402
+from scenario import SCENARIO  # noqa: E402
 
 OUT = os.path.join(ROOT, "game-frontend", "src", "game", "data", "scenario.json")
 
@@ -30,8 +35,10 @@ def main() -> None:
         handle.write("\n")
     actions = len(SCENARIO["actions"])
     events = len(SCENARIO["events"])
+    endings = len(SCENARIO["endings"])
     days = len(SCENARIO["days"])
-    print("scenario.json 已生成：%d 天 / %d 张行动卡 / %d 个事件" % (days, actions, events))
+    print("scenario.json 已生成：%d 天 / %d 张行动卡 / %d 个事件 / %d 个结局"
+          % (days, actions, events, endings))
     print("  -> %s" % os.path.relpath(OUT, ROOT))
 
 

@@ -1,20 +1,22 @@
 # 测试计划（test-plan.md）
 
-> 对照 `spec.md` v3.0 逐条设计用例。状态标记：PASS / FAIL / BLOCKED / NOT RUN。
+> 对照 `spec.md` v3.1 逐条设计用例。状态标记：PASS / FAIL / BLOCKED / NOT RUN。
 > 实际执行结果见 `test-report.md`。
+> v3.1 起项目只保留网页端；原「桌面像素版回归」一节已删除，压测能力由前端 Vitest 平衡性用例承接。
 
 ## 1. 测试范围
 
 | 层 | 对象 | 工具 |
 | --- | --- | --- |
-| 引擎单元测试 | 初始状态、队长加成、随机组队、派遣规则、成功率、负面能力、服从度、夜晚结算、三档结局、整局跑通 | Vitest |
+| 引擎单元测试 | 初始状态、队长加成、随机组队、派遣规则、成功率、负面能力、服从度、夜晚结算、三档结局、整局跑通 | Vitest（`engine.test.ts`） |
+| 平衡性回归 | 两种打法各 200 局、三档结局可达性、策略空间、档位与存活人数一致 | Vitest（`balance.test.ts`） |
+| 剧本构建 | `scenario.py` → `scenario.json` 导出、剧本引用的插图齐全 | Python 标准库脚本 |
 | 后端单元测试 | 注册查重、BCrypt 摘要、登录失败、存档覆盖、存档隔离、字段校验 | JUnit + Mockito |
 | 接口测试 | 认证四接口、存档两接口的状态码与响应体 | MockMvc / Swagger 手工核对 |
 | 端到端 | 注册 → 菜单 → 选人（7 选 3 + 定队长）→ 行动 → 派遣 → 值夜 → 路线 → 结局 → 继续游戏 | Playwright |
-| 桌面版回归 | 自检、12 局无头点击、15 张截图、300 局 × 2 策略跑分 | pygame 无头 + Python 脚本 |
 | 人工验收 | 文案、分支、插图、窄屏、视觉排版 | 浏览器 + 截图目视 |
 
-## 2. 引擎用例（前端 `src/game/__tests__/engine.test.ts`）
+## 2. 引擎用例（前端 `src/game/__tests__/engine.test.ts`，23 条）
 
 ### 2.1 初始状态与组队
 
@@ -69,6 +71,18 @@
 | --- | --- | --- |
 | E-23 | 全流程 | 固定种子 + 简单策略，从 Day1 跑到 `phase='ending'`，`endingId` 非空、`day ≤ 13` |
 
+### 2.7 平衡性回归（`src/game/__tests__/balance.test.ts`，5 条）
+
+固定种子 1–200，两种打法各跑 200 局：`chain`（推主线 / 派最对口 / 值夜 / 口粮给弱者）与 `random`（随机行动 / 随机派人 / 听天由命 / 平分）。
+
+| 编号 | 用例 | 预期 |
+| --- | --- | --- |
+| E-24 | 收敛 | 400 局全部 `phase='ending'`，`day ≤ 13`，步数 ≤ 60，未结束 0 局 |
+| E-25 | 策略空间 | 目标导向好结局率 > 乱点 + 15 个百分点，且 > 30% |
+| E-26 | 三档可达 | 好 / 遗憾 / 坏三档都在真实对局中出现 |
+| E-27 | 档位一致 | good 必为 3 人存活，bad 必为 0 人存活 |
+| E-28 | 全灭兜底 | 构造三人全灭状态 → `describeEnding().tier === 'bad'` |
+
 ## 3. 端到端用例（`e2e/playthrough.mjs`，25 项）
 
 | 编号 | 用例 | 预期 |
@@ -101,17 +115,16 @@
 
 ## 4. 像素视觉验收（`e2e/pixel-shots.mjs`）
 
-选人页 → 白天背景 → 派遣面板 → 弹窗淡入 → 打字中 → 全文 → 值夜面板 → 夜晚弹窗 → Day1–12 逐日背景 → 结局页 → 移动端（对局 / 派遣 / 弹窗）。共 26 张，要求横向溢出 0px、控制台 0 条错误。
+选人页 → 白天背景 → 派遣面板 → 弹窗淡入 → 打字中 → 全文 → 值夜面板 → 夜晚弹窗 → Day1–12 逐日背景 → 结局页 → 移动端（对局 / 派遣 / 弹窗）。共 24 张，要求横向溢出 0px、控制台 0 条错误。
 
-## 5. 桌面像素版回归
+## 5. 剧本构建与素材
 
-| 编号 | 命令 | 预期 |
+| 编号 | 命令 / 检查 | 预期 |
 | --- | --- | --- |
-| D-01 | `python main.py --selftest` | `selftest ok: window 1280x720` |
-| D-02 | `python tools/smoke.py 12` | 12/12 局跑通，分布含 good / regret，且不出现「派遣无法成立」 |
-| D-03 | `python tools/capture.py` | 15 张截图，无裁切/重叠 |
-| D-04 | `python tools/simulate.py 300 both` | 目标导向好结局 ≥ 60%，乱点 ≤ 25% |
-| D-05 | `python tools/build_scenario.py` | 导出 scenario.json（12 天 / 32 行动 / 25 事件 / 9 结局） |
+| C-01 | `python tools/build_scenario.py` | 导出 `scenario.json`（12 天 / 32 行动 / 25 事件 / 9 结局），字节级与仓库内版本一致 |
+| C-02 | `python -m py_compile tools/scenario.py tools/build_scenario.py tools/make_assets.py` | 三个脚本语法正确（构建脚本只依赖标准库） |
+| C-03 | 校验剧本引用的插图 | `actions/events/endings` 里的每个 `illust` 都在 `game-frontend/public/images/illust/` 下存在 |
+| C-04 | `tools/make_assets.py` 输出路径 | `BG_DIR` / `ILLUST_DIR` 均指向 `game-frontend/public/images/`（重新生成素材需要 Pillow，可选） |
 
 ## 6. 后端
 

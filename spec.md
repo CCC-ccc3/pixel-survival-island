@@ -1,8 +1,9 @@
 # 像素生存岛 · 需求规格说明（spec.md）
 
-> 版本：v3.0　|　范围：登录 + 主菜单 + 选人（7 选 3 + 定队长）+ 存档 + 12 天短局生存 + 派遣 + 值夜/口粮 + 三档结局
+> 版本：v3.1　|　范围：登录 + 主菜单 + 选人（7 选 3 + 定队长）+ 存档 + 12 天短局生存 + 派遣 + 值夜/口粮 + 三档结局
 > 本文件是唯一的需求基线。实现与验收以本文件为准，改动先改本文件再改代码。
-> v3.0 相对 v2.0 的变化：天数 7 → 12；奶娃改名**奶蛙**并拥有能力；主角不再固定，**7 名角色全部可选，开局选 3 人并指定队长**；每人新增**负面能力**；士气/生命/伤病**下沉到个人级**；新增**派遣**、**值夜**、**口粮分配**、**服从度（偷窃/离队）**；负面状态扩到 6 种；结局改为**好/遗憾/坏三档**；剧本收敛为**单一数据源** `game/scenario.py`。
+> v3.0 相对 v2.0 的变化：天数 7 → 12；奶娃改名**奶蛙**并拥有能力；主角不再固定，**7 名角色全部可选，开局选 3 人并指定队长**；每人新增**负面能力**；士气/生命/伤病**下沉到个人级**；新增**派遣**、**值夜**、**口粮分配**、**服从度（偷窃/离队）**；负面状态扩到 6 种；结局改为**好/遗憾/坏三档**；剧本收敛为**单一数据源**。
+> v3.1：移除 Python / Pygame 桌面端，项目只保留**网页端**；剧本源迁至 `tools/scenario.py`，构建脚本与素材生成器一并移到 `tools/`，前端新增 Vitest 平衡性回归替代桌面压测。
 
 ---
 
@@ -14,22 +15,22 @@
 | 单局时长 | 8～14 分钟，共 12 天（1 天 = 选行动 → 派遣 → 结算 → 值夜/口粮 → 夜晚） |
 | 呈现方式 | 纯文字 + 图标 + 资源条 + 人物头像 + 像素插图弹窗，无地图渲染压力 |
 | 核心系统 | 资源数值表、**个人级士气与服从度**、正面/负面能力、**派遣成功率**、**值夜与口粮**、夜间事件池、Day3 路线分叉、三档结局判定 |
-| 技术路线 | Next.js（网页版） / Python + pygame（桌面像素版）；后端 Spring Boot 2.7 / Java 8 + MySQL 8（默认）/ H2（可选） |
+| 技术路线 | Next.js 16（App Router + TypeScript + Tailwind v4）；后端 Spring Boot 2.7 / Java 8 + MySQL 8（默认）/ H2（可选）；静态部署可退回浏览器本地存档 |
 
 ### 1.1 单剧本源
 
-v3 起剧本只存在一处：
+剧本只存在一处，`tools/` 是**离线构建工具**，不参与网页端运行时：
 
 ```
-game/scenario.py  ──tools/build_scenario.py──▶  game-frontend/src/game/data/scenario.json
-        │                                                  │
-        ▼                                                  ▼
-game/effects.py（Python 解释器）                  src/game/effects.ts（TS 解释器）
+tools/scenario.py  ──tools/build_scenario.py──▶  src/game/data/scenario.json  ──▶  src/game/data/script.ts
+                                                          │
+                                                          ▼
+                                                src/game/effects.ts（效果解释器）
 ```
 
-`scenario.py` 只声明"发生了什么"（原子效果：`add / morale / morale_one / hurt / heal / status / cure / progress / flag / chance / note / ending / treat_all / treat_worst`），不写"怎么算"；两个客户端各有一份语义相同的解释器把效果落到状态上。改剧情/数值/概率只改 `scenario.py`，再跑一次 `python tools/build_scenario.py`。
+`scenario.py` 只声明"发生了什么"（原子效果：`add / morale / morale_one / hurt / heal / status / cure / progress / flag / chance / note / ending / treat_all / treat_worst`），不写"怎么算"；`effects.ts` 负责把效果落到状态上。改剧情/数值/概率只改 `scenario.py`，再跑一次 `python tools/build_scenario.py`（只需 Python 标准库）。导出的 JSON 随仓库提交，`npm run build` 不依赖 Python。
 
-除此之外仍需成对维护的只有三处：`game/roster.py` ↔ `roster.ts`（角色与能力）、`game/state.py` ↔ `state.ts`（状态与数值出口）、`game/engine.py` ↔ `engine.ts`（流程编排）。
+剧本里的 `flag` 键沿用 Python 风格 snake_case（`signal_stable` 等），`effects.ts` 通过 `FLAG_FIELD` 映射到 TS 的 camelCase 字段；新增 flag 时必须同步更新该映射表，否则会被静默忽略。
 
 ## 2. 角色、队伍与队长
 
@@ -247,7 +248,7 @@ game/effects.py（Python 解释器）                  src/game/effects.ts（TS 
 | 结局 | 9 个 |
 | 值夜 / 口粮选项 | 3 / 3 |
 
-夜间事件池按 `minDay`–`maxDay` 过滤，保证早期不会抽到"风暴登陆"这类后期事件。全天事件明细见 `game/scenario.py`。
+夜间事件池按 `minDay`–`maxDay` 过滤，保证早期不会抽到"风暴登陆"这类后期事件。全天事件明细见 `tools/scenario.py`。
 
 ## 8. 菜单与存档规则
 
@@ -274,8 +275,6 @@ game/effects.py（Python 解释器）                  src/game/effects.ts（TS 
 | 结局页 | `/ending` | 档位标签（好/遗憾/坏）、活下来 N/3、结局插图与文案、路线/队长/天数、三人的下场、返回主菜单/再来一局 |
 
 通用组件：`CharacterAvatar`、`StatusBar`、`ActionCard`、`EventLog`、`SaveButton`、`StoryDialog`（结论条 + 队伍状态区）、`PixelBackdrop`。
-
-桌面像素版对应界面：`TitleScene`（标题）、`CrewScene`（7 选 3 + 槽位定队长）、`PlayScene`（选卡 / 派遣 / 值夜三种模式 + 两行 HUD）、`Dialog`（结论条 + 正文 + 队伍状态区）、`EndingScene`（三档结局）。
 
 ## 10. 验收标准
 

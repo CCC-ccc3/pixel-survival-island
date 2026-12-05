@@ -1,16 +1,18 @@
 """唯一一份剧本数据（v3.0，12 天）。
 
 这里只写「发生了什么事、代价是什么」，不写怎么算——
-加减统一由 effects.py 解释执行，桌面版与网页版共用同一份数据
-（`tools/build_scenario.py` 会把它导出成 `game-frontend/src/game/data/scenario.json`）。
+加减统一由 `game-frontend/src/game/effects.ts` 解释执行。
+本文件不参与运行时，只是「剧本的源码」——
+`tools/build_scenario.py` 把它导出成 `game-frontend/src/game/data/scenario.json`，
+网页端在构建时直接加载这份 JSON。
 
 结构：
   DAYS      每天的标题、开场白、可选行动 id
   ACTIONS   行动卡：需要什么本事、掷骰基准、成了/没成两套结果
   EVENTS    通用与夜间事件
-  ENDINGS   结局文案（好 / 遗憾 / 坏三档由 engine 根据活下来的人数决定）
+  ENDINGS   结局文案（好 / 遗憾 / 坏三档由 engine.ts 根据活下来的人数决定）
 
-效果原子（effects.py 逐个解释）：
+效果原子（effects.ts 逐个解释）：
   add        团队资源 {food/water/stamina/bandage/wood/vine/mirror}
   morale     全队士气
   morale_one 单人 morale_one(who, value)

@@ -2,16 +2,21 @@
 像素生存岛 · 素材生成器
 ------------------------------------------------------------
 用纯代码画出像素风背景与剧情插图，不依赖任何外部图片素材，保证仓库自洽。
+需要 Pillow（仅此一处外部依赖，只在本脚本用到，运行时不需要）：
 
-    python tools/make_assets.py          # 生成全部素材到 assets/
+    python -m pip install pillow
+
+    python tools/make_assets.py          # 生成全部素材到网页端 public/
     python tools/make_assets.py --force  # 覆盖已有文件
 
-输出：
-    assets/bg/day.png     640x360  白天海滩营地
-    assets/bg/night.png   640x360  夜晚（月亮 + 篝火）
-    assets/bg/storm.png   640x360  风暴（暴雨 + 闪电 + 巨浪）
-    assets/illust/*.png   320x200  弹窗剧情插图
-游戏里用最近邻整数倍放大，保留像素颗粒感。
+输出（Next.js 静态资源目录，构建时原样打包）：
+    game-frontend/public/images/bg/day.png     640x360  白天海滩营地
+    game-frontend/public/images/bg/night.png   640x360  夜晚（月亮 + 篝火）
+    game-frontend/public/images/bg/storm.png   640x360  风暴（暴雨 + 闪电 + 巨浪）
+    game-frontend/public/images/illust/*.png   320x200  弹窗剧情插图
+
+角色立绘（public/images/characters/*.png）是手绘素材，不由本脚本生成。
+页面里用最近邻整数倍放大，保留像素颗粒感。
 """
 
 from __future__ import annotations
@@ -21,11 +26,20 @@ import os
 import random
 import sys
 
-from PIL import Image, ImageDraw
+try:
+    from PIL import Image, ImageDraw
+except ImportError:
+    sys.stderr.write(
+        "缺少 Pillow：本脚本只在重新生成像素素材时需要它，网页端运行不依赖。\n"
+        "  python -m pip install pillow\n"
+        "若只是想启动游戏，直接用 start.bat，无需执行本脚本。\n"
+    )
+    raise SystemExit(1)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BG_DIR = os.path.join(ROOT, "assets", "bg")
-ILLUST_DIR = os.path.join(ROOT, "assets", "illust")
+IMAGES = os.path.join(ROOT, "game-frontend", "public", "images")
+BG_DIR = os.path.join(IMAGES, "bg")
+ILLUST_DIR = os.path.join(IMAGES, "illust")
 
 BG_W, BG_H = 640, 360
 ILL_W, ILL_H = 320, 200

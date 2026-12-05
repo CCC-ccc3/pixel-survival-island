@@ -62,6 +62,24 @@ function targets(ctx: EffectCtx, who = 'assigned0'): MemberId[] {
   return single ? [single] : [];
 }
 
+/**
+ * 剧本源是 Python 风格（snake_case），而 GameState 是 TS 风格（camelCase）。
+ * 早期这里直接 `key in state`，导致 signal_stable / raft_reinforced /
+ * signal_damaged / raft_damaged 全部被静默丢弃 —— 主线进度够了却永远拿不到好结局。
+ */
+const FLAG_FIELD: Record<string, string> = {
+  shelter: 'shelter',
+  signal_stable: 'signalStable',
+  raft_reinforced: 'raftReinforced',
+  signal_damaged: 'signalDamaged',
+  raft_damaged: 'raftDamaged',
+};
+
+function applyFlag(state: GameState, key: string, value: unknown): void {
+  const field = FLAG_FIELD[key] ?? key;
+  if (field in state) (state as unknown as Record<string, boolean>)[field] = Boolean(value);
+}
+
 export interface EffectResult {
   notes: string[];
   forcedEnding: string | null;
@@ -133,7 +151,7 @@ export function applyEffects(state: GameState, effects: EffectOp[] | undefined, 
 
     if (effect.flag) {
       for (const [key, value] of Object.entries(effect.flag)) {
-        if (key in state) (state as unknown as Record<string, boolean>)[key] = Boolean(value);
+        applyFlag(state, key, value);
       }
     }
 

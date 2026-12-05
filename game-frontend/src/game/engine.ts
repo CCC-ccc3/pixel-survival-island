@@ -396,7 +396,7 @@ export function resolveNight(
   let detected = false;
   if (watchResult.effective && watchResult.watcherId && DETECTABLE.has(event.id)) {
     const watcherMember = getMember(state, watchResult.watcherId);
-    const skilled = Boolean(watcherMember && plusKey(watcherMember.id) === 'watch');
+    const skilled = Boolean(watcherMember && plusKey(watcherMember.id) === 'dawn');
     if (rng.chance(skilled ? 0.85 : 0.6)) detected = true;
   }
 
@@ -493,10 +493,6 @@ export function resolveNight(
   state.phase = 'day';
   if (state.day > TOTAL_DAYS) return judgeFinal(state, scene);
   return { state, scene };
-}
-
-function plusOwnerKey(state: GameState, key: string): MemberId | null {
-  return aliveMembers(state).find((m) => plusKey(m.id) === key)?.id ?? null;
 }
 
 /** 分口粮：够就人人有份，不够就按优先级有人挨饿 */
@@ -622,7 +618,7 @@ function resolveWatch(state: GameState, watch: 'watch' | 'none' | 'random', watc
     picked = [...alive].sort((a, b) => skillScore(b.id, 'watch') - skillScore(a.id, 'watch') || a.fatigue - b.fatigue)[0];
   }
   if (!picked) return { effective: false, watcherId: null, notes };
-  if (plusKey(picked.id) === 'watch') {
+  if (plusKey(picked.id) === 'dawn') {
     notes.push(`【报晓】${charName(picked.id)} 值夜，风一起他就抬头`);
   } else {
     notes.push(`${charName(picked.id)} 抱着棍子守了一夜`);
