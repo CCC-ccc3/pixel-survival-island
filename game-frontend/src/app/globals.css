@@ -481,9 +481,20 @@ body.backdrop-on::before {
 }
 
 @media (max-width: 640px) {
+  /* 手机上把它收成一个 ♫ 小按钮：整块浮层会压住行动卡与登录按钮 */
   .audio-dock {
-    width: 126px;
-    padding: 5px 6px 6px;
+    width: auto;
+    padding: 4px 5px;
+  }
+
+  .audio-dock input[type='range'],
+  .audio-dock > div > span {
+    display: none;
+  }
+
+  /* 登录页底部就是一整条「登录」按钮，浮动控件没有不压住的摆法 */
+  body.is-login .audio-dock {
+    display: none;
   }
 }
 

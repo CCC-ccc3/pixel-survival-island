@@ -37,6 +37,12 @@ export default function LoginPage() {
     if (hasSession()) router.replace('/menu');
   }, [router]);
 
+  // 标记登录页：窄屏下 CSS 据此收起右下角音乐开关，避免压住「登录」按钮
+  useEffect(() => {
+    document.body.classList.add('is-login');
+    return () => document.body.classList.remove('is-login');
+  }, []);
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (submitting) return;
