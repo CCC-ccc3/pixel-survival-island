@@ -27,18 +27,19 @@ export default function CharactersPage() {
   return (
     <>
       <PixelBackdrop weather="day" />
-      <main className="mx-auto w-full max-w-6xl px-3 py-6 sm:px-6">
-        <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <div className="pointer-events-none fixed inset-0 -z-10 bg-[#05080b]/45" />
+      <main className="mx-auto w-full max-w-6xl px-3 py-6 pb-24 sm:px-6 sm:pb-6">
+        <header className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-line-soft pb-3">
           <div>
-            <p className="text-[10px] tracking-[0.35em] text-muted">SURVIVOR FILES</p>
-            <h1 className="text-shadow-hard mt-1 text-2xl font-black tracking-[0.12em] text-sand sm:text-3xl">
+            <p className="eyebrow">SURVIVOR FILES</p>
+            <h1 className="font-display mt-1.5 text-[26px] font-black tracking-[0.1em] text-sand sm:text-3xl">
               角色介绍
             </h1>
-            <p className="mt-1.5 max-w-xl text-[12px] leading-relaxed text-muted">
+            <p className="mt-1.5 max-w-xl text-[11.5px] leading-relaxed text-[#8e9ba5]">
               七个人，每人一个帮得上忙的本事，和一个迟早会拖后腿的毛病。开局只能带三个 —— 挑谁，以及让谁当队长，从第一步就决定了这局的走向。
             </p>
           </div>
-          <button type="button" onClick={() => router.push('/menu')} className="pixel-btn px-3 py-1.5 text-xs">
+          <button type="button" onClick={() => router.push('/menu')} className="pixel-btn px-3 py-1.5 text-[11px]">
             ← 返回菜单
           </button>
         </header>

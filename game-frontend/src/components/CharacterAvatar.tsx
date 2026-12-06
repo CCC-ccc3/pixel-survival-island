@@ -36,8 +36,8 @@ export default function CharacterAvatar({
   const boxH = isFull ? Math.round(size * 1.42) : size;
 
   const frame = framed
-    ? 'border-2 border-line bg-panel-2 shadow-[0_4px_0_0_rgba(0,0,0,0.45)]'
-    : 'border-2 border-transparent';
+    ? 'border border-line bg-panel-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
+    : 'border border-transparent';
 
   return (
     <div

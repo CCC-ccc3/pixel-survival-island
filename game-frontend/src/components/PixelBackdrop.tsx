@@ -21,6 +21,13 @@ const BG: Record<Weather, string> = {
   storm: asset('/images/bg/storm.png'),
 };
 
+/** 三态各自压一档：低饱和 + 压暗，画面上只留轮廓，把注意力让给文字与卡片 */
+const LOOK: Record<Weather, string> = {
+  day: 'saturate(0.68) contrast(1.05) brightness(0.66)',
+  night: 'saturate(0.72) contrast(1.02) brightness(0.5)',
+  storm: 'saturate(0.48) contrast(1.12) brightness(0.52)',
+};
+
 /** 确定性伪随机：同一个 index 永远得到同一个值，避免 SSR/CSR 不一致 */
 function hash(index: number, salt: number): number {
   const value = Math.sin(index * 127.1 + salt * 311.7) * 43758.5453;
@@ -62,7 +69,7 @@ export default function PixelBackdrop({ weather }: { weather: Weather }) {
             src={BG[name]}
             alt=""
             className="h-full w-full object-cover"
-            style={{ imageRendering: 'pixelated', filter: 'saturate(1.12) brightness(1.06)' }}
+            style={{ imageRendering: 'pixelated', filter: LOOK[name] }}
             draggable={false}
           />
         </div>
@@ -115,10 +122,10 @@ export default function PixelBackdrop({ weather }: { weather: Weather }) {
       )}
 
       {/* 暗角 + 底部压暗：压到刚好能读清卡片，又留得住上面的画面 */}
-      <div className="absolute inset-0 bg-[radial-gradient(130%_100%_at_50%_8%,transparent_42%,rgba(6,9,14,0.62)_100%)]" />
-      <div className="absolute inset-x-0 bottom-0 h-[30%] bg-gradient-to-t from-ink/85 via-ink/35 to-transparent" />
-      {/* 让背景整体偏冷一档，和 UI 的深蓝灰调子对齐 */}
-      <div className="absolute inset-0 bg-deep/12" />
+      <div className="absolute inset-0 bg-[radial-gradient(120%_95%_at_50%_6%,transparent_38%,rgba(4,6,9,0.72)_100%)]" />
+      <div className="absolute inset-x-0 bottom-0 h-[42%] bg-gradient-to-t from-ink/92 via-ink/45 to-transparent" />
+      {/* 整体压暗一档：保证前景文字在任何一张背景上都读得清 */}
+      <div className="absolute inset-0 bg-[#05080b]/42" />
     </div>
   );
 }

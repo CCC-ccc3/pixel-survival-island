@@ -24,10 +24,10 @@ const CHAR_INTERVAL_MS = 22;
 const FADE_OUT_MS = 220;
 
 const TONE_BORDER: Record<Scene['tone'], string> = {
-  good: '#3f6b46',
-  bad: '#6b3a35',
-  grim: '#6b3a35',
-  neutral: '#2b3f52',
+  good: '#37553f',
+  bad: '#5c2d29',
+  grim: '#5c2d29',
+  neutral: '#2a3740',
 };
 
 const KIND_LABEL: Record<Scene['kind'], string> = {
@@ -40,11 +40,11 @@ const KIND_LABEL: Record<Scene['kind'], string> = {
 
 /** 结论等级：颜色 + 词，玩家一眼就知道这一下成了没有 */
 const VERDICT_STYLE: Record<Verdict, { label: string; color: string; border: string; bg: string }> = {
-  success: { label: '成了', color: '#6fbf73', border: '#2f4a33', bg: 'rgba(111,191,115,0.10)' },
-  mixed: { label: '有得有失', color: '#f2b544', border: '#5a4420', bg: 'rgba(242,181,68,0.10)' },
-  fail: { label: '没成', color: '#e0574c', border: '#4a2b29', bg: 'rgba(224,87,76,0.10)' },
-  fatal: { label: '致命', color: '#c74a3f', border: '#5a2020', bg: 'rgba(199,74,63,0.16)' },
-  neutral: { label: '局势', color: '#8fb2c6', border: '#2b3f52', bg: 'rgba(143,178,198,0.08)' },
+  success: { label: '成了', color: '#6d9878', border: '#2f4136', bg: 'rgba(109,152,120,0.10)' },
+  mixed: { label: '有得有失', color: '#d0a05c', border: '#4a3a22', bg: 'rgba(208,160,92,0.10)' },
+  fail: { label: '没成', color: '#bb4c43', border: '#482a26', bg: 'rgba(187,76,67,0.10)' },
+  fatal: { label: '致命', color: '#b84139', border: '#50211d', bg: 'rgba(184,65,57,0.16)' },
+  neutral: { label: '局势', color: '#7e93a3', border: '#2a3740', bg: 'rgba(126,147,163,0.08)' },
 };
 
 /** 按段落切页：优先在段落边界断开，单段超长才硬切 */
@@ -81,11 +81,11 @@ function DeltaChips({ deltas }: { deltas: Delta[] }) {
         return (
           <span
             key={delta.label}
-            className="border-2 px-1.5 py-0.5 text-[11px] font-bold tabular-nums"
+            className="border px-1.5 py-0.5 text-[11px] font-bold tabular-nums"
             style={{
-              color: positive ? '#6fbf73' : '#e0574c',
-              borderColor: positive ? '#2f4a33' : '#4a2b29',
-              backgroundColor: positive ? 'rgba(111,191,115,0.08)' : 'rgba(224,87,76,0.08)',
+              color: positive ? '#6d9878' : '#bb4c43',
+              borderColor: positive ? '#2f4136' : '#482a26',
+              backgroundColor: positive ? 'rgba(109,152,120,0.08)' : 'rgba(187,76,67,0.08)',
             }}
           >
             {delta.label} {positive ? `+${delta.value}` : delta.value}
@@ -204,16 +204,16 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
       <div className="story-veil absolute inset-0 bg-[#06090e]/62 backdrop-blur-[1.5px]" data-phase={phase} onClick={advance} />
 
       <div
-        className="story-dialog relative max-h-[92vh] w-full max-w-5xl overflow-y-auto border-2 bg-panel shadow-[0_0_0_2px_var(--color-ink),0_18px_0_0_rgba(0,0,0,0.45)]"
+        className="story-dialog relative max-h-[92vh] w-full max-w-5xl overflow-y-auto border bg-panel shadow-[0_50px_90px_-40px_rgba(0,0,0,0.95)]"
         style={{ borderColor: TONE_BORDER[scene.tone] }}
         data-phase={phase}
       >
         {/* 标题栏 */}
-        <div className="flex items-start justify-between gap-3 border-b-2 border-line-soft px-4 py-3 sm:px-5">
+        <div className="flex items-start justify-between gap-3 border-b border-line-soft px-4 py-3 sm:px-5">
           <div className="min-w-0">
-            <h2 className="truncate text-base font-black tracking-wider text-sand sm:text-lg">{scene.title}</h2>
-            <p className="text-[10px] tracking-[0.2em] text-muted">
-              Day {scene.day} · {KIND_LABEL[scene.kind]}
+            <h2 className="truncate text-[15px] font-bold tracking-[0.1em] text-sand sm:text-base">{scene.title}</h2>
+            <p className="text-[9px] tracking-[0.2em] text-[#5f6d77]">
+              DAY {scene.day} · {KIND_LABEL[scene.kind]}
             </p>
           </div>
           <span className="pixel-tag shrink-0">
@@ -227,7 +227,7 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
 
         <div className="grid gap-0 sm:grid-cols-[minmax(0,44%)_minmax(0,1fr)]">
           {/* 左：剧情插图 */}
-          <div className="relative flex flex-col border-b-2 border-line-soft sm:border-b-0 sm:border-r-2">
+          <div className="relative flex flex-col border-b border-line-soft sm:border-b-0 sm:border-r">
             {/* 桌面端让插图撑满整列高度，避免正文短时右侧/左下出现大片空白 */}
             <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0a1119] sm:aspect-auto sm:min-h-[220px] sm:flex-1">
               {/* 像素图用原生 img，保留最近邻放大的颗粒感 */}
@@ -244,7 +244,7 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
 
             {/* 人物立绘：结果呈现时让"是谁做的这件事"一眼可见 */}
             {featured.length > 0 && (
-              <div className="shrink-0 border-t-2 border-line-soft bg-[#0a1119] px-2 pb-1 pt-1.5">
+              <div className="shrink-0 border-t border-line-soft bg-[#080d12] px-2 pb-1 pt-1.5">
                 <div className="mb-1 flex items-center justify-between px-0.5">
                   <span className="text-[9px] tracking-[0.2em] text-muted">
                     {scene.assigned?.length ? '这一趟去了' : '岛上的人'}
@@ -284,7 +284,7 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
             {scene.notes.length > 0 && (
               <ul className="hidden shrink-0 space-y-0.5 px-4 py-2.5 sm:block">
                 {scene.notes.map((note, index) => (
-                  <li key={index} className="text-[11px] leading-relaxed text-[#8fb2c6]">
+                  <li key={index} className="text-[11px] leading-relaxed text-[#7e8d99]">
                     · {note}
                   </li>
                 ))}
@@ -299,8 +299,8 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
               const style = VERDICT_STYLE[scene.verdict];
               return (
                 <div
-                  className="mb-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-2 px-2.5 py-1.5"
-                  style={{ borderColor: style.border, backgroundColor: style.bg }}
+                  className="mb-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-l px-2.5 py-1.5"
+                  style={{ borderColor: style.color, backgroundColor: style.bg }}
                 >
                   <span
                     className="shrink-0 text-[12px] font-black tracking-[0.12em]"
@@ -313,7 +313,7 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
                       <span className="text-[11px]" style={{ color: style.border }}>
                         ·
                       </span>
-                      <span className="min-w-0 text-[12px] leading-snug text-[#d9d2c2]">{scene.headline}</span>
+                      <span className="min-w-0 text-[12px] leading-snug text-[#d6d1c6]">{scene.headline}</span>
                     </>
                   )}
                   {scene.status.length > 0 && (
@@ -323,8 +323,8 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
                           key={item.label}
                           className="border px-1.5 py-0.5 text-[10px]"
                           style={{
-                            color: item.on ? '#f2b544' : '#7e93a3',
-                            borderColor: item.on ? '#5a4420' : '#2b3f52',
+                            color: item.on ? '#d0a05c' : '#7e93a3',
+                            borderColor: item.on ? '#4a3a22' : '#2a3740',
                           }}
                         >
                           {item.on ? `+ ${item.label}` : `− ${item.label}`}
@@ -338,26 +338,26 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
 
             {scene.event && (
               <div
-                className="mb-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-2 px-2.5 py-1.5"
+                className="mb-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-l px-2.5 py-1.5"
                 data-day-event
                 style={{
-                  borderColor: scene.event.tone === 'bad' ? '#5a2020' : '#5a4420',
-                  backgroundColor: scene.event.tone === 'bad' ? 'rgba(224,87,76,0.10)' : 'rgba(242,181,68,0.09)',
+                  borderColor: scene.event.tone === 'bad' ? '#5c2d29' : '#4a3a22',
+                  backgroundColor: scene.event.tone === 'bad' ? 'rgba(187,76,67,0.08)' : 'rgba(208,160,92,0.07)',
                 }}
               >
                 <span
                   className="shrink-0 text-[10px] font-bold tracking-[0.15em]"
-                  style={{ color: scene.event.tone === 'bad' ? '#e0574c' : '#f2b544' }}
+                  style={{ color: scene.event.tone === 'bad' ? '#bb4c43' : '#d0a05c' }}
                 >
                   ✦ 随机事件
                 </span>
-                <span className="min-w-0 text-[11px] leading-snug text-[#d9d2c2]">
+                <span className="min-w-0 text-[11px] leading-snug text-[#d6d1c6]">
                   {scene.event.title} · {scene.event.headline}
                 </span>
               </div>
             )}
 
-            <p className="whitespace-pre-line text-[13px] leading-[1.95] text-[#d9d2c2] sm:text-[14px]">
+            <p className="whitespace-pre-line text-[13px] leading-[1.95] text-[#d6d1c6] sm:text-[14px]">
               {page.slice(0, typed)}
               {typing && <span className="story-caret" />}
             </p>
@@ -398,10 +398,10 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
                           {!member.alive && <span className="text-danger">阵亡</span>}
                         </p>
                         <p className="text-[9px] tabular-nums text-muted">
-                          士气 <b style={{ color: low ? '#e0574c' : '#6fbf73' }}>{member.morale}</b> · 生命{' '}
+                          士气 <b style={{ color: low ? '#bb4c43' : '#6d9878' }}>{member.morale}</b> · 生命{' '}
                           <b className="text-sand">{member.hp}</b>
                         </p>
-                        <p className="truncate text-[9px] text-[#8fb2c6]">
+                        <p className="truncate text-[9px] text-[#7e8d99]">
                           {member.statuses.length ? member.statuses.join('·') : '正常'}
                         </p>
                       </div>
@@ -412,17 +412,17 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
             )}
 
             {scene.deltas.length > 0 && (
-              <div className="mt-3 border-t-2 border-line-soft pt-2.5">
-                <p className="mb-1.5 text-[10px] tracking-[0.2em] text-muted">资源变动</p>
+              <div className="mt-3 border-t border-line-soft pt-2.5">
+                <p className="mb-1.5 text-[9px] tracking-[0.2em] text-[#5f6d77]">资源变动</p>
                 <DeltaChips deltas={scene.deltas} />
               </div>
             )}
 
             {scene.notes.length > 0 && (
-              <ul className="mt-3 border-t-2 border-line-soft pt-2.5 sm:hidden">
-                <li className="mb-1 list-none text-[10px] tracking-[0.2em] text-muted">结果与代价</li>
+              <ul className="mt-3 border-t border-line-soft pt-2.5 sm:hidden">
+                <li className="mb-1 list-none text-[9px] tracking-[0.2em] text-[#5f6d77]">结果与代价</li>
                 {scene.notes.map((note, index) => (
-                  <li key={index} className="text-[11px] leading-relaxed text-[#8fb2c6]">
+                  <li key={index} className="text-[11px] leading-relaxed text-[#7e8d99]">
                     · {note}
                   </li>
                 ))}

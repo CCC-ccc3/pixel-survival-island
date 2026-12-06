@@ -34,7 +34,7 @@ export default function SaveButton({ onSave, lastSavedAt, disabled = false }: Sa
         type="button"
         onClick={handleClick}
         disabled={saving || disabled}
-        className="pixel-btn pixel-btn-primary text-xs"
+        className="pixel-btn px-2.5 py-1 text-[11px]"
       >
         {saving ? '存档中…' : '保存进度'}
       </button>

@@ -1,13 +1,28 @@
 'use client';
 
+/**
+ * 登录页：改成一张「风暴将至」的封面。
+ *
+ * 左侧只留标题、两句设定与三项规模数据；右侧是一张窄的登录卡，
+ * 用细线分隔、骨白主按钮，整屏只有这一处高亮。
+ */
+
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CHARACTERS } from '@/game/data/characters';
+import { CHARACTER_BY_ID, DEFAULT_TRIO } from '@/game/data/characters';
 import CharacterAvatar from '@/components/CharacterAvatar';
+import PixelBackdrop from '@/components/PixelBackdrop';
 import { hasSession, setSession } from '@/lib/auth';
 import { login, register, ApiError } from '@/lib/api';
 
 type Mode = 'login' | 'register';
+
+const STATS = [
+  { label: '天数', value: '12' },
+  { label: '难度', value: '3 档' },
+  { label: '结局', value: '10 种' },
+  { label: '角色', value: '7 名' },
+];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -48,136 +63,163 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col justify-start px-4 py-8 lg:justify-center lg:px-8">
-      <div className="grid items-center gap-8 lg:grid-cols-[1.05fr_0.95fr]">
-        {/* 左侧：标题与三位角色 */}
-        <section className="order-2 lg:order-1">
-          <p className="mb-2 text-[11px] tracking-[0.35em] text-muted">PIXEL SURVIVAL ISLAND</p>
-          <h1 className="text-shadow-hard text-4xl font-black tracking-[0.08em] text-sand sm:text-5xl">
-            像素生存岛
-          </h1>
-          <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">
-            十二天，一场正在逼近的风暴，三个被冲上孤岛的人。
-            <br />
-            每天能做什么都是随机的。求救、造筏，还是干脆不走了？
-            每一个选择，都要用食物、淡水、体力和信任去换。
-          </p>
+    <main className="relative flex min-h-screen flex-col">
+      <PixelBackdrop weather="storm" />
+      {/* 左侧再压一层：封面文字压在亮色海平面上时也要读得清 */}
+      <div className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(96deg,rgba(4,6,9,0.86)_0%,rgba(4,6,9,0.5)_48%,rgba(4,6,9,0.12)_78%,transparent_100%)]" />
 
-          <div className="mt-7 flex flex-wrap items-end gap-2 sm:gap-4">
-            {CHARACTERS.map((character, index) => (
-              <div key={character.id} className="flex min-w-0 flex-col items-center gap-1.5">
-                <CharacterAvatar
-                  character={character}
-                  size={index === 0 ? 112 : 98}
-                  framed={false}
-                  variant="full"
-                  priority={index === 0}
-                />
-                <div className="text-center">
-                  <p className="text-sm font-bold text-sand">{character.name}</p>
-                  <p className="text-[10px] tracking-wider text-muted">{character.role}</p>
-                </div>
-              </div>
-            ))}
+      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 py-7 sm:px-8 lg:px-10">
+        {/* 顶部品牌条 */}
+        <header className="flex items-center justify-between gap-4">
+          <div className="flex items-baseline gap-3">
+            <span className="font-display text-[15px] font-bold tracking-[0.34em] text-sand">奶岛生存</span>
+            <span className="hidden text-[9px] tracking-[0.3em] text-[#55636d] sm:inline">
+              MILK ISLAND · SURVIVAL
+            </span>
           </div>
+          <span className="eyebrow hidden sm:block">PROLOGUE / 12 DAYS</span>
+        </header>
 
-          <div className="mt-7 grid grid-cols-3 gap-2 text-center">
-            {[
-              { label: '天数', value: '12 天' },
-              { label: '难度', value: '3 档' },
-              { label: '结局', value: '10 种' },
-            ].map((item) => (
-              <div key={item.label} className="pixel-panel-soft px-2 py-2">
-                <p className="text-[10px] tracking-widest text-muted">{item.label}</p>
-                <p className="mt-0.5 text-sm font-bold text-amber">{item.value}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* 右侧：登录 / 注册 */}
-        <section className="order-1 lg:order-2">
-          <div className="pixel-panel p-5 sm:p-7">
-            <div className="mb-5 flex items-center gap-1 border-2 border-line bg-[#0b141d] p-1">
-              <button
-                type="button"
-                onClick={() => switchMode('login')}
-                className={`flex-1 py-1.5 text-xs font-bold tracking-[0.2em] transition-colors ${
-                  mode === 'login' ? 'bg-amber text-[#1a1206]' : 'text-muted hover:text-sand'
-                }`}
-              >
-                登录
-              </button>
-              <button
-                type="button"
-                onClick={() => switchMode('register')}
-                className={`flex-1 py-1.5 text-xs font-bold tracking-[0.2em] transition-colors ${
-                  mode === 'register' ? 'bg-amber text-[#1a1206]' : 'text-muted hover:text-sand'
-                }`}
-              >
-                注册
-              </button>
+        <div className="grid flex-1 items-center gap-10 py-10 lg:grid-cols-[1fr_380px] lg:gap-20 lg:py-4">
+          {/* 左：封面文案 */}
+          <section className="max-w-2xl">
+            <div className="flex items-center gap-2.5">
+              <span className="h-1 w-1 animate-pulse bg-amber" />
+              <p className="eyebrow">距风暴登陆，还有 12 天</p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-3">
-              <label className="block">
-                <span className="mb-1 block text-[11px] tracking-[0.18em] text-muted">
-                  {mode === 'login' ? '用户名 / 邮箱' : '用户名'}
-                </span>
-                <input
-                  className="pixel-input"
-                  value={username}
-                  onChange={(event) => setUsername(event.target.value)}
-                  placeholder={mode === 'login' ? 'naiva 或 naiva@example.com' : '3–20 位字母、数字或下划线'}
-                  autoComplete="username"
-                  required
-                />
-              </label>
+            <h1 className="font-display mt-5 text-[44px] font-black leading-[1.06] tracking-[0.08em] text-sand sm:text-6xl lg:text-[68px]">
+              奶岛生存
+            </h1>
 
-              {mode === 'register' && (
+            <p className="mt-5 max-w-lg text-[13px] leading-[2.05] text-[#b3bec7]">
+              风暴正在逼近。食物、淡水、体力、信任，每一样都只够撑一小段。
+              <br className="hidden sm:block" />
+              今天谁出去、晚上谁守夜，第二天都会有人记着。
+            </p>
+
+            <div className="mt-7 max-w-md border-t border-line-soft pt-4">
+              <dl className="flex flex-wrap items-baseline gap-x-7 gap-y-2">
+                {STATS.map((item) => (
+                  <div key={item.label} className="flex items-baseline gap-2">
+                    <dt className="text-[10px] tracking-[0.2em] text-[#8e9ba5]">{item.label}</dt>
+                    <dd className="text-[13px] font-bold tabular-nums text-sand">{item.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+
+            {/* 三个开局角色：低饱和、低对比，作为场景的一部分而不是卖点 */}
+            <div className="mt-8 flex items-end gap-4 sm:gap-6">
+              {DEFAULT_TRIO.map((id) => {
+                const character = CHARACTER_BY_ID[id];
+                if (!character) return null;
+                return (
+                  <div key={id} className="flex flex-col items-center gap-1.5">
+                    <div style={{ filter: 'saturate(0.5) brightness(0.94)' }}>
+                      <CharacterAvatar character={character} size={54} framed={false} variant="full" />
+                    </div>
+                    <span className="text-[10px] tracking-[0.14em] text-[#a3b0b9]">{character.name}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 右：登录卡 */}
+          <section className="w-full">
+            <div className="border border-line bg-[#070b0f]/82 p-6 backdrop-blur-md sm:p-7">
+              <div className="flex items-baseline justify-between">
+                <p className="eyebrow">登录 / 注册</p>
+                <span className="text-[9px] tracking-[0.24em] text-[#4d5a63]">SAVE ON ACCOUNT</span>
+              </div>
+
+              <div className="mt-5 flex gap-6 border-b border-line-soft">
+                {(['login', 'register'] as Mode[]).map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => switchMode(item)}
+                    className={`-mb-px border-b pb-2.5 text-[13px] tracking-[0.16em] transition-colors ${
+                      mode === item
+                        ? 'border-amber text-sand'
+                        : 'border-transparent text-[#66747e] hover:text-sand'
+                    }`}
+                  >
+                    {item === 'login' ? '登录' : '注册'}
+                  </button>
+                ))}
+              </div>
+
+              <form onSubmit={handleSubmit} className="mt-5 space-y-4">
                 <label className="block">
-                  <span className="mb-1 block text-[11px] tracking-[0.18em] text-muted">邮箱</span>
+                  <span className="mb-1.5 block text-[10px] tracking-[0.22em] text-muted">
+                    {mode === 'login' ? '用户名 / 邮箱' : '用户名'}
+                  </span>
                   <input
-                    className="pixel-input"
-                    type="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    placeholder="naiva@example.com"
-                    autoComplete="email"
+                    className="pixel-input text-[13px]"
+                    value={username}
+                    onChange={(event) => setUsername(event.target.value)}
+                    placeholder={mode === 'login' ? 'naiva 或 naiva@example.com' : '3–20 位字母、数字或下划线'}
+                    autoComplete="username"
                     required
                   />
                 </label>
-              )}
 
-              <label className="block">
-                <span className="mb-1 block text-[11px] tracking-[0.18em] text-muted">密码</span>
-                <input
-                  className="pixel-input"
-                  type="password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="6–32 位"
-                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                  required
-                />
-              </label>
+                {mode === 'register' && (
+                  <label className="block">
+                    <span className="mb-1.5 block text-[10px] tracking-[0.22em] text-muted">邮箱</span>
+                    <input
+                      className="pixel-input text-[13px]"
+                      type="email"
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                      placeholder="naiva@example.com"
+                      autoComplete="email"
+                      required
+                    />
+                  </label>
+                )}
 
-              {error && (
-                <p className="border-2 border-danger/50 bg-danger/10 px-2 py-1.5 text-xs text-danger">{error}</p>
-              )}
+                <label className="block">
+                  <span className="mb-1.5 block text-[10px] tracking-[0.22em] text-muted">密码</span>
+                  <input
+                    className="pixel-input text-[13px]"
+                    type="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder="6–32 位"
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                    required
+                  />
+                </label>
 
-              <button type="submit" disabled={submitting} className="pixel-btn pixel-btn-primary w-full text-sm">
-                {submitting ? '处理中…' : mode === 'login' ? '登 录' : '注 册 并 登 录'}
-              </button>
-            </form>
+                {error && (
+                  <p className="border-l border-danger bg-danger/5 px-2.5 py-1.5 text-[11px] leading-relaxed text-danger">
+                    {error}
+                  </p>
+                )}
 
-            <p className="mt-4 text-center text-[10px] leading-relaxed text-muted">
-              登录后才能进入游戏。存档保存在账号下，换设备登录可继续上一次进度。
+                <button type="submit" disabled={submitting} className="pixel-btn pixel-btn-primary w-full text-[13px]">
+                  {submitting ? '处理中…' : mode === 'login' ? '登 录' : '注 册 并 登 录'}
+                </button>
+              </form>
+
+              <p className="mt-4 text-[10px] leading-relaxed text-[#5f6d77]">
+                存档挂在这个账号下，换设备登录可接着上一次的进度。
+              </p>
+            </div>
+
+            <p className="mt-4 text-center text-[9px] tracking-[0.22em] text-[#46535c]">
+              课程设计 · NEXT.JS / SPRING BOOT / MYSQL
             </p>
-          </div>
+          </section>
+        </div>
 
-          <p className="mt-3 text-center text-[10px] text-[#4f6373]">课程设计项目 · Next.js + Spring Boot + MySQL</p>
-        </section>
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft pt-4 text-[9px] tracking-[0.2em] text-[#46535c]">
+          <span>奶岛生存 · v4</span>
+          <span>每日随机行动 / 随机事件 / 三档难度 / 隐藏结局</span>
+        </footer>
       </div>
     </main>
   );

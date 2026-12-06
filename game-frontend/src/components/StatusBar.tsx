@@ -1,10 +1,10 @@
 'use client';
 
 /**
- * 左侧状态栏：团队物资在上，三个人的个人状态在下。
+ * 左侧状态栏：上半是团队物资，下半是每个人的士气 / 服从 / 伤病。
  *
- * v3 起士气与生命是「个人级」的：每个人的士气条、服从度、伤病都单独显示，
- * 队长多一个 ★ 标记 —— 队长士气低，整个队伍就带不动了。
+ * v4.1 起改成「细线 + 条形」的紧凑版：去掉每项外面的小方框、去掉底部一整段解释文字，
+ * 一个面板里把数字按行读下来，不再和行动区抢注意力。
  */
 
 import { CHARACTER_BY_ID } from '@/game/data/characters';
@@ -27,59 +27,53 @@ interface StatConfig {
 }
 
 const STATS: StatConfig[] = [
-  { key: 'food', label: '食物', icon: 'food', max: CAPS.food, color: '#f2b544', warn: (v) => v <= 2 },
-  { key: 'water', label: '淡水', icon: 'water', max: CAPS.water, color: '#55a8c2', warn: (v) => v <= 2 },
-  { key: 'stamina', label: '体力', icon: 'stamina', max: CAPS.stamina, color: '#d8c76a', warn: (v) => v <= 4 },
-  { key: 'bandage', label: '绷带', icon: 'bandage', max: CAPS.bandage, color: '#d9a3a3', warn: (v) => v <= 0 },
+  { key: 'food', label: '食物', icon: 'food', max: CAPS.food, color: '#d0a05c', warn: (v) => v <= 2 },
+  { key: 'water', label: '淡水', icon: 'water', max: CAPS.water, color: '#6b93a8', warn: (v) => v <= 2 },
+  { key: 'stamina', label: '体力', icon: 'stamina', max: CAPS.stamina, color: '#c2b46b', warn: (v) => v <= 4 },
+  { key: 'bandage', label: '绷带', icon: 'bandage', max: CAPS.bandage, color: '#b98f8f', warn: (v) => v <= 0 },
 ];
 
 function moraleColor(value: number): string {
-  if (value <= SCORE.obedienceFlee) return '#c74a3f';
-  if (value <= SCORE.obedienceWarn) return '#e0a04c';
-  return '#6fbf73';
+  if (value <= SCORE.obedienceFlee) return '#bb4c43';
+  if (value <= SCORE.obedienceWarn) return '#c9964f';
+  return '#6d9878';
 }
 
 export default function StatusBar({ state }: StatusBarProps) {
+  const routeText = state.route === 'signal' ? '求救线' : state.route === 'raft' ? '木筏线' : null;
+
   return (
-    <section className="pixel-panel p-3 sm:p-4" aria-label="队伍状态">
-      <header className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-bold tracking-[0.2em] text-muted">
-          <PixelIcon name={state.phase === 'night' ? 'night' : 'day'} size={14} />
-          队伍状态
-        </h2>
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="pixel-tag">
-            Day {Math.min(state.day, TOTAL_DAYS)} / {TOTAL_DAYS}
-          </span>
-          {state.route && <span className="pixel-tag border-amber/60 text-amber">{state.route === 'signal' ? '求救线' : '木筏线'}</span>}
-          {state.shelter && <span className="pixel-tag text-good">庇护棚</span>}
-          {state.signalStable && <span className="pixel-tag border-amber/60 text-amber">装置已加固</span>}
-          {state.raftReinforced && <span className="pixel-tag border-amber/60 text-amber">木筏已加固</span>}
-        </div>
+    <section className="pixel-panel px-3.5 py-3" aria-label="队伍状态">
+      <header className="flex items-baseline justify-between">
+        <h2 className="eyebrow">物资</h2>
+        <span className="text-[10px] tabular-nums tracking-[0.12em] text-[#5f6d77]">
+          DAY {Math.min(state.day, TOTAL_DAYS)} / {TOTAL_DAYS}
+        </span>
       </header>
 
-      {/* 团队物资 */}
-      <div className="grid grid-cols-2 gap-2">
+      {/* 团队物资：两列，数字贴右，条形压在下面 */}
+      <div className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2.5">
         {STATS.map((stat) => {
           const value = state[stat.key];
           const danger = stat.warn(value);
           return (
-            <div key={stat.key} className="pixel-panel-soft px-2 py-1.5">
-              <div className="flex items-center justify-between gap-1">
-                <span className="flex items-center gap-1.5 text-[11px] text-muted">
-                  <PixelIcon name={stat.icon} size={12} color={danger ? '#e0574c' : stat.color} />
+            <div key={stat.key}>
+              <div className="flex items-baseline justify-between gap-1">
+                <span className="flex items-center gap-1.5 text-[10px] tracking-[0.08em] text-[#7e8d99]">
+                  <PixelIcon name={stat.icon} size={10} color={danger ? '#bb4c43' : stat.color} />
                   {stat.label}
                 </span>
-                <span className="text-sm font-bold tabular-nums" style={{ color: danger ? '#e0574c' : stat.color }}>
+                <span className="text-[13px] font-bold tabular-nums" style={{ color: danger ? '#bb4c43' : stat.color }}>
                   {value}
+                  <span className="text-[9px] font-normal text-[#3f4a53]"> /{stat.max}</span>
                 </span>
               </div>
-              <div className="mt-1 h-1.5 w-full bg-[#0b141d]">
+              <div className="mt-1 h-[4px] w-full bg-white/10">
                 <div
                   className="h-full transition-[width] duration-300"
                   style={{
                     width: `${Math.max(0, Math.min(100, (value / stat.max) * 100))}%`,
-                    backgroundColor: danger ? '#e0574c' : stat.color,
+                    backgroundColor: danger ? '#bb4c43' : stat.color,
                   }}
                 />
               </div>
@@ -88,102 +82,103 @@ export default function StatusBar({ state }: StatusBarProps) {
         })}
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
+      {/* 建材与主线进度：一行读完 */}
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line-soft pt-2.5 text-[10px] text-[#66747e]">
         <span className="flex items-center gap-1">
-          <PixelIcon name="wood" size={12} color="#a5794a" />
-          木材 <b className="text-sand">{state.inventory.wood}</b>
+          <PixelIcon name="wood" size={10} color="#8a6a4d" />
+          木 <b className="font-normal text-[#a8b4bd]">{state.inventory.wood}</b>
         </span>
         <span className="flex items-center gap-1">
-          <PixelIcon name="vine" size={12} color="#7fa86a" />
-          藤蔓 <b className="text-sand">{state.inventory.vine}</b>
+          <PixelIcon name="vine" size={10} color="#6e8a63" />
+          藤 <b className="font-normal text-[#a8b4bd]">{state.inventory.vine}</b>
         </span>
         <span className="flex items-center gap-1">
-          <PixelIcon name="mirror" size={12} color="#a9c7d8" />
-          镜面 <b className="text-sand">{state.inventory.mirror}</b>
+          <PixelIcon name="mirror" size={10} color="#8ea2ae" />
+          镜 <b className="font-normal text-[#a8b4bd]">{state.inventory.mirror}</b>
         </span>
         {state.route !== 'raft' && (
           <span className="flex items-center gap-1">
-            <PixelIcon name="signal" size={12} color="#55a8c2" />
-            信号 <b className="text-sand">{state.signalProgress}/2</b>
+            <PixelIcon name="signal" size={10} color="#6b93a8" />
+            信号 <b className="font-normal text-[#a8b4bd]">{state.signalProgress}/2</b>
           </span>
         )}
         {state.route !== 'signal' && (
           <span className="flex items-center gap-1">
-            <PixelIcon name="raft" size={12} color="#c98f4a" />
-            木筏 <b className="text-sand">{state.raftProgress}/3</b>
+            <PixelIcon name="raft" size={10} color="#b08355" />
+            木筏 <b className="font-normal text-[#a8b4bd]">{state.raftProgress}/3</b>
           </span>
         )}
-        {state.nightWatch && <span className="pixel-tag border-amber/60 text-amber">值夜：{charName(state.nightWatch)}</span>}
+        {state.shelter && <span className="text-[#5f6d77]">庇护棚</span>}
+        {state.signalStable && <span className="text-amber/80">装置加固</span>}
+        {state.raftReinforced && <span className="text-amber/80">木筏加固</span>}
+        {state.nightWatch && <span className="text-amber/80">值夜 · {charName(state.nightWatch)}</span>}
       </div>
 
-      {/* 三个人的个人状态 */}
-      <div className="mt-3 space-y-1.5 border-t-2 border-line-soft pt-2.5">
-        <p className="text-[10px] tracking-[0.2em] text-muted">每个人的士气与伤病</p>
-        {state.crew.map((member) => {
-          const captain = member.id === state.captain;
-          const ob = obedience(member);
-          const color = moraleColor(member.morale);
-          const statuses = (Object.keys(STATUS_EFFECTS) as StatusKey[]).filter((key) => member.statuses[key]);
-          return (
-            <div
-              key={member.id}
-              className={`border-2 px-2 py-1.5 ${member.alive ? 'border-line bg-panel-2' : 'border-line-soft bg-[#0b141d] opacity-70'}`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex min-w-0 items-center gap-1 text-[12px] font-bold text-sand">
-                  <span className="truncate">{charName(member.id)}</span>
-                  {captain && <span className="text-[10px] text-amber">★</span>}
-                  {!member.alive && <span className="text-[10px] text-danger">{member.fled ? '已离队' : '已阵亡'}</span>}
-                </span>
-                <span className="shrink-0 text-[10px] tabular-nums text-muted">
-                  生命 <b className="text-sand">{member.hp}</b>
-                </span>
-              </div>
-              <div className="mt-1 flex items-center gap-2">
-                <div className="h-1.5 flex-1 bg-[#0b141d]">
-                  <div
-                    className="h-full transition-[width] duration-300"
-                    style={{ width: `${member.morale}%`, backgroundColor: color }}
-                  />
-                </div>
-                <span className="w-8 shrink-0 text-right text-[10px] tabular-nums" style={{ color }}>
-                  {member.morale}
-                </span>
-              </div>
-              <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px]">
-                <span
-                  className="border px-1"
-                  style={{
-                    color: ob < SCORE.obedienceFlee ? '#c74a3f' : ob < SCORE.obedienceWarn ? '#e0a04c' : '#8fb2c6',
-                    borderColor: ob < SCORE.obedienceFlee ? '#5a2020' : '#2b3f52',
-                  }}
-                  title="服从度：士气 + 疲劳 + 伤病决定。低于 30 会偷东西，低于 15 会走人"
-                >
-                  服从 {ob}
-                </span>
-                <span className="text-[#5d7386]">{CHARACTER_BY_ID[member.id]?.title}</span>
-                <span className="ml-auto flex flex-wrap gap-1">
-                  {statuses.length === 0 ? (
-                    <span className="text-[#5d7386]">正常</span>
-                  ) : (
-                    statuses.map((key) => (
-                      <span key={key} className="border border-[#5a2020] px-1 text-[#e0574c]" title={STATUS_EFFECTS[key]}>
-                        {keyLabel(key)}
-                      </span>
-                    ))
+      {/* 个人状态 */}
+      <div className="mt-3 border-t border-line-soft pt-2.5">
+        <div className="flex items-baseline justify-between">
+          <p className="eyebrow">个人状态</p>
+          {routeText && <span className="text-[9px] tracking-[0.14em] text-[#5f6d77]">{routeText}</span>}
+        </div>
+
+        <ul className="mt-2 space-y-2.5">
+          {state.crew.map((member) => {
+            const captain = member.id === state.captain;
+            const ob = obedience(member);
+            const color = moraleColor(member.morale);
+            const statuses = (Object.keys(STATUS_EFFECTS) as StatusKey[]).filter((key) => member.statuses[key]);
+            return (
+              <li key={member.id} className={member.alive ? '' : 'opacity-45'}>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="truncate text-[11px] font-bold text-sand">{charName(member.id)}</span>
+                  {captain && <span className="text-[9px] text-amber">队长</span>}
+                  {!member.alive && (
+                    <span className="text-[9px] text-danger">{member.fled ? '离队' : '阵亡'}</span>
                   )}
-                </span>
-              </div>
-              {member.fatigue > 0 && <p className="mt-0.5 text-[9px] text-[#5d7386]">疲劳 {member.fatigue}（服从度 -{member.fatigue * 3}）</p>}
-            </div>
-          );
-        })}
-      </div>
+                  <span className="ml-auto shrink-0 text-[9px] tabular-nums text-[#66747e]">
+                    生命 <b className="font-normal text-[#a8b4bd]">{member.hp}</b>
+                  </span>
+                </div>
 
-      <p className="mt-2 text-[10px] leading-relaxed text-[#5d7386]">
-        士气决定服从：低于 {SCORE.obedienceSteal} 会偷物资，低于 {SCORE.obedienceFlee} 会自己走人。
-        队长士气低于 {SCORE.captainWeak} 只能派一个人干活，低于 {SCORE.captainBroken} 谁也喊不动。
-      </p>
+                <div className="mt-1 flex items-center gap-2">
+                  <div className="h-[4px] flex-1 bg-white/10">
+                    <div
+                      className="h-full transition-[width] duration-300"
+                      style={{ width: `${Math.max(0, Math.min(100, member.morale))}%`, backgroundColor: color }}
+                    />
+                  </div>
+                  <span className="w-6 shrink-0 text-right text-[9px] tabular-nums" style={{ color }}>
+                    {member.morale}
+                  </span>
+                </div>
+
+                <div className="mt-1 flex items-center gap-2 text-[9px]">
+                  <span
+                    className="tabular-nums"
+                    style={{ color: ob < SCORE.obedienceFlee ? '#bb4c43' : ob < SCORE.obedienceWarn ? '#c9964f' : '#7e8d99' }}
+                    title="服从度：士气 + 疲劳 + 伤病决定。低于 30 会偷东西，低于 15 会走人"
+                  >
+                    服从 {ob}
+                  </span>
+                  <span className="truncate text-[#4d5a63]">{CHARACTER_BY_ID[member.id]?.title}</span>
+                  <span className="ml-auto flex shrink-0 items-center gap-1">
+                    {member.fatigue > 0 && <span className="text-[#5f6d77]">疲劳 {member.fatigue}</span>}
+                    {statuses.length === 0 ? (
+                      <span className="text-[#43505a]">正常</span>
+                    ) : (
+                      statuses.map((key) => (
+                        <span key={key} className="text-danger/85" title={STATUS_EFFECTS[key]}>
+                          {keyLabel(key)}
+                        </span>
+                      ))
+                    )}
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </section>
   );
 }

@@ -1,4 +1,4 @@
-# 像素生存岛 · 60s 避难所式短局生存
+# 奶岛生存 · 十二天短局生存
 
 > **在线试玩**：<https://ccc-ccc3.github.io/pixel-survival-island/>
 > 纯静态版本，免安装免后端，注册后直接开一局（存档存在浏览器本地）。
@@ -204,6 +204,16 @@ java -jar target/pixel-survival-backend-1.0.0.jar --spring.profiles.active=h2
 - **结局收录 `/collection`**：网格 10 张卡片。已解锁显示结局名 + 小插图 + 一句话简介；未解锁灰化、锁图标 / 问号、文字隐藏。顶部进度条。打完一局在 `/ending` 自动 `unlockEnding(view.id)`，写入 `localStorage` 的 `psi.endingCollection.v1`，**只增不减**、与账号和存档无关，下次打开菜单仍在（e2e 会刷新页面复核）。
 - **角色介绍 `/characters`**：7 名角色全量介绍，数据与选人页、队伍栏共用 `CAST`，不会两边对不上。
 
+### 界面：冷灰、单强调色（v4.1）
+
+游戏正式定名**奶岛生存**。整站从「暖色像素控制台」收成一套冷峻、克制的视觉系统：
+
+- **色彩**：底色压到近黑（`#06080b`），正文用骨白，全站只留一个低饱和的余烬色（`#d0a05c`）做强调；危险、恢复、海蓝各自降一档饱和度。原来的扫描线叠加被移除，页面只剩天光与暗角两层。
+- **构件**：面板从 2px 粗框 + 三层硬投影改成 1px 细线 + 一道极轻内高光；按钮去掉像素硬投影，主按钮改为骨白实底 —— 一屏只有它一处高亮；标签改成细边或纯文字，靠字距做层次。
+- **登录页**：全屏风暴封面。左侧是标题、两行设定、一行规模数据和三个开局角色的低饱和剪影，右侧是一张窄登录卡；左侧再压一层自左向右的渐变，保证文字落在亮色海平面上也能读清。
+- **主菜单**：收成单列 —— 品牌条 / 标题 / 一句设定 / 规模数据 / 一条存档摘要 / 纵向操作列表（新游戏 → 继续游戏 → 结局收录 · 角色介绍 → 退出）。不再有装饰卡片和角色墙。
+- **游戏页**：顶栏只留位置、难度与存档；「今日过渡」降为带竖线的引用块；状态栏从「每项一个方框」改成按行读的数字 + 4px 细条，删掉底部整段说明；行动卡与事件日志改成细线列表；窄屏把行动区排到队伍状态之前，先看今天能做什么。
+
 ## 项目结构
 
 ```
@@ -235,7 +245,7 @@ pixel-survival-island/
 │   ├── src/lib/                # api.ts auth.ts runStore.ts localBackend.ts
 │   │                           # endingCollection.ts（结局收录 localStorage 持久化）
 │   ├── src/game/__tests__/     # engine.test.ts(23) balance.test.ts(5) v4.test.ts(22)
-│   ├── e2e/playthrough.mjs     # Playwright 端到端验收（64 项）
+│   ├── e2e/playthrough.mjs     # Playwright 端到端验收（66 项）
 │   ├── e2e/pixel-shots.mjs     # 像素视觉截图（含 v4 新页面 / 难度 / 随机事件 / 收录解锁态）
 │   ├── scripts/prepare-characters.mjs   # 立绘抠图 / 裁特写
 │   └── public/images/          # characters/ 头像，bg/ 三态背景，illust/ 14 张剧情插图
@@ -339,7 +349,7 @@ python tools/build_scenario.py     # 导出 scenario.json（12 天 / 70 行动 /
 | 奶蛋（苦力 · 厚壳 / 迟缓） | `naidan.png` | `naidan-bust.png` |
 | 奶鸡（守望 · 报晓 / 神经质） | `naiji.png` | `naiji-bust.png` |
 
-登录页用奶蛙全身图，主菜单/选人页/游戏页/结局页用小头像（bust）。
+登录页放开局三人（奶蛙 / 奶粉 / 奶察）的小全身像，选人页与角色介绍用全身像，游戏页与结局页用头部特写（bust）。
 
 - `CharacterAvatar` 的 `variant="full"` 用全身图（`object-contain`，竖版 1:1.42 画框），默认 `bust` 用头部特写（正方形，`object-cover`）。
 - 七张图都必须**真透明背景**：拿 JPG 直接改名不行，深色面板上会露出白底。原始素材是带棋盘格的 JPG 时，用项目脚本一步处理：
@@ -361,7 +371,7 @@ npx tsc --noEmit              # 类型检查
 npm run build                 # 生产构建（10 个路由，含 /collection 与 /characters）
 
 npm run dev                   # 另开一个终端
-node e2e/playthrough.mjs      # 端到端 64 项（新菜单 / 结局收录 / 角色介绍 / 三档难度 / 随机行动不漂移 /
+node e2e/playthrough.mjs      # 端到端 66 项（新菜单 / 结局收录 / 角色介绍 / 三档难度 / 随机行动不漂移 /
                               #  随机事件 / 自动解锁与持久化 / 派遣 / 值夜 / 结局 / 立绘 / BGM / 0 控制台错误）
 node e2e/pixel-shots.mjs      # 像素视觉验收 31 张（含 v4 新页面 / 难度 / 随机事件 / 收录解锁态 / 移动端）
 ```

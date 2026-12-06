@@ -1,5 +1,12 @@
 'use client';
 
+/**
+ * 行动卡：一天里的若干可能性之一。
+ *
+ * v4.1 去掉字母方块、粗边框和硬投影，改成一条可以快速扫读的条目 ——
+ * 标题、分类、代价三件事按顺序读下来，选中与否只靠边框颜色区分。
+ */
+
 interface ActionCardProps {
   label: string;
   title: string;
@@ -28,7 +35,7 @@ export default function ActionCard({
   onSelect,
 }: ActionCardProps) {
   const locked = Boolean(lockedReason) || disabled;
-  const accent = secret ? '#c58bf2' : '#f2b544';
+  const accent = secret ? '#9f82c4' : '#d0a05c';
 
   return (
     <button
@@ -36,45 +43,47 @@ export default function ActionCard({
       onClick={onSelect}
       disabled={locked}
       data-action-card={secret ? 'secret' : undefined}
-      className={`group relative w-full overflow-hidden border-2 p-3 text-left transition-all sm:p-4 ${
+      className={`group relative w-full border px-3.5 py-2.5 text-left transition-colors ${
         locked
-          ? 'cursor-not-allowed border-line-soft bg-[#101a25] opacity-60'
+          ? 'cursor-not-allowed border-line-soft/60 bg-transparent opacity-45'
           : secret
-            ? 'cursor-pointer border-[#c58bf2]/70 bg-[#1c1530] hover:-translate-y-0.5 hover:border-[#c58bf2] hover:bg-[#2a1d3f] hover:shadow-[0_6px_0_0_rgba(0,0,0,0.45)]'
-            : 'cursor-pointer border-line bg-panel-2 hover:-translate-y-0.5 hover:border-amber hover:bg-[#21334a] hover:shadow-[0_6px_0_0_rgba(0,0,0,0.45)]'
+            ? 'cursor-pointer border-[#5a4470] bg-[#151020]/60 hover:border-[#9f82c4] hover:bg-[#1b1428]/80'
+            : 'cursor-pointer border-line bg-[#070c10]/70 hover:border-[#43545f] hover:bg-[#0d141a]'
       }`}
     >
+      {/* 隐藏卡：左侧一道竖线做记号 */}
+      {secret && !locked && <span className="absolute inset-y-0 left-0 w-px bg-[#9f82c4]" />}
+
       <div className="flex items-start gap-3">
         <span
-          className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center border-2 text-xs font-bold ${
-            locked ? 'border-line-soft text-muted' : ''
+          className={`w-3.5 shrink-0 pt-[3px] text-[10px] font-bold tabular-nums transition-colors ${
+            locked ? 'text-[#3f4a53]' : 'text-[#4d5a63] group-hover:text-amber'
           }`}
-          style={!locked ? { borderColor: `${accent}aa`, color: accent } : undefined}
         >
           {LABELS.includes(label) ? label : '·'}
         </span>
+
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <h3 className="font-bold text-sand">{title}</h3>
+            <h3 className="text-[13px] font-bold tracking-[0.02em] text-sand">{title}</h3>
             {tagLabel && (
               <span
-                className="border px-1.5 py-[1px] text-[9px] font-bold tracking-wider"
-                style={{ color: accent, borderColor: `${accent}77` }}
+                className="border px-1 py-[1px] text-[9px] tracking-[0.1em]"
+                style={{ color: accent, borderColor: `${accent}55` }}
                 data-action-tag
               >
                 {tagLabel}
               </span>
             )}
-            <span className="text-[11px] text-muted">{subtitle}</span>
           </div>
-          <p className="mt-1 text-[11px] tracking-wider text-[#8fb2c6]">{costText}</p>
-          {lockedReason && (
-            <p className="mt-1 text-[11px] text-danger">无法选择：{lockedReason}</p>
-          )}
+          <p className="mt-1 truncate text-[10px] leading-relaxed text-[#66747e]">{subtitle}</p>
+          <p className="mt-0.5 text-[10px] tracking-[0.06em] text-[#5f6d77]">{costText}</p>
+          {lockedReason && <p className="mt-1 text-[10px] text-danger/90">无法选择：{lockedReason}</p>}
         </div>
+
         {!locked && (
-          <span className="mt-1 hidden text-xs text-line transition-colors group-hover:text-amber sm:block">
-            ▶
+          <span className="mt-1 shrink-0 text-[10px] text-[#43505a] opacity-0 transition-opacity group-hover:opacity-100">
+            →
           </span>
         )}
       </div>

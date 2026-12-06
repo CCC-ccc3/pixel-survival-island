@@ -1,4 +1,4 @@
-# 像素生存岛 · 接口契约（api.md）
+# 奶岛生存 · 接口契约（api.md）
 
 > 前后端唯一契约。任何字段变动必须先改本文件。后端实现于 `pixel-survival-backend`，前端通过 Next.js Route Handler（`/api/*`）转发，浏览器不直接访问 Spring Boot，避免跨域。
 > v4 说明：新增的**难度 `difficulty`**、**隐藏结局标记 `stayForever`** 作为可选字段随 `stateJson` 原样存取，后端不解析、不改表结构；**结局收录**完全存于浏览器 `localStorage`，不经过本契约的任何接口。

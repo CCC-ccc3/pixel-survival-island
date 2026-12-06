@@ -121,7 +121,7 @@ export default function EndingPage() {
           >
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className="border-2 px-2 py-0.5 text-[10px] font-bold tracking-[0.25em]"
+                className="border px-2 py-0.5 text-[10px] font-bold tracking-[0.25em]"
                 style={{ color: accent, borderColor: accent }}
               >
                 {TIER_EN[ending.tier]}
@@ -193,8 +193,8 @@ export default function EndingPage() {
                 return (
                   <div
                     key={character.id}
-                    className={`flex items-center gap-2 border-2 px-2 py-1.5 ${
-                      member.alive ? 'border-line bg-panel-2' : 'border-line-soft bg-[#0b141d] opacity-65'
+                    className={`flex items-center gap-2 border px-2 py-1.5 ${
+                      member.alive ? 'border-line-soft bg-transparent' : 'border-line-soft/60 bg-transparent opacity-55'
                     }`}
                   >
                     <CharacterAvatar character={character} size={36} framed={false} className="opacity-85" />

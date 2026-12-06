@@ -1,21 +1,23 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #080d14;
-  --color-deep: #0e1620;
-  --color-panel: #131e2b;
-  --color-panel-2: #1a2836;
-  --color-line: #2b3f52;
-  --color-line-soft: #1f2e3d;
-  --color-sand: #f2dfb9;
-  --color-muted: #8ba1b4;
-  --color-amber: #f2b544;
-  --color-danger: #e0574c;
-  --color-good: #6fbf73;
-  --color-sea: #55a8c2;
-  --color-mirror: #a9c7d8;
+  /* 冷灰调：低饱和、低明度，只有一个克制的余烬色做强调 */
+  --color-ink: #06080b;
+  --color-deep: #0a0f14;
+  --color-panel: #0e141a;
+  --color-panel-2: #131b22;
+  --color-line: #26323b;
+  --color-line-soft: #171f26;
+  --color-sand: #e3ded4;
+  --color-muted: #7e8d99;
+  --color-amber: #d0a05c;
+  --color-danger: #bb4c43;
+  --color-good: #6d9878;
+  --color-sea: #6b93a8;
+  --color-mirror: #9fb4c1;
 
   --font-pixel: ui-monospace, "Consolas", "Menlo", "PingFang SC", "Microsoft YaHei", monospace;
+  --font-display: ui-sans-serif, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
 html,
@@ -33,7 +35,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* 全局氛围：海雾 + 扫描线，不干扰阅读 */
+/* 全局氛围：冷色天光 + 四角压暗，不再叠扫描线，画面干净 */
 body::before {
   content: "";
   position: fixed;
@@ -41,25 +43,9 @@ body::before {
   pointer-events: none;
   z-index: 0;
   background:
-    radial-gradient(900px 500px at 15% -10%, rgba(85, 168, 194, 0.16), transparent 65%),
-    radial-gradient(700px 420px at 95% 10%, rgba(242, 181, 68, 0.08), transparent 60%),
-    linear-gradient(180deg, rgba(8, 13, 20, 0) 40%, rgba(8, 13, 20, 0.85) 100%);
-}
-
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0.35;
-  background-image: repeating-linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.035) 0px,
-    rgba(255, 255, 255, 0.035) 1px,
-    transparent 1px,
-    transparent 4px
-  );
+    radial-gradient(900px 520px at 15% -12%, rgba(107, 147, 168, 0.13), transparent 66%),
+    radial-gradient(680px 420px at 96% 4%, rgba(208, 160, 92, 0.05), transparent 62%),
+    linear-gradient(180deg, rgba(6, 8, 11, 0) 38%, rgba(6, 8, 11, 0.9) 100%);
 }
 
 main {
@@ -72,20 +58,20 @@ main {
   color: #fff;
 }
 
-/* ------------------------------ 像素风构件 ------------------------------ */
+/* ------------------------------ 基础构件 ------------------------------ */
 
+/* 面板：一条细线 + 极轻的内高光，不再用两像素粗框和硬投影 */
 .pixel-panel {
-  background-color: var(--color-panel);
-  border: 2px solid var(--color-line);
+  background-color: rgba(12, 18, 23, 0.86);
+  border: 1px solid var(--color-line);
   box-shadow:
-    0 0 0 2px var(--color-ink),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.04),
-    0 6px 0 0 rgba(0, 0, 0, 0.35);
+    inset 0 1px 0 rgba(255, 255, 255, 0.035),
+    0 26px 52px -34px rgba(0, 0, 0, 0.95);
 }
 
 .pixel-panel-soft {
-  background-color: var(--color-panel-2);
-  border: 2px solid var(--color-line-soft);
+  background-color: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--color-line-soft);
 }
 
 .pixel-btn {
@@ -93,97 +79,122 @@ main {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border: 2px solid var(--color-line);
-  background-color: var(--color-panel-2);
+  border: 1px solid var(--color-line);
+  background-color: rgba(18, 26, 34, 0.9);
   color: var(--color-sand);
-  padding: 0.55rem 1.1rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  box-shadow: 0 4px 0 0 rgba(0, 0, 0, 0.45);
-  transition: transform 80ms steps(2), box-shadow 80ms steps(2), background-color 120ms;
+  padding: 0.6rem 1.1rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
   cursor: pointer;
 }
 
 .pixel-btn:hover:not(:disabled) {
-  background-color: #22344a;
-  border-color: var(--color-sea);
+  background-color: #17212b;
+  border-color: #3b4b56;
 }
 
 .pixel-btn:active:not(:disabled) {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 0 rgba(0, 0, 0, 0.45);
+  background-color: #101820;
 }
 
 .pixel-btn:disabled {
-  opacity: 0.45;
+  opacity: 0.38;
   cursor: not-allowed;
-  box-shadow: none;
 }
 
+/* 主按钮：骨白实底。整屏只留这一处高亮 */
 .pixel-btn-primary {
-  background-color: var(--color-amber);
-  border-color: #a97a20;
-  color: #1a1206;
-  box-shadow: 0 4px 0 0 #7a5512;
+  background-color: var(--color-sand);
+  border-color: var(--color-sand);
+  color: #0a0f14;
+  font-weight: 700;
 }
 
 .pixel-btn-primary:hover:not(:disabled) {
-  background-color: #ffc85c;
-  border-color: #a97a20;
+  background-color: #f6f2e9;
+  border-color: #f6f2e9;
+}
+
+.pixel-btn-primary:active:not(:disabled) {
+  background-color: #d6d0c4;
 }
 
 .pixel-btn-danger {
   background-color: transparent;
-  border-color: #6c2f2b;
-  color: var(--color-danger);
-  box-shadow: 0 4px 0 0 rgba(0, 0, 0, 0.4);
+  border-color: #35262a;
+  color: #a8716b;
 }
 
 .pixel-btn-danger:hover:not(:disabled) {
-  background-color: rgba(224, 87, 76, 0.12);
+  background-color: rgba(187, 76, 67, 0.08);
   border-color: var(--color-danger);
+  color: var(--color-danger);
 }
 
 .pixel-input {
   width: 100%;
-  background-color: #0b141d;
-  border: 2px solid var(--color-line);
+  background-color: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--color-line);
   color: var(--color-sand);
-  padding: 0.55rem 0.75rem;
+  padding: 0.62rem 0.75rem;
   outline: none;
-  transition: border-color 120ms;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
 }
 
 .pixel-input::placeholder {
-  color: #5d7386;
+  color: #4d5a63;
 }
 
 .pixel-input:focus {
-  border-color: var(--color-amber);
-  box-shadow: 0 0 0 3px rgba(242, 181, 68, 0.12);
+  border-color: #6b7d89;
+  background-color: rgba(255, 255, 255, 0.04);
 }
 
 .pixel-tag {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  border: 2px solid var(--color-line);
-  background-color: rgba(85, 168, 194, 0.08);
-  padding: 0.1rem 0.5rem;
-  font-size: 12px;
+  border: 1px solid var(--color-line-soft);
+  background-color: transparent;
+  padding: 0.05rem 0.45rem;
+  font-size: 11px;
   letter-spacing: 0.08em;
   color: var(--color-muted);
 }
 
 .pixel-divider {
-  height: 2px;
-  background-image: repeating-linear-gradient(
-    90deg,
-    var(--color-line) 0px,
-    var(--color-line) 6px,
-    transparent 6px,
-    transparent 10px
-  );
+  height: 1px;
+  background-color: var(--color-line-soft);
+}
+
+/* 小标签：全大写 + 大字距，靠排版而不是靠框线做层次 */
+.eyebrow {
+  font-size: 10px;
+  line-height: 1.4;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #97a5b0;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.hairline {
+  height: 1px;
+  background-color: var(--color-line-soft);
+}
+
+/* 竖线引用块：用来替代「每一个面板都套框」的堆叠感 */
+.rule-quote {
+  border-left: 1px solid var(--color-line);
+  padding-left: 0.9rem;
 }
 
 /* 人物立绘是平滑渲染的 3D 风格，不要用 pixelated 缩放，否则缩小后边缘发毛 */
@@ -221,7 +232,7 @@ main {
 
 /* 有像素背景时，压淡 body 自带的氛围渐变，否则整幅画会发灰 */
 body.backdrop-on::before {
-  opacity: 0.4;
+  opacity: 0.22;
 }
 
 @keyframes dust-drift {
@@ -430,10 +441,9 @@ body.backdrop-on::before {
 .audio-dock {
   width: 164px;
   padding: 6px 8px 7px;
-  border: 2px solid var(--color-line);
-  background-color: rgba(10, 17, 25, 0.92);
-  box-shadow: 0 4px 0 0 rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(2px);
+  border: 1px solid var(--color-line-soft);
+  background-color: rgba(8, 12, 16, 0.9);
+  backdrop-filter: blur(6px);
 }
 
 .audio-dock input[type='range'] {

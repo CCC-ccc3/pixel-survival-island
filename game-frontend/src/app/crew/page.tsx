@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import CharacterAvatar from '@/components/CharacterAvatar';
+import PixelBackdrop from '@/components/PixelBackdrop';
 import { CAST, CHARACTER_BY_ID } from '@/game/data/characters';
 import { CAPTAIN_MORALE_BONUS, type MemberId } from '@/game/data/roster';
 import { autoTrio, createRun } from '@/game/engine';
@@ -105,15 +106,22 @@ export default function CrewPage() {
     return `${team} · 队长 ${CHARACTER_BY_ID[captain]?.name ?? captain} · ${diffLabel}难度`;
   }, [selected, captain, difficulty]);
 
+  useEffect(() => {
+    document.body.classList.add('backdrop-on');
+    return () => document.body.classList.remove('backdrop-on');
+  }, []);
+
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-3 py-5 sm:px-4 lg:px-8">
-      <header className="mb-3 flex flex-wrap items-end justify-between gap-3">
+    <>
+      <PixelBackdrop weather="day" />
+      <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-3 py-5 sm:px-4 lg:px-8">
+      <header className="mb-3 flex flex-wrap items-end justify-between gap-3 border-b border-line-soft pb-3">
         <div>
-          <p className="text-[10px] tracking-[0.3em] text-muted">CHOOSE YOUR CREW</p>
-          <h1 className="text-shadow-hard text-2xl font-black tracking-[0.1em] text-sand sm:text-3xl">
+          <p className="eyebrow">CHOOSE YOUR CREW</p>
+          <h1 className="font-display mt-1.5 text-[26px] font-black tracking-[0.08em] text-sand sm:text-3xl">
             挑三个人，定一个队长
           </h1>
-          <p className="mt-1 text-[12px] text-muted">
+          <p className="mt-1.5 text-[11.5px] text-[#8e9ba5]">
             每个角色都带一个正面能力和一个负面能力。队长士气比队员高 {CAPTAIN_MORALE_BONUS} 点，负责分配物资与派人干活。
           </p>
         </div>
@@ -136,10 +144,9 @@ export default function CrewPage() {
               key={character.id}
               type="button"
               onClick={() => toggle(character.id)}
-              className={`pixel-panel relative flex gap-2.5 p-2.5 text-left transition-all hover:-translate-y-0.5 ${
-                picked ? 'bg-[#21334a] shadow-[0_6px_0_0_rgba(0,0,0,0.45)]' : ''
+              className={`pixel-panel relative flex gap-2.5 p-2.5 text-left transition-colors hover:border-[#43545f] ${
+                picked ? 'bg-[#141c24] ring-1 ring-inset ring-amber/35' : ''
               }`}
-              style={picked ? { borderColor: character.glow } : undefined}
             >
               <CharacterAvatar character={character} size={64} />
               <div className="min-w-0 flex-1">
@@ -147,13 +154,13 @@ export default function CrewPage() {
                   <span className="truncate">{character.name}</span>
                   <span className="shrink-0 text-[10px] font-normal tracking-wider text-muted">{character.title}</span>
                 </p>
-                <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-good">
+                <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-good/90">
                   ＋{character.plus.name} · {character.plus.brief}
                 </p>
-                <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-danger">
+                <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-danger/85">
                   −{character.minus.name} · {character.minus.brief}
                 </p>
-                <p className="mt-0.5 truncate text-[10px] text-[#5d7386]">{character.skills.join(' / ')}</p>
+                <p className="mt-0.5 truncate text-[10px] text-[#5f6d77]">{character.skills.join(' / ')}</p>
               </div>
               {picked && (
                 <span
@@ -185,16 +192,16 @@ export default function CrewPage() {
                 data-difficulty={option.id}
                 aria-pressed={picked}
                 onClick={() => setDifficulty(option.id)}
-                className={`border-2 p-2.5 text-left transition-all hover:-translate-y-0.5 ${
-                  picked ? 'bg-[#21334a]' : 'border-line bg-panel-2'
+                className={`border p-2.5 text-left transition-colors ${
+                  picked ? 'bg-[#141c24]' : 'border-line-soft bg-transparent hover:border-line'
                 }`}
                 style={picked ? { borderColor: accent } : undefined}
               >
-                <p className="flex items-center gap-1.5 text-sm font-bold" style={{ color: picked ? accent : undefined }}>
+                <p className="flex items-center gap-1.5 text-[13px] font-bold" style={{ color: picked ? accent : undefined }}>
                   <span className={picked ? '' : 'text-sand'}>{option.label}</span>
-                  <span className="text-[9px] font-normal tracking-wider text-muted">{option.subtitle}</span>
+                  <span className="text-[9px] font-normal tracking-wider text-[#5f6d77]">{option.subtitle}</span>
                 </p>
-                <p className="mt-1 text-[10px] leading-snug text-[#8fb2c6]">{option.detail}</p>
+                <p className="mt-1 text-[10px] leading-snug text-[#7e8d99]">{option.detail}</p>
               </button>
             );
           })}
@@ -218,12 +225,12 @@ export default function CrewPage() {
                 type="button"
                 disabled={!character}
                 onClick={() => id && setCaptain(id)}
-                className={`flex min-h-[64px] items-center gap-2 border-2 p-2 text-left transition-colors ${
+                className={`flex min-h-[64px] items-center gap-2 border p-2 text-left transition-colors ${
                   character
                     ? isCaptain
-                      ? 'border-amber bg-[#21334a]'
-                      : 'border-line bg-panel-2 hover:border-amber/60'
-                    : 'border-dashed border-line-soft bg-[#0b141d]'
+                      ? 'border-amber/70 bg-[#141c24]'
+                      : 'border-line-soft bg-transparent hover:border-line'
+                    : 'border-dashed border-line-soft bg-transparent'
                 }`}
               >
                 {character ? (
@@ -271,6 +278,7 @@ export default function CrewPage() {
           </button>
         </div>
       </section>
-    </main>
+      </main>
+    </>
   );
 }

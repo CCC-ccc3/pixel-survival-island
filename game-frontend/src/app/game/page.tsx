@@ -17,12 +17,11 @@ import StatusBar from '@/components/StatusBar';
 import ActionCard from '@/components/ActionCard';
 import EventLog from '@/components/EventLog';
 import SaveButton from '@/components/SaveButton';
-import PixelIcon from '@/components/PixelIcon';
 import PixelBackdrop, { type Weather } from '@/components/PixelBackdrop';
 import StoryDialog from '@/components/StoryDialog';
 import { CHARACTER_BY_ID, crewOf } from '@/game/data/characters';
 import { charName, minusKey, plusKey, type MemberId } from '@/game/data/roster';
-import { RATION_OPTIONS, ROUTE_LABEL, WATCH_OPTIONS, dayIntro, dayMeta, lockReason } from '@/game/data/days';
+import { RATION_OPTIONS, WATCH_OPTIONS, dayIntro, dayMeta, lockReason } from '@/game/data/days';
 import {
   availableActions,
   canDispatch,
@@ -271,41 +270,40 @@ export default function GamePage() {
   return (
     <>
       <PixelBackdrop weather={weather} />
-      <main className="mx-auto w-full max-w-6xl px-3 py-4 sm:px-4 lg:px-8">
-        {/* 顶部信息条 */}
-        <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
+      <main className="mx-auto w-full max-w-6xl px-3 py-4 pb-24 sm:px-4 sm:pb-4 lg:px-8">
+        {/* 顶部信息条：只留位置、难度与存档，其余信息下沉到左栏 */}
+        <header className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-line-soft pb-3">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => router.push('/menu')}
-              className="pixel-btn px-2 py-1 text-[11px]"
+              className="shrink-0 text-[10px] tracking-[0.18em] text-[#66747e] transition-colors hover:text-sand"
               title="返回主菜单（当前进度已保存在本地）"
             >
               ← 菜单
             </button>
+            <span className="h-3 w-px bg-line" />
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold tracking-wider text-sand">{headerMeta?.title ?? meta.title}</p>
-              <p className="text-[10px] tracking-[0.2em] text-muted">{headerMeta?.subtitle ?? meta.subtitle}</p>
+              <p className="truncate text-[13px] font-bold tracking-[0.1em] text-sand">{headerMeta?.title ?? meta.title}</p>
+              <p className="text-[10px] tracking-[0.16em] text-[#5f6d77]">{headerMeta?.subtitle ?? meta.subtitle}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {demo && <span className="pixel-tag border-amber/50 bg-[#0b141d] text-amber">本地演示模式</span>}
-            <span className="pixel-tag bg-[#0b141d]" data-difficulty-badge>
-              {DIFFICULTY_BY_ID[state.difficulty ?? 'normal'].label}难度
+            {demo && <span className="text-[9px] tracking-[0.18em] text-amber/80">本地演示</span>}
+            <span className="pixel-tag tabular-nums" data-difficulty-badge>
+              {DIFFICULTY_BY_ID[state.difficulty ?? 'normal'].label}
             </span>
-            {state.route && <span className="pixel-tag bg-[#0b141d] text-amber">{ROUTE_LABEL[state.route]}</span>}
-            <span className="pixel-tag bg-[#0b141d]">队长 {captain?.name} ★</span>
             <SaveButton onSave={() => persist(state)} lastSavedAt={lastSavedAt} />
           </div>
         </header>
 
         <div className="grid gap-3 lg:grid-cols-[300px_1fr]">
-          {/* 左：人物栏 + 状态 */}
-          <aside className="space-y-3">
-            <section className="pixel-panel p-3">
+          {/* 左：人物栏 + 状态（窄屏时排到行动区后面，先把今天能做的事摆出来） */}
+          <aside className="order-2 space-y-3 lg:order-1">
+            <section className="pixel-panel px-3.5 py-3">
               <div className="mb-2 flex items-baseline justify-between">
-                <h2 className="text-sm font-bold tracking-[0.2em] text-muted">队伍</h2>
-                <span className="text-[10px] text-[#5d7386]">{alive.length}/3 还站着</span>
+                <h2 className="eyebrow">队伍</h2>
+                <span className="text-[10px] tabular-nums text-[#5f6d77]">{alive.length} / 3</span>
               </div>
               <ul className="space-y-2">
                 {crewOf(state.crew.map((m) => m.id)).map((character) => {
@@ -323,8 +321,11 @@ export default function GamePage() {
                             <span className="text-[10px] text-danger">{member.fled ? '离队' : '阵亡'}</span>
                           )}
                         </p>
-                        <p className="truncate text-[10px] text-good">＋{character.plus.name} · {character.plus.brief}</p>
-                        <p className="truncate text-[10px] text-danger">−{character.minus.name} · {character.minus.brief}</p>
+                        <p className="truncate text-[10px]">
+                          <span className="text-good/85">＋{character.plus.name}</span>
+                          <span className="mx-1 text-[#3f4a53]">/</span>
+                          <span className="text-danger/75">−{character.minus.name}</span>
+                        </p>
                       </div>
                     </li>
                   );
@@ -336,15 +337,15 @@ export default function GamePage() {
           </aside>
 
           {/* 右：剧情 / 行动 */}
-          <section className="space-y-3">
+          <section className="order-1 space-y-3 lg:order-2">
             {scene ? null : pending ? (
               /* ---------------- 派遣面板 ---------------- */
               <article className="pixel-panel p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-[10px] tracking-[0.3em] text-muted">DISPATCH</p>
-                    <h2 className="truncate text-lg font-black tracking-wider text-sand">{pending.title}</h2>
-                    <p className="mt-0.5 text-[11px] text-[#8fb2c6]">{pending.subtitle}</p>
+                    <h2 className="truncate text-[15px] font-bold tracking-[0.06em] text-sand">{pending.title}</h2>
+                    <p className="mt-0.5 text-[10px] text-[#66747e]">{pending.subtitle}</p>
                   </div>
                   <button
                     type="button"
@@ -378,8 +379,8 @@ export default function GamePage() {
                         key={option.id}
                         type="button"
                         onClick={() => toggleDispatch(option.id)}
-                        className={`border-2 p-2 text-left transition-all hover:-translate-y-0.5 ${
-                          picked ? 'border-amber bg-[#21334a]' : 'border-line bg-panel-2'
+                        className={`border p-2.5 text-left transition-colors ${
+                          picked ? 'border-amber/70 bg-[#141c24]' : 'border-line-soft bg-transparent hover:border-line'
                         }`}
                       >
                         <p className="flex items-center gap-1 text-xs font-bold text-sand">
@@ -400,7 +401,7 @@ export default function GamePage() {
                             {pending.skillLabel} {option.points > 0 ? `+${option.points}` : option.points}
                           </span>
                         </p>
-                        <p className="mt-0.5 truncate text-[10px] text-[#8fb2c6]">
+                        <p className="mt-0.5 truncate text-[10px] text-[#7e8d99]">
                           服从 {ob} · {character?.title}
                         </p>
                         {option.warn && <p className="mt-0.5 truncate text-[10px] text-danger">−{option.warn}</p>}
@@ -411,7 +412,7 @@ export default function GamePage() {
 
                 {dispatchError && <p className="mt-2 text-[11px] text-danger">{dispatchError}</p>}
 
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t-2 border-line-soft pt-3">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line-soft pt-3">
                   <p className="text-[11px] text-muted">
                     已派：
                     {assigned.length
@@ -431,13 +432,12 @@ export default function GamePage() {
             ) : nightPanel ? (
               /* ---------------- 值夜 / 口粮面板 ---------------- */
               <article className="pixel-panel p-4 sm:p-5">
-                <div className="flex items-center gap-2">
-                  <PixelIcon name="night" size={14} color="#8fb2c6" />
-                  <h2 className="text-lg font-black tracking-wider text-sand">夜色降下来</h2>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="text-[13px] font-bold tracking-[0.16em] text-sand">夜色降下来</h2>
+                  <span className="text-[10px] tracking-[0.16em] text-[#5f6d77]">睡前两件事</span>
                 </div>
-                <p className="mt-1.5 text-[12px] leading-relaxed text-[#d9d2c2]">
-                  睡前还有两件事要定：谁守夜、口粮怎么分。守夜能提前发现野兽和偷窃，但守的人第二天会累；
-                  分配偏心会让没吃到的人记很久。
+                <p className="mt-2 text-[12px] leading-[1.9] text-[#a8b4bd]">
+                  谁守夜、口粮怎么分。守夜能提前发现野兽和偷窃，但守的人第二天会累；分配偏心会让没吃到的人记很久。
                 </p>
 
                 <div className="mt-3 grid gap-2 sm:grid-cols-3">
@@ -451,21 +451,21 @@ export default function GamePage() {
                           setWatch(option.id as WatchMode);
                           if (option.id === 'watch' && !watcher) setWatcher(alive[0]?.id ?? null);
                         }}
-                        className={`border-2 p-2 text-left transition-all hover:-translate-y-0.5 ${
-                          picked ? 'border-amber bg-[#21334a]' : 'border-line bg-panel-2'
+                        className={`border p-2.5 text-left transition-colors ${
+                          picked ? 'border-amber/70 bg-[#141c24]' : 'border-line-soft bg-transparent hover:border-line'
                         }`}
                       >
-                        <p className="text-xs font-bold text-sand">{option.title}</p>
-                        <p className="mt-0.5 text-[10px] text-muted">{option.subtitle}</p>
-                        <p className="mt-1 text-[10px] leading-snug text-[#8fb2c6]">{option.detail}</p>
+                        <p className="text-[12px] font-bold text-sand">{option.title}</p>
+                        <p className="mt-0.5 text-[10px] text-[#66747e]">{option.subtitle}</p>
+                        <p className="mt-1 text-[10px] leading-snug text-[#8e9ba5]">{option.detail}</p>
                       </button>
                     );
                   })}
                 </div>
 
                 {watch === 'watch' && (
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <span className="text-[10px] tracking-[0.2em] text-muted">派谁守：</span>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] tracking-[0.16em] text-[#5f6d77]">派谁守</span>
                     {alive.map((member) => {
                       const picked = watcher === member.id;
                       const bonus = plusKey(member.id) === 'watch';
@@ -474,11 +474,13 @@ export default function GamePage() {
                           key={member.id}
                           type="button"
                           onClick={() => setWatcher(member.id)}
-                          className={`border-2 px-2 py-1 text-[11px] ${picked ? 'border-amber text-amber' : 'border-line text-sand'}`}
+                          className={`border px-2 py-1 text-[11px] transition-colors ${
+                            picked ? 'border-amber/70 text-amber' : 'border-line-soft text-[#a8b4bd] hover:border-line'
+                          }`}
                         >
                           {charName(member.id)}
                           {bonus && <span className="ml-1 text-[9px] text-good">报晓</span>}
-                          <span className="ml-1 text-[9px] text-muted">服从 {obedience(member)}</span>
+                          <span className="ml-1 text-[9px] text-[#5f6d77]">服从 {obedience(member)}</span>
                         </button>
                       );
                     })}
@@ -493,28 +495,28 @@ export default function GamePage() {
                         key={option.id}
                         type="button"
                         onClick={() => setRation(option.id as RationMode)}
-                        className={`border-2 p-2 text-left transition-all hover:-translate-y-0.5 ${
-                          picked ? 'border-amber bg-[#21334a]' : 'border-line bg-panel-2'
+                        className={`border p-2.5 text-left transition-colors ${
+                          picked ? 'border-amber/70 bg-[#141c24]' : 'border-line-soft bg-transparent hover:border-line'
                         }`}
                       >
-                        <p className="text-xs font-bold text-sand">{option.title}</p>
-                        <p className="mt-0.5 text-[10px] text-muted">{option.subtitle}</p>
-                        <p className="mt-1 text-[10px] leading-snug text-[#8fb2c6]">{option.detail}</p>
+                        <p className="text-[12px] font-bold text-sand">{option.title}</p>
+                        <p className="mt-0.5 text-[10px] text-[#66747e]">{option.subtitle}</p>
+                        <p className="mt-1 text-[10px] leading-snug text-[#8e9ba5]">{option.detail}</p>
                       </button>
                     );
                   })}
                 </div>
 
-                <p className="mt-2 text-[10px] text-[#5d7386]">
+                <p className="mt-2.5 text-[10px] text-[#5f6d77]">
                   今晚消耗：每人 1 份食物 + 1 份淡水；现有 {state.food} 食物 / {state.water} 淡水。
                 </p>
 
-                <div className="mt-3 flex justify-end border-t-2 border-line-soft pt-3">
+                <div className="mt-3 flex justify-end border-t border-line-soft pt-3">
                   <button
                     type="button"
                     onClick={confirmNight}
                     disabled={busy}
-                    className="pixel-btn pixel-btn-primary text-xs sm:text-sm"
+                    className="pixel-btn pixel-btn-primary text-[12px]"
                   >
                     睡过去 ▶
                   </button>
@@ -522,8 +524,8 @@ export default function GamePage() {
               </article>
             ) : atFinalJudge ? (
               <article className="pixel-panel p-5">
-                <h2 className="text-lg font-black tracking-wider text-sand">风暴降临</h2>
-                <p className="mt-2 whitespace-pre-line text-[13px] leading-[1.9] text-[#d9d2c2]">{meta.intro}</p>
+                <h2 className="text-[15px] font-bold tracking-[0.16em] text-sand">风暴降临</h2>
+                <p className="mt-2 whitespace-pre-line text-[13px] leading-[1.95] text-[#c9c4ba]">{meta.intro}</p>
                 <div className="mt-4 flex justify-end">
                   <button type="button" onClick={handleFinalJudge} disabled={busy} className="pixel-btn pixel-btn-primary text-sm">
                     进入终局判定 ▶
@@ -532,43 +534,40 @@ export default function GamePage() {
               </article>
             ) : (
               <>
-                <article className="pixel-panel p-4 sm:p-5">
-                  <div className="flex items-center gap-2">
-                    <PixelIcon name="day" size={14} color="#f2b544" />
-                    <h2 className="text-sm font-bold tracking-[0.2em] text-muted">今日过渡</h2>
-                  </div>
-                  <p className="mt-2 whitespace-pre-line text-[13px] leading-[1.95] text-[#d9d2c2]">{dayIntro(state)}</p>
+                <article className="rule-quote bg-[#060a0e]/55 py-2.5 pr-2" data-day-intro>
+                  <p className="eyebrow">DAY {Math.min(state.day, TOTAL_DAYS)} · 今日</p>
+                  <p className="mt-1.5 whitespace-pre-line text-[13px] leading-[1.95] text-[#c9c4ba]">{dayIntro(state)}</p>
                 </article>
 
                 {atRouteChoice ? (
                   <section className="space-y-2">
-                    <p className="px-1 text-[11px] tracking-[0.2em] text-muted">必须二选一，选定后不可回退</p>
+                    <p className="px-1 text-[10px] tracking-[0.2em] text-[#5f6d77]">必须二选一，选定后不可回退</p>
                     {routeChoices(state).map((choice, index) => (
                       <button
                         key={choice.route}
                         type="button"
                         onClick={() => handleRoute(choice.route)}
                         disabled={busy}
-                        className="group w-full border-2 border-line bg-panel-2 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-amber hover:bg-[#21334a] hover:shadow-[0_6px_0_0_rgba(0,0,0,0.45)]"
+                        className="group w-full border border-line bg-[#0b1116]/80 p-4 text-left transition-colors hover:border-[#43545f] hover:bg-[#101820]"
                       >
                         <div className="flex items-start gap-3">
-                          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center border-2 border-amber/70 text-xs font-bold text-amber">
+                          <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border border-line text-[10px] font-bold text-[#8e9ba5] group-hover:border-amber group-hover:text-amber">
                             {index === 0 ? 'A' : 'B'}
                           </span>
                           <div>
-                            <p className="font-bold text-sand">{choice.title}</p>
-                            <p className="text-[11px] text-muted">{choice.subtitle}</p>
-                            <p className="mt-1.5 whitespace-pre-line text-[12px] leading-relaxed text-[#b9c8d4]">{choice.text}</p>
+                            <p className="text-[13px] font-bold text-sand">{choice.title}</p>
+                            <p className="text-[10px] tracking-[0.1em] text-[#66747e]">{choice.subtitle}</p>
+                            <p className="mt-1.5 whitespace-pre-line text-[12px] leading-relaxed text-[#a8b4bd]">{choice.text}</p>
                           </div>
                         </div>
                       </button>
                     ))}
                   </section>
                 ) : (
-                  <section className="space-y-2" data-daily-actions>
-                    <p className="flex flex-wrap items-center gap-2 px-1 text-[11px] tracking-[0.2em] text-muted">
-                      白天行动 · 每天随机 {actions.length} 选 1（选完再派人）
-                      <span className="pixel-tag text-[9px]">同一局同一天固定，换一局全变</span>
+                  <section className="space-y-1.5" data-daily-actions>
+                    <p className="flex flex-wrap items-baseline gap-2 px-1 text-[10px] tracking-[0.2em] text-[#5f6d77]">
+                      白天行动 · 每天随机 {actions.length} 选 1
+                      <span className="text-[#43505a]">选完再派人</span>
                     </p>
                     {actions.map((action, index) => (
                       <ActionCard
@@ -587,12 +586,6 @@ export default function GamePage() {
                   </section>
                 )}
               </>
-            )}
-
-            {alive.length < 3 && (
-              <p className="px-1 text-[10px] leading-relaxed text-[#5d7386]">
-                队伍已经不全了。目标没变：把剩下的人带上船。
-              </p>
             )}
 
             <EventLog entries={state.log} />

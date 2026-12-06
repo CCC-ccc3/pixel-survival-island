@@ -55,6 +55,9 @@ const CAST_NAMES = ['奶蛙', '奶粉', '奶察', '奶狗', '奶鼠', '奶蛋', 
 
 console.log('1) 注册并登录');
 await page.goto(BASE, { waitUntil: 'networkidle' });
+await page.waitForTimeout(500);
+check('登录页标题为「奶岛生存」', /奶岛生存/.test(await page.locator('body').innerText()));
+await shot('00-login');
 await page.getByRole('button', { name: '注册', exact: true }).click();
 const inputs = page.locator('input');
 await inputs.nth(0).fill(`tester${suffix}`);
@@ -78,18 +81,10 @@ check(
   `data-bgm-playing=${await dock.getAttribute('data-bgm-playing')}`,
 );
 
-console.log('2) 人物图片加载 + v4 新菜单');
+console.log('2) v4 新菜单');
 await page.waitForTimeout(900);
-const avatars = page.locator('main img[alt*="奶"]');
-const avatarCount = await avatars.count();
-let loaded = 0;
-for (let i = 0; i < avatarCount; i += 1) {
-  const ok = await avatars.nth(i).evaluate((img) => img.naturalWidth > 0);
-  if (ok) loaded += 1;
-}
-check(`人物图片加载 ${loaded}/${avatarCount}`, loaded > 0 && loaded === avatarCount);
-
 const menuText = await page.locator('body').innerText();
+check('主菜单标题为「奶岛生存」', /奶岛生存/.test(menuText));
 check(
   '主菜单不再平铺 7 名角色介绍',
   CAST_NAMES.filter((name) => menuText.includes(name)).length < 7,
@@ -139,6 +134,13 @@ check(
   (await page.locator('[data-character-plus]').count()) === 7 &&
     (await page.locator('[data-character-minus]').count()) === 7,
 );
+const castImages = page.locator('main img[alt*="奶"]');
+const castCount = await castImages.count();
+let castLoaded = 0;
+for (let i = 0; i < castCount; i += 1) {
+  if (await castImages.nth(i).evaluate((img) => img.naturalWidth > 0)) castLoaded += 1;
+}
+check(`角色立绘全部加载 ${castLoaded}/${castCount}`, castLoaded > 0 && castLoaded === castCount);
 await page.getByRole('button', { name: /返回菜单/ }).click();
 await page.waitForURL('**/menu', { timeout: 15000 });
 

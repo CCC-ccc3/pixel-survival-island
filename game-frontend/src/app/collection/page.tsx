@@ -57,39 +57,40 @@ export default function CollectionPage() {
   return (
     <>
       <PixelBackdrop weather="day" />
-      <main className="mx-auto w-full max-w-5xl px-3 py-6 sm:px-6">
+      <div className="pointer-events-none fixed inset-0 -z-10 bg-[#05080b]/45" />
+      <main className="mx-auto w-full max-w-5xl px-3 py-6 pb-24 sm:px-6 sm:pb-6">
         {/* 页头 */}
-        <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <header className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-line-soft pb-3">
           <div>
-            <p className="text-[10px] tracking-[0.35em] text-muted">ENDING ARCHIVE</p>
-            <h1 className="text-shadow-hard mt-1 text-2xl font-black tracking-[0.12em] text-sand sm:text-3xl">
+            <p className="eyebrow">ENDING ARCHIVE</p>
+            <h1 className="font-display mt-1.5 text-[26px] font-black tracking-[0.1em] text-sand sm:text-3xl">
               结局收录
             </h1>
-            <p className="mt-1.5 max-w-xl text-[12px] leading-relaxed text-muted">
+            <p className="mt-1.5 max-w-xl text-[11.5px] leading-relaxed text-[#8e9ba5]">
               每打完一局，抵达的结局就会被记在这里。没见过的结局只会留一个锁 —— 得自己走出来才知道写了什么。
             </p>
           </div>
-          <button type="button" onClick={() => router.push('/menu')} className="pixel-btn px-3 py-1.5 text-xs">
+          <button type="button" onClick={() => router.push('/menu')} className="pixel-btn px-3 py-1.5 text-[11px]">
             ← 返回菜单
           </button>
         </header>
 
         {/* 进度条 */}
-        <section className="pixel-panel mb-5 p-3.5" data-collection-progress>
+        <section className="pixel-panel mb-5 px-3.5 py-3" data-collection-progress>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-[11px] tracking-[0.25em] text-muted">收录进度</h2>
+            <h2 className="eyebrow">收录进度</h2>
             <p className="text-sm font-bold tabular-nums text-amber">
-              {count} <span className="text-[11px] font-normal text-muted">/ {total} · {pct}%</span>
+              {count} <span className="text-[11px] font-normal text-[#66747e]">/ {total} · {pct}%</span>
             </p>
           </div>
-          <div className="mt-2 h-3 w-full border-2 border-line bg-[#0b141d] p-[2px]">
+          <div className="mt-2 h-2 w-full bg-white/5">
             <div
               className="h-full bg-amber transition-[width] duration-500"
-              style={{ width: `${pct}%`, imageRendering: 'pixelated' }}
+              style={{ width: `${pct}%` }}
               data-progress-fill
             />
           </div>
-          <p className="mt-2 text-[10px] leading-relaxed text-[#5d7386]">
+          <p className="mt-2 text-[10px] leading-relaxed text-[#5f6d77]">
             解锁记录保存在本机，与账号、存档互不干扰。隐藏结局不会给提示。
           </p>
         </section>
@@ -107,7 +108,7 @@ export default function CollectionPage() {
                 key={ending.id}
                 data-ending-card={ending.id}
                 data-unlocked={isOpen ? 'true' : 'false'}
-                className="pixel-panel relative flex flex-col overflow-hidden transition-transform hover:-translate-y-0.5"
+                className="pixel-panel relative flex flex-col overflow-hidden transition-colors hover:border-[#43545f]"
                 style={!isOpen ? { filter: 'grayscale(1) brightness(0.62)' } : { borderColor: `${accent}88` }}
               >
                 {/* 插图 */}
@@ -135,7 +136,7 @@ export default function CollectionPage() {
                   )}
                   {/* 状态角标 */}
                   <span
-                    className="absolute right-1.5 top-1.5 flex items-center gap-1 border-2 px-1.5 py-0.5 text-[9px] font-bold tracking-wider"
+                    className="absolute right-1.5 top-1.5 flex items-center gap-1 border px-1.5 py-0.5 text-[9px] font-bold tracking-wider"
                     style={{
                       color: isOpen ? accent : '#8ba1b4',
                       borderColor: isOpen ? accent : '#2b3f52',

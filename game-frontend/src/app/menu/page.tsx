@@ -1,15 +1,16 @@
 'use client';
 
 /**
- * 主菜单 v4：大改样。
- * - 去掉原来铺满一屏的 7 张角色介绍卡，角色资料移到独立页 /characters；
- * - 保留「当前存档 / 新游戏 / 继续游戏 / 退出」四项；
- * - 新增「结局收录 / 角色介绍」两个入口，各自是独立页面。
+ * 主菜单 v4.1：从「铺满卡片的控制台」收成一张单列封面。
+ *
+ * - 顶部只留品牌与账号，退出登录降为文字级操作；
+ * - 中部是标题、一句设定与规模数据，不再用装饰性角色卡填满屏幕；
+ * - 存档摘要是唯一一个带框的块，其余操作全部走细线列表；
+ * - 「结局收录 / 角色介绍」仍是独立页面的入口，放在主操作下面。
  */
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import CharacterAvatar from '@/components/CharacterAvatar';
 import PixelIcon from '@/components/PixelIcon';
 import PixelBackdrop from '@/components/PixelBackdrop';
 import { CAST } from '@/game/data/characters';
@@ -17,7 +18,7 @@ import { DIFFICULTY_BY_ID, TOTAL_DAYS, type Difficulty, type GameState } from '@
 import { collectionProgress } from '@/lib/endingCollection';
 import { ENDING_LIST } from '@/game/data/endings';
 import { clearSession, getStoredUser, hasSession, saveUser } from '@/lib/auth';
-import { fetchMe, fetchSave, isDemoMode, logout } from '@/lib/api';
+import { fetchMe, fetchSave, isDemoMode, logout, ApiError } from '@/lib/api';
 import { clearRun, saveRun } from '@/lib/runStore';
 import type { SaveRecord, User } from '@/lib/types';
 
@@ -70,19 +71,32 @@ export default function MenuPage() {
     }
     setUser(getStoredUser());
     setProgress(collectionProgress(ENDING_LIST.length));
+    // 组件卸载（比如已经点进「结局收录 / 角色介绍」）之后，这次请求的结果不能再改全局状态：
+    // 早先这里只要 fetchMe 失败就 clearSession + 跳登录页，跳转过程中正好撞上就会被踢出去。
+    let cancelled = false;
     (async () => {
       try {
         const me = await fetchMe();
+        if (cancelled) return;
         setUser(me);
         saveUser(me);
-      } catch {
-        clearSession();
-        router.replace('/');
-        return;
+      } catch (err) {
+        if (cancelled) return;
+        // 只有「明确 401」才算登录失效；网络抖动不该清掉这个会话
+        if (err instanceof ApiError && err.status === 401) {
+          clearSession();
+          router.replace('/');
+          return;
+        }
+        setError(err instanceof Error ? err.message : '读取账号信息失败');
       }
+      if (cancelled) return;
       await loadSave();
-      setLoading(false);
+      if (!cancelled) setLoading(false);
     })();
+    return () => {
+      cancelled = true;
+    };
   }, [router, loadSave]);
 
   const startNewGame = () => {
@@ -123,182 +137,185 @@ export default function MenuPage() {
     router.push('/');
   };
 
+  const savedAt = save
+    ? new Date(save.updatedAt).toLocaleString('zh-CN', { hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+    : null;
+
   return (
     <>
-      <PixelBackdrop weather="day" />
-      <main className="mx-auto w-full max-w-5xl px-3 py-6 sm:px-6">
-        {/* 顶栏 */}
+      <PixelBackdrop weather="storm" />
+      {/* 左侧压一层渐变，标题与段落不用靠加深底色也能读清 */}
+      <div className="pointer-events-none fixed inset-0 -z-10 bg-[linear-gradient(96deg,rgba(4,6,9,0.82)_0%,rgba(4,6,9,0.44)_52%,rgba(4,6,9,0.1)_82%,transparent_100%)]" />
+      <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col px-5 py-6 pb-24 sm:px-8 sm:pb-6">
+        {/* 顶栏：账号在最右，退出降为文字级 */}
         <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <CharacterAvatar character={CAST[0]} size={46} />
-            <div>
-              <p className="text-[10px] tracking-[0.3em] text-muted">SURVIVOR</p>
-              <p className="text-lg font-bold text-sand">{user ? user.username : '…'}</p>
-            </div>
+          <div className="flex items-baseline gap-3">
+            <span className="font-display text-[13px] font-bold tracking-[0.34em] text-sand">奶岛生存</span>
+            <span className="hidden text-[9px] tracking-[0.26em] text-[#4d5a63] sm:inline">MILK ISLAND</span>
           </div>
-          <div className="flex items-center gap-2">
+
+          <div className="flex items-center gap-3">
             {demo && (
-              <span className="pixel-tag border-amber/50 text-amber" title="Spring Boot 未启动，当前使用本地演示后端">
+              <span className="text-[9px] tracking-[0.2em] text-amber/80" title="Spring Boot 未启动，当前使用本地演示后端">
                 本地演示模式
               </span>
             )}
-            <button type="button" onClick={handleLogout} disabled={busy !== null} className="pixel-btn pixel-btn-danger text-xs">
+            <div className="flex items-center gap-2">
+              <span className="max-w-[160px] truncate text-[11px] text-[#b3bec7]">{user ? user.username : '…'}</span>
+            </div>
+            <span className="h-3 w-px bg-line" />
+            <button
+              type="button"
+              onClick={() => window.confirm('退出将清除登录状态（存档保留），确定吗？') && handleLogout()}
+              disabled={busy !== null}
+              className="text-[10px] tracking-[0.16em] text-[#66747e] transition-colors hover:text-danger disabled:opacity-40"
+              data-menu-exit
+            >
               退出登录
             </button>
           </div>
         </header>
 
-        {/* 标题横幅 */}
-        <section className="pixel-panel relative mt-5 overflow-hidden p-5 sm:p-7" data-menu-hero>
-          <div
-            className="pointer-events-none absolute inset-0 opacity-60"
-            style={{ background: 'radial-gradient(600px 220px at 88% 20%, rgba(242,181,68,0.18), transparent 70%)' }}
-          />
-          <div className="relative">
-            <p className="text-[10px] tracking-[0.4em] text-amber">PIXEL SURVIVAL ISLAND · v4</p>
-            <h1 className="text-shadow-hard mt-1.5 text-3xl font-black tracking-[0.12em] text-sand sm:text-4xl">
-              像素生存岛
-            </h1>
-            <p className="mt-2 max-w-2xl text-[12px] leading-relaxed text-[#b9c8d4]">
-              风暴还有十二天抵达。每天能做什么都是随机的 —— 先挑三个人、定一名队长、选一个难度，
-              再决定每一天把活派给谁。或者，试着找出那条不打算离开的路。
-            </p>
-            <div className="mt-3 flex flex-wrap gap-1.5 text-[10px]">
-              <span className="pixel-tag">12 天</span>
-              <span className="pixel-tag">70 张行动卡</span>
-              <span className="pixel-tag">58 个随机事件</span>
-              <span className="pixel-tag">3 档难度</span>
-              <span className="pixel-tag border-[#c58bf2]/60 text-[#c58bf2]">10 个结局（含隐藏）</span>
+        <div className="flex flex-1 flex-col justify-center py-10 lg:py-12">
+          {/* 标题封面 */}
+          <section data-menu-hero>
+            <div className="flex items-center gap-2.5">
+              <span className="h-1 w-1 animate-pulse bg-amber" />
+              <p className="eyebrow">距风暴登陆，还有 12 天</p>
             </div>
-          </div>
-        </section>
 
-        {/* 主体：左 = 存档 + 核心操作，右 = 两个入口 */}
-        <div className="mt-4 grid gap-3 lg:grid-cols-[1.15fr_0.85fr]">
-          {/* 左列 */}
-          <div className="space-y-3">
-            <section className="pixel-panel p-4" data-save-slot>
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="flex items-center gap-1.5 text-sm font-bold tracking-[0.2em] text-muted">
-                  <PixelIcon name="book" size={13} color="#8ba1b4" />
-                  当前存档
-                </h2>
-                <span className="text-[10px] text-muted">每个账号一条，重复保存覆盖</span>
-              </div>
-              {loading ? (
-                <p className="py-4 text-center text-xs text-muted">读取中…</p>
-              ) : save ? (
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="pixel-tag text-amber">Day {save.day} / {TOTAL_DAYS}</span>
-                    <span className="pixel-tag">{save.phase === 'night' ? '夜晚' : save.phase === 'ending' ? '已结束' : '白天'}</span>
-                    {save.route && <span className="pixel-tag">{ROUTE_TEXT[save.route]}</span>}
-                    {saveDifficulty && (
-                      <span className="pixel-tag border-sea/60 text-sea">
-                        难度 · {DIFFICULTY_BY_ID[saveDifficulty].label}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-muted">
-                    最后保存：{new Date(save.updatedAt).toLocaleString('zh-CN', { hour12: false })}
-                  </p>
-                  <p className="text-[10px] text-[#5d7386]">继续游戏会从这里恢复天数、物资、三个人的状态与随机种子。</p>
-                </div>
-              ) : (
-                <p className="py-4 text-center text-xs text-muted">暂无存档，点「新游戏」开始第一局。</p>
-              )}
-            </section>
+            <h1 className="font-display mt-4 text-[40px] font-black leading-[1.08] tracking-[0.08em] text-sand sm:text-5xl">
+              奶岛生存
+            </h1>
 
-            <section className="pixel-panel grid gap-2 p-4 sm:grid-cols-2" data-menu-actions>
-              <button
-                type="button"
-                onClick={startNewGame}
-                disabled={busy !== null}
-                className="pixel-btn pixel-btn-primary py-2.5 text-sm"
-                data-menu-new
-              >
-                <PixelIcon name="day" size={14} />
-                新游戏
-              </button>
-              <button
-                type="button"
-                onClick={continueGame}
-                disabled={busy !== null || loading || !save}
-                className="pixel-btn py-2.5 text-sm"
-                data-menu-continue
-              >
-                <PixelIcon name="raft" size={14} />
-                {busy === 'continue' ? '读取中…' : '继续游戏'}
-              </button>
-              <button
-                type="button"
-                onClick={() => window.confirm('退出将清除登录状态（存档保留），确定吗？') && handleLogout()}
-                disabled={busy !== null}
-                className="pixel-btn pixel-btn-danger py-2.5 text-sm sm:col-span-2"
-                data-menu-exit
-              >
-                退出
-              </button>
-              {error && <p className="text-center text-[11px] text-danger sm:col-span-2">{error}</p>}
-            </section>
-          </div>
+            <p className="mt-4 max-w-xl text-[12.5px] leading-[1.95] text-[#b3bec7]">
+              每天能做什么都是随机的，能派谁去也要看他们还听不听你的。
+              先挑三个人、定一名队长、选一个难度 —— 或者，试着找出那条不打算离开的路。
+            </p>
 
-          {/* 右列：两个新增入口 */}
-          <div className="space-y-3">
-            <button
-              type="button"
-              onClick={() => router.push('/collection')}
-              className="pixel-panel group flex w-full items-center gap-3 p-3.5 text-left transition-all hover:-translate-y-0.5 hover:border-amber"
-              data-menu-collection
-            >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-[#c58bf2]/60 bg-[#241a36]">
-                <PixelIcon name="star" size={22} color="#c58bf2" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold text-sand">结局收录</span>
-                <span className="mt-0.5 block text-[10px] leading-snug text-muted">
-                  已解锁 {progress.unlocked} / {progress.total} · 打通一局自动记入
+            <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1.5 border-t border-line-soft pt-3.5">
+              {['12 天', '70 张行动卡', '58 个随机事件', '3 档难度', '10 个结局'].map((item, index) => (
+                <span key={item} className="text-[11px] text-[#8e9ba5]">
+                  {index > 0 && <span className="mx-2 hidden text-[#3f4a53] sm:inline">·</span>}
+                  {item}
                 </span>
-              </span>
-              <span className="story-hint shrink-0 text-[11px] text-amber">▶</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => router.push('/characters')}
-              className="pixel-panel group flex w-full items-center gap-3 p-3.5 text-left transition-all hover:-translate-y-0.5 hover:border-amber"
-              data-menu-characters
-            >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-sea/60 bg-[#12283a]">
-                <PixelIcon name="morale" size={22} color="#55a8c2" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold text-sand">角色介绍</span>
-                <span className="mt-0.5 block text-[10px] leading-snug text-muted">
-                  {CAST.length} 名可选角色 · 每人一正一负两条能力
-                </span>
-              </span>
-              <span className="story-hint shrink-0 text-[11px] text-amber">▶</span>
-            </button>
-
-            {/* 装饰：三个剪影，替代原先铺满屏的角色卡 */}
-            <div className="pixel-panel-soft hidden items-end justify-center gap-2 overflow-hidden px-3 pt-3 sm:flex">
-              {CAST.slice(0, 3).map((character, index) => (
-                <div key={character.id} className="flex min-w-0 flex-col items-center opacity-80">
-                  <CharacterAvatar
-                    character={character}
-                    size={index === 1 ? 76 : 64}
-                    variant="full"
-                    framed={false}
-                  />
-                </div>
               ))}
             </div>
-          </div>
+          </section>
+
+          {/* 存档摘要：全页唯一的框 */}
+          <section className="mt-8 border border-line bg-[#070b0f]/70 px-4 py-2.5" data-save-slot>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex items-baseline gap-3">
+                <span className="eyebrow">当前存档</span>
+                {loading ? (
+                  <span className="text-[11px] text-[#5f6d77]">读取中…</span>
+                ) : save ? (
+                  <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-[12px] text-sand">
+                    <span className="tabular-nums">
+                      Day {save.day} <span className="text-[#5f6d77]">/ {TOTAL_DAYS}</span>
+                    </span>
+                    <span className="h-2 w-px bg-line" />
+                    <span className="text-[#a8b4bd]">
+                      {save.phase === 'night' ? '夜晚' : save.phase === 'ending' ? '已结束' : '白天'}
+                    </span>
+                    {save.route && (
+                      <>
+                        <span className="h-2 w-px bg-line" />
+                        <span className="text-[#a8b4bd]">{ROUTE_TEXT[save.route]}</span>
+                      </>
+                    )}
+                    {saveDifficulty && (
+                      <>
+                        <span className="h-2 w-px bg-line" />
+                        <span className="text-[#a8b4bd]">{DIFFICULTY_BY_ID[saveDifficulty].label}难度</span>
+                      </>
+                    )}
+                  </span>
+                ) : (
+                  <span className="text-[11px] text-[#5f6d77]">还没有存档</span>
+                )}
+              </div>
+              {save && savedAt && <span className="text-[10px] tabular-nums text-[#55636d]">{savedAt} 保存</span>}
+            </div>
+          </section>
+
+          {/* 主操作 */}
+          <section className="mt-3 space-y-2" data-menu-actions>
+            <button
+              type="button"
+              onClick={startNewGame}
+              disabled={busy !== null}
+              className="pixel-btn pixel-btn-primary w-full py-3 text-[13px]"
+              data-menu-new
+            >
+              新游戏
+            </button>
+
+            <button
+              type="button"
+              onClick={continueGame}
+              disabled={busy !== null || loading || !save}
+              className="pixel-btn w-full justify-between px-4 py-3 text-[13px]"
+              data-menu-continue
+            >
+              <span>{busy === 'continue' ? '读取中…' : '继续游戏'}</span>
+              <span className="text-[10px] tracking-[0.16em] text-[#66747e]">
+                {save ? `DAY ${save.day}` : '无存档'}
+              </span>
+            </button>
+
+            <div className="grid gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => router.push('/collection')}
+                className="group flex items-center justify-between gap-3 border border-line bg-[#0a0f14]/60 px-4 py-3 text-left transition-colors hover:border-[#43545f] hover:bg-[#0e151b]"
+                data-menu-collection
+              >
+                <span className="flex items-center gap-2.5">
+                  <PixelIcon name="star" size={12} color="#8b7aa8" />
+                  <span className="text-[12px] text-sand">结局收录</span>
+                </span>
+                <span className="text-[10px] tabular-nums text-[#66747e]">
+                  已解锁 {progress.unlocked} / {progress.total}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => router.push('/characters')}
+                className="group flex items-center justify-between gap-3 border border-line bg-[#0a0f14]/60 px-4 py-3 text-left transition-colors hover:border-[#43545f] hover:bg-[#0e151b]"
+                data-menu-characters
+              >
+                <span className="flex items-center gap-2.5">
+                  <PixelIcon name="morale" size={12} color="#6b93a8" />
+                  <span className="text-[12px] text-sand">角色介绍</span>
+                </span>
+                <span className="text-[10px] tabular-nums text-[#66747e]">{CAST.length} 名</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => window.confirm('退出将清除登录状态（存档保留），确定吗？') && handleLogout()}
+              disabled={busy !== null}
+              className="w-full py-2.5 text-[11px] tracking-[0.2em] text-[#5f6d77] transition-colors hover:text-danger disabled:opacity-40"
+              data-menu-exit-secondary
+            >
+              退出
+            </button>
+
+            {error && <p className="pt-1 text-center text-[11px] text-danger">{error}</p>}
+          </section>
+
+          <p className="mt-6 text-[10px] leading-relaxed text-[#5b6871]">
+            提醒：存档挂在这个账号下，每局只有一条。打通一局会自动记入结局收录，进度存在这台设备上。
+          </p>
         </div>
 
-        <footer className="pt-6 text-center text-[10px] text-[#4f6373]">
-          像素生存岛 · 课程设计 v4 · 每日随机行动 / 大量随机事件 / 三档难度 / 结局收录与隐藏结局
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft pt-3 text-[9px] tracking-[0.2em] text-[#46535c]">
+          <span>奶岛生存 · v4</span>
+          <span>每日随机行动 / 大量随机事件 / 三档难度 / 隐藏结局</span>
         </footer>
       </main>
     </>
