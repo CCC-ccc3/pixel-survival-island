@@ -474,6 +474,13 @@ body.backdrop-on::before {
   border: 1px solid var(--color-ink);
 }
 
+@media (max-width: 640px) {
+  .audio-dock {
+    width: 126px;
+    padding: 5px 6px 6px;
+  }
+}
+
 /* 剧情弹窗里的人物立绘：从底边探出，身后一圈极淡的角色色光 */
 .story-portrait {
   position: relative;
