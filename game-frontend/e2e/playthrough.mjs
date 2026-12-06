@@ -367,9 +367,49 @@ if (page.url().includes('/ending')) {
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForTimeout(300);
   check(
-    '刷新后解锁进度仍保留（localStorage 持久化）',
+    '刷新后解锁进度仍保留',
     (await page.locator('[data-ending-card][data-unlocked="true"]').count()) === unlockedCount,
   );
+  // 等收录页完成与服务端对齐（data-collection-source 由 local 变 server）
+  try {
+    await page.waitForFunction(
+      () => document.querySelector('[data-collection-progress]')?.getAttribute('data-collection-source') === 'server',
+      null,
+      { timeout: 10000 },
+    );
+  } catch {
+    // 演示模式 / 后端不可达：保持 local，下面的 check 会记录实际情况
+  }
+  const collectionSource = await page.locator('[data-collection-progress]').getAttribute('data-collection-source');
+  check('收录进度已与账号对齐（data-collection-source）', collectionSource === 'server', `source=${collectionSource}`);
+
+  if (collectionSource === 'server') {
+    // 强断言：收录以账号为准，浏览器里只是缓存。清掉所有本地收录键再刷新，
+    // 还能解锁说明记录确实存在后端，而不是靠 localStorage 撑着的假象。
+    await page.evaluate(() => {
+      Object.keys(window.localStorage)
+        .filter((key) => key.startsWith('psi.endingCollection'))
+        .forEach((key) => window.localStorage.removeItem(key));
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    try {
+      await page.waitForFunction(
+        (expected) => document.querySelectorAll('[data-ending-card][data-unlocked="true"]').length === expected,
+        unlockedCount,
+        { timeout: 10000 },
+      );
+    } catch {
+      // 超时交给下面的 check 报失败
+    }
+    const restored = await page.locator('[data-ending-card][data-unlocked="true"]').count();
+    check(
+      '清空本地缓存后仍解锁（记录来自后端账号）',
+      restored === unlockedCount,
+      `缓存清空后已解锁 ${restored} 个`,
+    );
+  } else {
+    console.log('  · 本地演示模式：跳过「清本地缓存仍解锁」的后端强断言');
+  }
 
   await page.getByRole('button', { name: /返回菜单/ }).click();
   await page.waitForURL('**/menu', { timeout: 15000 });

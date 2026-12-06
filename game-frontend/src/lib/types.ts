@@ -25,3 +25,10 @@ export interface SavePayload {
   route: 'signal' | 'raft' | null;
   stateJson: string;
 }
+
+/** 后端返回的一条结局解锁记录 */
+export interface EndingUnlockRecord {
+  endingId: string;
+  unlockedAt: string;
+  firstUnlock?: boolean;
+}

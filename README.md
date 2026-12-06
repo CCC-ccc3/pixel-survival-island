@@ -13,7 +13,7 @@
 - 每次行动前先**派遣**：派谁去、这个人本事够不够、还听不听指挥，直接决定成功率与结果
 - 夜里可选**值夜 / 全员睡觉 / 听天由命**，再决定**口粮分配**；服从度太低会偷物资、会半夜走人
 - 结局分**好 / 遗憾 / 坏 / 隐藏**四档：三人一起逃出去 / 有人没撑住但剩下的逃出去了 / 一个都没剩 / **三个人决定一辈子留在岛上**
-- **v4 结局收录 + 角色介绍**：主菜单两个独立页面；打完一局自动解锁对应结局，进度存本地、下次打开还在
+- **v4 结局收录 + 角色介绍**：主菜单两个独立页面；打完一局自动解锁对应结局，**收录随账号存后端**（v4.2），换设备登录同一账号也在，浏览器本地只留一份缓存
 - 单一网页端：Next.js + Spring Boot + MySQL（带账号与云存档）；不连后端时自动降级为浏览器本地存档
 - 前端 Next.js 16（App Router + TS + Tailwind v4），后端 Spring Boot 2.7（Java 8 + JWT + JPA + MySQL 8，可退内嵌 H2）
 
@@ -201,7 +201,7 @@ java -jar target/pixel-survival-backend-1.0.0.jar --spring.profiles.active=h2
 
 主菜单大改样：去掉铺满一屏的 7 张角色卡，保留「当前存档 / 新游戏 / 继续游戏 / 退出」，新增两个入口：
 
-- **结局收录 `/collection`**：网格 10 张卡片。已解锁显示结局名 + 小插图 + 一句话简介；未解锁灰化、锁图标 / 问号、文字隐藏。顶部进度条。打完一局在 `/ending` 自动 `unlockEnding(view.id)`，写入 `localStorage` 的 `psi.endingCollection.v1`，**只增不减**、与账号和存档无关，下次打开菜单仍在（e2e 会刷新页面复核）。
+- **结局收录 `/collection`**：网格 10 张卡片。已解锁显示结局名 + 小插图 + 一句话简介；未解锁灰化、锁图标 / 问号、文字隐藏。顶部进度条。打完一局在 `/ending` 自动 `unlockEnding(view.id)`：先写本地缓存让界面立刻可见，再 `POST /api/endings` 存到账号；收录页与主菜单进入时先按缓存渲染，再 `GET /api/endings` 取并集。只增不减，换账号不继承，换设备登录同一账号仍能看到（e2e 会清空本地缓存后刷新复核）。
 - **角色介绍 `/characters`**：7 名角色全量介绍，数据与选人页、队伍栏共用 `CAST`，不会两边对不上。
 
 ### 界面：冷灰、单强调色（v4.1）
@@ -243,9 +243,9 @@ pixel-survival-island/
 │   ├── src/game/               # state.ts engine.ts effects.ts rng.ts
 │   │   └── data/               # roster.ts script.ts(加载 scenario.json) days.ts endings.ts illusts.ts
 │   ├── src/lib/                # api.ts auth.ts runStore.ts localBackend.ts
-│   │                           # endingCollection.ts（结局收录 localStorage 持久化）
+│   │                           # endingCollection.ts（收录：账号存后端 + 本地缓存）
 │   ├── src/game/__tests__/     # engine.test.ts(23) balance.test.ts(5) v4.test.ts(22)
-│   ├── e2e/playthrough.mjs     # Playwright 端到端验收（66 项）
+│   ├── e2e/playthrough.mjs     # Playwright 端到端验收（68 项）
 │   ├── e2e/pixel-shots.mjs     # 像素视觉截图（含 v4 新页面 / 难度 / 随机事件 / 收录解锁态）
 │   ├── scripts/prepare-characters.mjs   # 立绘抠图 / 裁特写
 │   └── public/images/          # characters/ 头像，bg/ 三态背景，illust/ 14 张剧情插图
@@ -371,8 +371,8 @@ npx tsc --noEmit              # 类型检查
 npm run build                 # 生产构建（10 个路由，含 /collection 与 /characters）
 
 npm run dev                   # 另开一个终端
-node e2e/playthrough.mjs      # 端到端 66 项（新菜单 / 结局收录 / 角色介绍 / 三档难度 / 随机行动不漂移 /
-                              #  随机事件 / 自动解锁与持久化 / 派遣 / 值夜 / 结局 / 立绘 / BGM / 0 控制台错误）
+node e2e/playthrough.mjs      # 端到端 68 项（新菜单 / 结局收录 / 角色介绍 / 三档难度 / 随机行动不漂移 /
+                              #  随机事件 / 自动解锁并同步账号 / 清缓存仍解锁 / 派遣 / 值夜 / 结局 / 立绘 / BGM / 0 控制台错误）
 node e2e/pixel-shots.mjs      # 像素视觉验收 31 张（含 v4 新页面 / 难度 / 随机事件 / 收录解锁态 / 移动端）
 ```
 
@@ -380,7 +380,7 @@ node e2e/pixel-shots.mjs      # 像素视觉验收 31 张（含 v4 新页面 / �
 
 ```bash
 cd pixel-survival-backend
-mvn test                      # 需要 JDK 8+；16 条（8 服务单测 + 8 接口集成，测试用 H2 内存库，不依赖本机 MySQL）
+mvn test                      # 需要 JDK 8+；21 条（8 服务单测 + 13 接口集成，测试用 H2 内存库，不依赖本机 MySQL）
 ```
 
 改剧本后重新导出（项目根目录，只需 Python 标准库）：
@@ -391,7 +391,7 @@ python tools/build_scenario.py
 
 ## 已知限制
 
-- 每个账号一条存档（多槽位、结局收录**跨设备同步**属扩展项；收录本身已实现，但只存本机 `localStorage`）。
+- 每个账号一条存档（多槽位仍属扩展项）；结局收录已存后端、可跨设备，但离线期间解锁的记录要等下次进菜单 / 收录页才会补推到账号。
 - 本地演示模式的口令仅做简单散列，不适用于生产。
 - 亮度与可读性按 1440×960 调过；390px 窄屏已验证无横向滚动，再小需要横屏。
 - 12 天是这一版的设计上限；再拉长会让"每天随机选 1"的密度显得重复，需要重新设计事件池。

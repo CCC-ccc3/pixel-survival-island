@@ -5,7 +5,7 @@
  * 保证没有 JDK + MySQL 的环境也能完整演示登录与存档。
  */
 
-import type { AuthPayload, SavePayload, SaveRecord, User } from './types';
+import type { AuthPayload, EndingUnlockRecord, SavePayload, SaveRecord, User } from './types';
 import { getToken } from './auth';
 import {
   DemoError,
@@ -177,4 +177,21 @@ export function saveGame(payload: SavePayload): Promise<SaveRecord> {
     () => request<SaveRecord>('/saves/current', { method: 'POST', body: JSON.stringify(payload) }),
     () => demoSave(getToken(), payload),
   );
+}
+
+/* ------------------------------ 结局收录 ------------------------------ */
+
+/**
+ * 这两个函数刻意不走 withFallback：收录的兜底策略在 endingCollection.ts 里统一处理
+ * （本地缓存 + 下次同步合并），如果在这里降级会把整个应用误标成演示模式。
+ */
+export function fetchEndingUnlocks(): Promise<EndingUnlockRecord[]> {
+  return request<{ unlocked?: EndingUnlockRecord[] }>('/endings').then((data) => data.unlocked ?? []);
+}
+
+export function unlockEndingRemote(endingId: string): Promise<EndingUnlockRecord> {
+  return request<EndingUnlockRecord>('/endings', {
+    method: 'POST',
+    body: JSON.stringify({ endingId }),
+  });
 }

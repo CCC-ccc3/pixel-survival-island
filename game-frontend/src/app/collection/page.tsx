@@ -3,7 +3,7 @@
 /**
  * 结局收录：网格卡片，已解锁显示名字 + 小插图 + 一句话简介；
  * 未解锁灰化、锁图标 / 问号、文字隐藏。
- * 解锁状态来自 localStorage（一局打完在 /ending 自动写入），换账号、重开浏览器都保留。
+ * 解锁状态以账号为准（存后端），本地缓存先渲染，进页面后再与服务端对齐。
  */
 
 import { useEffect, useState } from 'react';
@@ -14,7 +14,7 @@ import { ENDING_LIST, TIER_LABEL } from '@/game/data/endings';
 import { ENDING_ILLUST, FALLBACK_ILLUST } from '@/game/data/illusts';
 import { asset } from '@/lib/asset';
 import { hasSession } from '@/lib/auth';
-import { isEndingUnlocked } from '@/lib/endingCollection';
+import { isEndingUnlocked, syncEndingCollection } from '@/lib/endingCollection';
 import type { EndingId, EndingTier } from '@/game/state';
 
 const TIER_COLOR: Record<EndingTier, string> = {
@@ -29,6 +29,7 @@ const SECRET_GRAD = 'linear-gradient(135deg, #2a1d3f 0%, #3d2a55 55%, #1b1230 10
 export default function CollectionPage() {
   const router = useRouter();
   const [unlocked, setUnlocked] = useState<Set<string>>(new Set());
+  const [source, setSource] = useState<'local' | 'server'>('local');
 
   useEffect(() => {
     document.body.classList.add('backdrop-on');
@@ -40,11 +41,24 @@ export default function CollectionPage() {
       router.replace('/');
       return;
     }
+    let cancelled = false;
     const sync = () => setUnlocked(new Set(ENDING_LIST.filter((e) => isEndingUnlocked(e.id)).map((e) => e.id)));
+    // 先按本地缓存渲染，避免等网络时整页都是锁
     sync();
     window.addEventListener('psi:ending-unlock', sync);
     window.addEventListener('storage', sync);
+
+    // 再与账号同步：服务端的记录并进本地，本地多出来的补推上去
+    void syncEndingCollection()
+      .then((result) => {
+        if (cancelled) return;
+        sync();
+        setSource(result.source);
+      })
+      .catch(() => {});
+
     return () => {
+      cancelled = true;
       window.removeEventListener('psi:ending-unlock', sync);
       window.removeEventListener('storage', sync);
     };
@@ -76,7 +90,7 @@ export default function CollectionPage() {
         </header>
 
         {/* 进度条 */}
-        <section className="pixel-panel mb-5 px-3.5 py-3" data-collection-progress>
+        <section className="pixel-panel mb-5 px-3.5 py-3" data-collection-progress data-collection-source={source}>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="eyebrow">收录进度</h2>
             <p className="text-sm font-bold tabular-nums text-amber">
@@ -91,7 +105,7 @@ export default function CollectionPage() {
             />
           </div>
           <p className="mt-2 text-[10px] leading-relaxed text-[#5f6d77]">
-            解锁记录保存在本机，与账号、存档互不干扰。隐藏结局不会给提示。
+            解锁记录存在账号上，换设备登录同一个账号也在；离线时先记在本机，联网后自动同步。隐藏结局不会给提示。
           </p>
         </section>
 

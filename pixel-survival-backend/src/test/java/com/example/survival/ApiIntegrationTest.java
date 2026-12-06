@@ -135,4 +135,98 @@ class ApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.day").value(1));
     }
+
+    @Test
+    @Order(9)
+    void 未登录读取结局收录返回401() throws Exception {
+        mockMvc.perform(get("/api/endings"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("未登录或登录已过期"));
+    }
+
+    @Test
+    @Order(10)
+    void 新账号的结局收录为空列表() throws Exception {
+        mockMvc.perform(get("/api/endings").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unlocked").isArray())
+                .andExpect(jsonPath("$.unlocked.length()").value(0));
+    }
+
+    @Test
+    @Order(11)
+    void 解锁结局后可读回且重复解锁幂等() throws Exception {
+        mockMvc.perform(post("/api/endings")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"endingId\":\"rescue\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.endingId").value("rescue"))
+                .andExpect(jsonPath("$.firstUnlock").value(true))
+                .andExpect(jsonPath("$.unlockedAt").isNotEmpty());
+
+        mockMvc.perform(post("/api/endings")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"endingId\":\"rescue\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.firstUnlock").value(false));
+
+        MvcResult result = mockMvc.perform(get("/api/endings").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unlocked.length()").value(1))
+                .andExpect(jsonPath("$.unlocked[0].endingId").value("rescue"))
+                .andReturn();
+
+        String body = result.getResponse().getContentAsString();
+        assertThat(body).contains("\"unlockedAt\"");
+    }
+
+    @Test
+    @Order(12)
+    void 结局收录按账号隔离_另一个账号看不到() throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"naiva2\",\"email\":\"naiva2@example.com\",\"password\":\"123456\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString());
+        String otherToken = body.get("token").asText();
+
+        mockMvc.perform(get("/api/endings").header("Authorization", "Bearer " + otherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unlocked.length()").value(0));
+
+        mockMvc.perform(post("/api/endings")
+                        .header("Authorization", "Bearer " + otherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"endingId\":\"all_dead\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.firstUnlock").value(true));
+
+        // 第一个账号仍然只有自己解锁的那一条
+        mockMvc.perform(get("/api/endings").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unlocked.length()").value(1))
+                .andExpect(jsonPath("$.unlocked[0].endingId").value("rescue"));
+    }
+
+    @Test
+    @Order(13)
+    void 非法结局id返回400而不是写库() throws Exception {
+        mockMvc.perform(post("/api/endings")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"endingId\":\"BAD ID!\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("endingId 只允许小写字母、数字与下划线"));
+
+        mockMvc.perform(post("/api/endings")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"endingId\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("endingId 不能为空"));
+    }
 }

@@ -15,7 +15,7 @@ import PixelIcon from '@/components/PixelIcon';
 import PixelBackdrop from '@/components/PixelBackdrop';
 import { CAST } from '@/game/data/characters';
 import { DIFFICULTY_BY_ID, TOTAL_DAYS, type Difficulty, type GameState } from '@/game/state';
-import { collectionProgress } from '@/lib/endingCollection';
+import { collectionProgress, syncEndingCollection } from '@/lib/endingCollection';
 import { ENDING_LIST } from '@/game/data/endings';
 import { clearSession, getStoredUser, hasSession, saveUser } from '@/lib/auth';
 import { fetchMe, fetchSave, isDemoMode, logout, ApiError } from '@/lib/api';
@@ -74,6 +74,12 @@ export default function MenuPage() {
     // 组件卸载（比如已经点进「结局收录 / 角色介绍」）之后，这次请求的结果不能再改全局状态：
     // 早先这里只要 fetchMe 失败就 clearSession + 跳登录页，跳转过程中正好撞上就会被踢出去。
     let cancelled = false;
+    // 收录进度先按本地显示，再与服务端对齐（多设备/换浏览器时才需要等这一下）
+    void syncEndingCollection()
+      .then(() => {
+        if (!cancelled) setProgress(collectionProgress(ENDING_LIST.length));
+      })
+      .catch(() => {});
     (async () => {
       try {
         const me = await fetchMe();

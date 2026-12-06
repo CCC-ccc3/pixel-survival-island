@@ -29,3 +29,14 @@ CREATE TABLE IF NOT EXISTS saves (
   updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
   CONSTRAINT fk_saves_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+-- 结局收录：每个账号每个结局一条，(user_id, ending_id) 唯一。
+-- ending_id 由前端剧本定义（如 rescue / island_forever），后端只校验格式，不维护枚举。
+CREATE TABLE IF NOT EXISTS ending_unlocks (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT NOT NULL,
+  ending_id VARCHAR(32) NOT NULL,
+  unlocked_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  UNIQUE KEY uk_ending_unlocks_user_ending (user_id, ending_id),
+  CONSTRAINT fk_ending_unlocks_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;

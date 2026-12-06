@@ -1,12 +1,13 @@
 # 奶岛生存 · 需求规格说明（spec.md）
 
-> 版本：v4.1　|　范围：登录 + 主菜单（结局收录 / 角色介绍入口）+ 选人（7 选 3 + 定队长 + 三档难度）+ 存档 + 12 天短局生存 + 每日随机行动 + 白天/夜晚随机事件 + 派遣 + 值夜/口粮 + 四档结局（含隐藏）+ 人物立绘 + BGM/SFX
+> 版本：v4.2　|　范围：登录 + 主菜单（结局收录 / 角色介绍入口）+ 选人（7 选 3 + 定队长 + 三档难度）+ 存档 + 12 天短局生存 + 每日随机行动 + 白天/夜晚随机事件 + 派遣 + 值夜/口粮 + 四档结局（含隐藏）+ 人物立绘 + BGM/SFX
 > 本文件是唯一的需求基线。实现与验收以本文件为准，改动先改本文件再改代码。
 > v3.0 相对 v2.0 的变化：天数 7 → 12；奶娃改名**奶蛙**并拥有能力；主角不再固定，**7 名角色全部可选，开局选 3 人并指定队长**；每人新增**负面能力**；士气/生命/伤病**下沉到个人级**；新增**派遣**、**值夜**、**口粮分配**、**服从度（偷窃/离队）**；负面状态扩到 6 种；结局改为**好/遗憾/坏三档**；剧本收敛为**单一数据源**。
 > v3.1：移除 Python / Pygame 桌面端，项目只保留**网页端**；剧本源迁至 `tools/scenario.py`，构建脚本与素材生成器一并移到 `tools/`，前端新增 Vitest 平衡性回归替代桌面压测。
 > v3.2：结果弹窗加入**出场人物立绘**、队伍状态卡与派遣卡加入头像；新增程序化 **BGM 循环**与**点击 / 受伤 / 结局等音效**及右下角静音与音量控制。
 > v4：行动卡从 32 张扩到 **70 张**，**每天的可选行动由随机池确定性抽出**；事件从 25 个扩到 **58 个**并新增**白天随机事件插曲**；开局新增**简单 / 适中 / 困难**三档难度；新增**隐藏结局「留下来的人」**（3 人一辈子留在岛上）；主菜单**大改样**，角色介绍移出菜单、新增**结局收录**与**角色介绍**两个独立页面；结局收录用 `localStorage` 持久化解锁进度。详细机制见第 11 节。
 > v4.1：游戏正式定名**奶岛生存**。视觉从暖色像素控制台改为**冷灰、低饱和、克制的单强调色**：面板由两像素粗框改为一条细线，按钮去掉硬投影，全局扫描线移除；登录页重做为**全屏风暴封面**（左侧标题与规模数据、右侧窄登录卡、骨白主按钮），主菜单收成**单列布局**（标题 / 一句设定 / 一条存档摘要 / 纵向操作列表）；游戏页同步减负 —— 顶栏只留位置、难度与存档，「今日过渡」降为引用块，状态栏去掉小方框与长段说明，日志与行动卡改细线列表，窄屏把行动区排到队伍状态之前。
+> v4.2：**结局收录接入后端**。新增 `ending_unlocks` 表（`user_id` + `ending_id` 唯一）与 `GET/POST /api/endings`；收录从「与账号无关的纯本地数据」变为**账号资产**，换设备登录同一账号也能看到进度。浏览器 `localStorage` 降级为缓存（按账号分键 `psi.endingCollection.v2.u<userId>`），进页面先按缓存渲染、再与服务端取并集；离线期间解锁的记录会在下次同步时补推，后端不可达不会丢进度。
 
 ---
 
@@ -281,8 +282,8 @@ v4 起 `SCENARIO` 额外导出 `contentVersion: 4`、`endingOrder`、`difficulti
 | 自动存档 | 每天夜晚结算完成后、新游戏创建后自动存档一次 |
 | 退出 | 清除本地 JWT → 返回登录页；不清空存档，**也不清空结局收录** |
 | 存档隔离 | 接口只信任 JWT 中的 `user_id`，禁止读写他人存档 |
-| 结局后 | 存档保留（可回看），返回主菜单后"继续游戏"恢复到结算前状态；"再来一局"回到选人页。**`/ending` 挂载时按结局 id 调用 `unlockEnding()` 写入结局收录** |
-| 结局收录 | 独立页 `/collection`，网格卡片；已解锁显示名字 + 小插图 + 一句话简介，未解锁灰化 + 锁图标 / 问号、文字隐藏；隐藏结局未解锁时只显示「？？？」且不给任何提示。数据存 `localStorage` 键 `psi.endingCollection.v1`，**只增不减**，与账号 / 存档 / 后端无关，下次打开菜单仍保留 |
+| 结局后 | 存档保留（可回看），返回主菜单后"继续游戏"恢复到结算前状态；"再来一局"回到选人页。**`/ending` 挂载时按结局 id 调用 `unlockEnding()`：先写本地缓存，再 `POST /api/endings` 存到账号** |
+| 结局收录 | 独立页 `/collection`，网格卡片；已解锁显示名字 + 小插图 + 一句话简介，未解锁灰化 + 锁图标 / 问号、文字隐藏；隐藏结局未解锁时只显示「？？？」且不给任何提示。记录存后端 `ending_unlocks`（`user_id` + `ending_id` 唯一），**只增不减**、按账号隔离；本地 `localStorage`（键 `psi.endingCollection.v2.u<userId>`）只是缓存，进页面先渲染缓存再与服务端取并集 |
 | 角色介绍 | 独立页 `/characters`，展示全部 7 名角色的定位、正负能力、技能与台词；数据复用 `CAST`，与选人页同一份定义 |
 
 主菜单 v4 只保留「当前存档 / 新游戏 / 继续游戏 / 退出」四项 + 「结局收录 / 角色介绍」两个入口，**不再平铺 7 张角色卡**；顶部 hero 展示内容规模（12 天 / 70 行动卡 / 58 事件 / 3 难度 / 10 结局）。
@@ -298,10 +299,10 @@ v4 起 `SCENARIO` 额外导出 `contentVersion: 4`、`endingOrder`、`difficulti
 | 选人页 | `/crew` | 7 张角色卡（立绘/名字/正面/负面/技能）+ 三个队伍槽位（点槽位指队长）+ **三档难度选择** + 随机组队 + 出发 |
 | 游戏页 | `/game` | 左：队伍栏（正负能力）+ 状态栏（团队物资 + 每人士气/服从/伤病）；右：今日过渡 + **每日随机行动卡（分类徽章 / 隐藏卡紫色样式）** / 派遣面板 / 值夜面板 + 事件日志；头部显示**难度徽章** |
 | 结局页 | `/ending` | 档位标签（好 / 遗憾 / 坏 / **隐藏**）、活下来 N/3、结局插图与文案、路线 / 队长 / 天数 / **难度**、三人的下场、返回主菜单 / **结局收录** / 再来一局；挂载时自动写入收录 |
-| **结局收录** | `/collection` | 独立页：进度条 + 网格卡片；已解锁显示名字 + 插图 + 简介，未解锁灰化 + 锁 / 问号，隐藏结局不给提示；监听 `psi:ending-unlock` 与 `storage` 同步 |
+| **结局收录** | `/collection` | 独立页：进度条 + 网格卡片；已解锁显示名字 + 插图 + 简介，未解锁灰化 + 锁 / 问号，隐藏结局不给提示；监听 `psi:ending-unlock` 与 `storage`，并与账号记录对齐 |
 | **角色介绍** | `/characters` | 独立页：7 名角色全量介绍（立绘 / 定位 / tagline / 技能 / 正面 / 负面 / 台词） |
 
-通用组件：`CharacterAvatar`、`StatusBar`、`ActionCard`（v4 加分类徽章与 secret 样式）、`EventLog`、`SaveButton`、`StoryDialog`（结论条 + **随机事件条** + 人物立绘带 + 队伍状态区）、`PixelBackdrop`、`PixelIcon`（v4 加 `lock` / `star` / `book`）、`AudioProvider`（全站音频外壳 + 右下角开关）。结局收录持久化封装在 `src/lib/endingCollection.ts`。
+通用组件：`CharacterAvatar`、`StatusBar`、`ActionCard`（v4 加分类徽章与 secret 样式）、`EventLog`、`SaveButton`、`StoryDialog`（结论条 + **随机事件条** + 人物立绘带 + 队伍状态区）、`PixelBackdrop`、`PixelIcon`（v4 加 `lock` / `star` / `book`）、`AudioProvider`（全站音频外壳 + 右下角开关）。结局收录的账号同步封装在 `src/lib/endingCollection.ts`。
 
 ### 9.1 人物图像与音频（v3.2）
 
@@ -336,7 +337,7 @@ v4 起 `SCENARIO` 额外导出 `contentVersion: 4`、`endingOrder`、`difficulti
 21. 三档难度都能选择并写进存档：开局物资、行动成功率、白天事件概率、坏事件权重、伤害与负面士气倍率按档位生效；适中档与旧版行为完全一致。
 22. 隐藏结局「留下来的人」可达：`stayForever` 且 3 人全存活时判定为 `island_forever`、档位 `secret`；少 1 人则不触发。
 23. 主菜单不再平铺 7 张角色卡；`/collection` 与 `/characters` 是独立页面，前者网格 10 张卡、后者 7 名角色全量介绍。
-24. 结局收录：未解锁灰化 + 锁 / 问号且文字隐藏（隐藏结局连名字都不给）；打完一局自动解锁对应结局，显示名字 + 插图 + 简介；刷新页面 / 换账号 / 重开浏览器后进度保留。
+24. 结局收录：未解锁灰化 + 锁 / 问号且文字隐藏（隐藏结局连名字都不给）；打完一局自动解锁对应结局，显示名字 + 插图 + 简介；刷新页面 / 重开浏览器后进度保留；换账号各自独立、不继承；清空浏览器缓存后重新登录同一账号仍能看到（记录在后端）。
 25. 新增路由 `/collection`、`/characters` 在生产构建中被识别，窄屏（390px）下两页均无横向滚动。
 
 ## 11. v4 新增机制细则
@@ -381,15 +382,20 @@ dayRng(state) = createRng((seed ^ day * 0x9e3779b9) >>> 0, 0x51ed270b)
 - `EndingTier` 扩展为 `good / regret / bad / secret`；`endingTier()` 中 `secret` 基准档只在 3 人全存活时保持 `secret`，否则降级 `regret`。
 - 结局页紫色强调色、`tierText()` 专属文案、`PixelBackdrop` 用白天、BGM 用 `ending_good`；收录页把它排在 `ENDING_ORDER` 最后且未解锁时不给任何提示。
 
-### 11.5 结局收录与本地持久化
+### 11.5 结局收录：账号存后端 + 本地缓存（v4.2）
 
-`src/lib/endingCollection.ts` 封装 `localStorage` 键 `psi.endingCollection.v1`：
+后端表 `ending_unlocks`：`(user_id, ending_id)` 唯一，`unlocked_at` 记录首次解锁时间；接口见 `api.md` 第 3 节。`ending_id` 由前端剧本定义，后端只校验格式（小写字母 / 数字 / 下划线，≤32 字符），不维护枚举。
+
+`src/lib/endingCollection.ts`：
 
 ```
-unlockedEndings() / isEndingUnlocked(id) / unlockEnding(id) / collectionProgress(total) / resetCollection()
+unlockedEndings() / isEndingUnlocked(id) / collectionProgress(total)
+syncEndingCollection() / unlockEnding(id) / resetCollection()
 ```
 
-- `unlockEnding()` 只增不减，写入时派发 `psi:ending-unlock` 事件；`/collection` 监听该事件与 `storage` 事件实时刷新。
-- 与账号、存档、后端完全解耦：**不产生任何 HTTP 请求**（见 `api.md` 2.6）。
-- `/ending` 在 `describeEnding()` 后调用 `unlockEnding(view.id)`；重复进入同一结局不会重复记录。
+- **本地缓存按账号分键**：`psi.endingCollection.v2.u<userId>`，未登录用 `...v2.local`；换账号不会继承别人的进度。旧版全局键 `psi.endingCollection.v1` 在首次登录后一次性并入当前账号。
+- `unlockEnding(id)` 先写本地并派发 `psi:ending-unlock`（界面立刻可见），再 `POST /api/endings`；重复进入同一结局不会重复记录。
+- `syncEndingCollection()` 先 `GET /api/endings`，与服务端取并集（同一结局保留更早时间），**从不因为服务端返回空而清空本地**；本地有、服务端没有的记录逐条补推，用于离线期间攒下的解锁。
+- 后端不可达 / 演示模式：只写本地，不报错；`/collection` 的进度区带 `data-collection-source="server" | "local"` 便于验收区分。
+- `/collection` 先按缓存渲染再对齐服务端；`/menu` 的「已解锁 x / 10」同样先本地后服务端。`/ending` 挂载时调用 `unlockEnding(view.id)`。
 - SSR 安全：所有读写都在 `typeof window !== 'undefined'` 保护下；隐私模式 / 配额满时静默降级，不影响游戏本身。

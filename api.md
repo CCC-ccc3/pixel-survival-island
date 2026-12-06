@@ -218,24 +218,71 @@
 
 `DELETE /api/saves/current`　需认证 → `204`。当前 UI 未使用，接口预留。
 
-### 2.6 v4 本地数据（不经后端）
+### 2.6 其他本地数据
 
 | 数据 | 存储位置 | 键 | 说明 |
 | --- | --- | --- | --- |
-| 结局收录 | 浏览器 `localStorage` | `psi.endingCollection.v1` | `[{ id, at }]`，只增不减；`/ending` 页在 `describeEnding()` 之后调用 `unlockEnding(view.id)` 写入。与账号、存档、后端完全无关，换账号 / 清存档 / 重开浏览器都保留 |
+| 结局收录缓存 | 浏览器 `localStorage` | `psi.endingCollection.v2.u<userId>` | 后端记录的本地副本，见第 3 节；**不是唯一数据源**，换设备登录同一账号仍能看到进度 |
+| 本局进度快照 | 浏览器 `localStorage` | `psi.run` | 防刷新丢进度；正式存档仍走 `/api/saves/current` |
 | 音频偏好 | 浏览器 `localStorage` | `psi-audio-v1` | `muted` / `volume`（v3.2 已有） |
-
-因此「结局收录」不产生任何 HTTP 请求，也没有对应的接口或数据库字段；跨设备同步属扩展项。
 
 ---
 
-## 3. 前端转发层
+## 3. 结局收录接口
+
+> v4.2 起收录随账号存后端；浏览器缓存只负责「进页面立刻能看见」，最终以 `GET /api/endings` 为准。
+
+### 3.1 读取收录
+
+`GET /api/endings`　需认证 → `200`
+
+```json
+{
+  "unlocked": [
+    { "endingId": "rescue", "unlockedAt": "2026-12-06T05:12:33Z", "firstUnlock": false }
+  ]
+}
+```
+
+- 按 `unlockedAt` 正序；新账号返回空数组（不是 204），前端据此渲染全锁状态。
+- `endingId` 取值由前端剧本定义（`rescue` / `raft_escape` / `dehydration` / `starvation` / `injury_death` / `split` / `signal_lost` / `raft_lost` / `all_dead` / `island_forever`）。后端只校验格式、不维护枚举，剧本新增结局不需要改后端。
+
+### 3.2 解锁一个结局
+
+`POST /api/endings`　需认证
+
+```json
+{ "endingId": "rescue" }
+```
+
+→ `200`
+
+```json
+{ "endingId": "rescue", "unlockedAt": "2026-12-06T05:12:33Z", "firstUnlock": true }
+```
+
+- 幂等：同一账号重复解锁同一结局返回 `firstUnlock: false`，不会产生第二条记录。
+- `endingId` 只允许小写字母、数字与下划线，最长 32 字符；为空或格式非法返回 `400`。
+- `user_id` 取自 JWT，请求体里的任何身份字段都被忽略。
+
+### 3.3 前端同步策略
+
+| 场景 | 行为 |
+| --- | --- |
+| 打完一局 | `/ending` 先写本地缓存（界面立即显示已解锁），再 `POST /api/endings` |
+| 进入收录页 / 主菜单 | 先按本地缓存渲染，再 `GET /api/endings` 取并集；本地有而服务端没有的记录逐条补推 |
+| 后端不可达 / 演示模式 | 只写本地、不报错；下次连上后端由同步补推，进度不丢 |
+| 本地缓存键 | `psi.endingCollection.v2.u<userId>`（未登录用 `...v2.local`），换账号不继承别人的进度 |
+
+---
+
+## 4. 前端转发层
 
 `game-frontend/src/app/api/[...path]/route.ts` 把 `/api/*` 原样转发到 `${BACKEND_URL}/api/*`：
 
 - 透传 `Authorization`、`Content-Type`；
 - 透传上游状态码与响应体；
-- 上游不可达时返回 `503` + `{"error":"BACKEND_UNREACHABLE"}`，前端 `api.ts` 捕获后切换到**本地演示模式**（localStorage 存用户与存档），并在界面右上角显示"本地演示模式"角标；
+- 上游不可达时返回 **200** + `{"error":"BACKEND_UNREACHABLE"}`（故意不用 5xx，避免控制台出现红色资源错误），前端 `api.ts` 捕获后切换到**本地演示模式**（localStorage 存用户与存档），并在界面右上角显示"本地演示模式"角标；
 - 后端恢复后下一次请求自动回到真实接口，无需重启前端。
 
 环境变量：
@@ -247,7 +294,7 @@
 
 ---
 
-## 4. 数据库
+## 5. 数据库
 
 MySQL 8，库名 `pixel_survival`，建库建表脚本 `pixel-survival-backend/db/schema-mysql.sql`（`mysql -uroot -p < db/schema-mysql.sql` 一次执行完）。
 
@@ -270,9 +317,18 @@ CREATE TABLE saves (
   updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
   CONSTRAINT fk_saves_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE ending_unlocks (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT NOT NULL,
+  ending_id VARCHAR(32) NOT NULL,
+  unlocked_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  UNIQUE KEY uk_ending_unlocks_user_ending (user_id, ending_id),
+  CONSTRAINT fk_ending_unlocks_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ```
 
-`UNIQUE(user_id)` 保证"每个用户一条当前存档，重复保存覆盖"。
+`UNIQUE(user_id)` 保证"每个用户一条当前存档，重复保存覆盖"；`UNIQUE(user_id, ending_id)` 保证"每个账号每个结局只有一条收录记录"，重复解锁靠这条约束 + 幂等返回处理，不靠应用层加锁。
 
 天数列表名是 `cur_day`：`day` 是 MySQL / H2 的保留字，直接当列名会报语法错；对外的 JSON 字段仍叫 `day`。
 

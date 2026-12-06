@@ -77,8 +77,8 @@ export default function EndingPage() {
     setState(snapshot.state);
     const view = describeEnding(snapshot.state) as EndingView;
     setEnding(view);
-    // 一局打完：按结局 id 判定解锁标记，写入本地收录（重复写入自动忽略）
-    unlockEnding(view.id as EndingId);
+    // 一局打完：按结局 id 解锁。先写本地让页面立刻可见，再异步同步到账号（失败也不影响本局结算）。
+    void unlockEnding(view.id as EndingId).catch(() => {});
   }, [router]);
 
   const restart = () => {
