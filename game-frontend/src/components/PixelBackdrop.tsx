@@ -15,10 +15,11 @@ import { asset } from '@/lib/asset';
 
 export type Weather = 'day' | 'night' | 'storm';
 
+/** WebP 由 scripts/build-images.mjs 从同名 PNG 生成：1920px 宽、q80，三张合计约 320KB */
 const BG: Record<Weather, string> = {
-  day: asset('/images/bg/day.png'),
-  night: asset('/images/bg/night.png'),
-  storm: asset('/images/bg/storm.png'),
+  day: asset('/images/bg/day.webp'),
+  night: asset('/images/bg/night.webp'),
+  storm: asset('/images/bg/storm.webp'),
 };
 
 /** 三态各自压一档：低饱和 + 压暗，画面上只留轮廓，把注意力让给文字与卡片 */

@@ -200,8 +200,10 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
       aria-modal="true"
       aria-label={scene.title}
     >
-      {/* 遮罩：浓度随弹窗一起变化，形成"剧情浮上来"的层次 */}
-      <div className="story-veil absolute inset-0 bg-[#06090e]/62 backdrop-blur-[1.5px]" data-phase={phase} onClick={advance} />
+      {/* 遮罩：浓度随弹窗一起变化，形成"剧情浮上来"的层次。
+          这里不加 backdrop-blur：全屏模糊叠加 300ms 透明度动画会让桌面端掉到 30fps，
+          而 1.5px 的模糊在 62% 暗底上肉眼几乎看不出来。 */}
+      <div className="story-veil absolute inset-0 bg-[#06090e]/62" data-phase={phase} onClick={advance} />
 
       <div
         className="story-dialog relative max-h-[92vh] w-full max-w-5xl overflow-y-auto border bg-panel shadow-[0_50px_90px_-40px_rgba(0,0,0,0.95)]"
@@ -233,7 +235,7 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
               {/* 像素图用原生 img，保留最近邻放大的颗粒感 */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={asset(`/images/illust/${scene.illust}.png`)}
+                src={asset(`/images/illust/${scene.illust}.webp`)}
                 alt=""
                 className="h-full w-full object-cover"
                 style={{ imageRendering: 'pixelated' }}

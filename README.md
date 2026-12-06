@@ -291,9 +291,9 @@ python tools/build_scenario.py     # 导出 scenario.json（12 天 / 70 行动 /
 
 网页版不是"一堆深色卡片堆文字"，背景、插图、弹窗都做了动效：
 
-**背景三态，交叉淡入**（`components/PixelBackdrop.tsx`）。白天 / 夜晚 / 风暴三张像素图（640×360）同时挂载，切换时靠 900ms 的 opacity 过渡叠化——新图淡入的同时旧图淡出，中间不会黑屏或闪白。触发规则：Day 1–3 白天，Day 4 起风暴，夜晚结算切夜晚，好结局回到白天、坏结局停在风暴。图用 `<img>` + `image-rendering: pixelated` 渲染，放大后是硬边色块而不是被浏览器糊成一团。
+**背景三态，交叉淡入**（`components/PixelBackdrop.tsx`）。白天 / 夜晚 / 风暴三张图同时挂载，切换时靠 900ms 的 opacity 过渡叠化——新图淡入的同时旧图淡出，中间不会黑屏或闪白。触发规则：Day 1–3 白天，Day 4 起风暴，夜晚结算切夜晚，好结局回到白天、坏结局停在风暴。图用 `<img>` + `image-rendering: pixelated` 渲染，放大后是硬边色块而不是被浏览器糊成一团。
 
-配套粒子层按天气换：白天是缓慢上浮的浮尘，夜晚是篝火暖光加向上飘的余烬，风暴是两层速度不同的斜雨（形成景深）。粒子位置用确定性哈希生成（`sin(i*127.1 + salt*311.7)` 取小数），服务端与客户端算出来一致，不会 hydration 报错。
+配套粒子层按天气换：白天是缓慢上浮的浮尘，夜晚是篝火暖光加向上飘的余烬，风暴是两层速度不同的斜雨（形成景深）。粒子位置用确定性哈希生成（`sin(i*127.1 + salt*311.7)` 取小数），服务端与客户端算出来一致，不会 hydration 报错。斜雨走的是 `transform` 位移而不是 `background-position` —— 后者每帧都要重绘整个视口，1440px 宽时会把帧率压到 40fps。
 
 **剧情弹窗，淡入淡出**（`components/StoryDialog.tsx`）。四态交替：打开时 300ms 内透明度 0→1、整块从下方浮起 18px（`cubic-bezier(0.16,1,0.3,1)`），背后遮罩同步变浓；关闭时 220ms 反向收缩，播完才通知页面切换下一幕——这样上一幕不会闪一下就被下一幕盖掉。
 
@@ -308,6 +308,28 @@ python tools/build_scenario.py     # 导出 scenario.json（12 天 / 70 行动 /
 左侧是剧情插图：每个行动、夜间事件、结局都映射到固定的图，映射表集中在 `game/data/illusts.ts`，数据层不关心表现层。右侧依次是结论条、正文、队伍状态、资源变动。窄屏单列时插图在上，结论条紧跟其后，读起来是"结论 → 过程 → 代价"。
 
 > 改图只需重跑 `python tools/make_assets.py --force`，图片直接写进 `game-frontend/public/images/{bg,illust}/`（需要 Pillow；角色立绘是手绘素材，不由脚本生成）。
+
+### 资源体积：分档 WebP（v4.3）
+
+原画按接近原始尺寸的 PNG 存（背景 2848×1600 单张 3–4.5MB、结局插图 5MB 左右），
+直接上线的话手机走 4G 首屏要等几十秒。`scripts/build-images.mjs` 按**实际展示尺寸**分档出 WebP：
+
+| 用途 | 产物 | 尺寸 | 单张 |
+| --- | --- | --- | --- |
+| 全屏背景 | `bg/<name>.webp` | 1920 宽 | 68–174KB |
+| 结算弹窗 / 结局插图 | `illust/<name>.webp` | 1400 宽 | 11–154KB |
+| 收录页卡片 | `illust/<name>-thumb.webp` | 640 宽 | 3–49KB |
+| 人物立绘（保透明） | `characters/<id>.webp` | 原尺寸 | 34–57KB |
+| 头像 | `characters/<id>-bust.webp` | 原尺寸 | 6–13KB |
+
+```bash
+cd game-frontend
+npm run images          # 有 PNG 更新的才重出，加 -- --force 全量重出
+```
+
+全部 45 个产物合计 1.9MB（原 PNG 合计 98.7MB，减少 98%）。PNG 源文件保留在仓库里作为母版，
+改图流程仍然是「改 PNG → `npm run images` → 提交」。实测首屏传输从 **35.4MB 降到 1.81MB**，
+模拟 4G 手机（4× CPU + 1.6Mbps）的 LCP 从「30 秒加载不出来」变成 **1.75s**。
 
 ### 音频：BGM 与音效
 
@@ -361,6 +383,7 @@ node scripts/prepare-characters.mjs 原图.jpg naiwa    # 抠背景 + 裁空白 
 ```
 
 - 换图后如果浏览器还显示旧图，是 Next 的图片优化缓存（`.next/dev/cache/images`）没更新，重启 `npm run dev` 即可。
+- 界面实际读的是同名 `.webp`（见上方「资源体积」）。换完 PNG 记得跑一次 `npm run images`，否则页面不会变。
 
 ## 测试
 
@@ -374,6 +397,9 @@ npm run dev                   # 另开一个终端
 node e2e/playthrough.mjs      # 端到端 68 项（新菜单 / 结局收录 / 角色介绍 / 三档难度 / 随机行动不漂移 /
                               #  随机事件 / 自动解锁并同步账号 / 清缓存仍解锁 / 派遣 / 值夜 / 结局 / 立绘 / BGM / 0 控制台错误）
 node e2e/pixel-shots.mjs      # 像素视觉验收 31 张（含 v4 新页面 / 难度 / 随机事件 / 收录解锁态 / 移动端）
+node e2e/perf.mjs             # 流畅度体检：桌面 / 手机（4× CPU + 快 3G）两套场景，
+                              #  量长任务、帧率、点击延迟、传输字节、内存与溢出
+                              #  PERF_BASE=https://... 可直接测线上静态站
 ```
 
 后端：

@@ -314,16 +314,22 @@ body.backdrop-on::before {
   animation: fire-flicker 3.4s ease-in-out infinite;
 }
 
+/* 斜雨：用图层位移而不是 background-position —— 后者每帧都要重绘整个视口，
+   1440px 宽时会把帧率压到 40fps 上下；位移只走合成层，主线程不参与。 */
 @keyframes rain-fall {
   from {
-    background-position: 0 0;
+    transform: translate3d(0, 0, 0);
   }
   to {
-    background-position: -140px 620px;
+    transform: translate3d(-140px, 620px, 0);
   }
 }
 
 .backdrop-rain {
+  /* 上下各多铺一屏，位移 620px 也不会露出边缘 */
+  top: -100%;
+  bottom: -100%;
+  will-change: transform;
   animation-name: rain-fall;
   animation-timing-function: linear;
   animation-iteration-count: infinite;

@@ -64,7 +64,7 @@ await inputs.nth(0).fill(`tester${suffix}`);
 await inputs.nth(1).fill(`tester${suffix}@example.com`);
 await inputs.nth(2).fill('123456');
 await page.getByRole('button', { name: /注 册 并 登 录/ }).click();
-await page.waitForURL('**/menu', { timeout: 15000 });
+await page.waitForURL(/\/menu\/?$/, { timeout: 15000 });
 check('注册后进入主菜单', true);
 await shot('01-menu');
 
@@ -119,7 +119,7 @@ check(
 );
 check('收录进度显示 0 / 10', /0\s*\/ 10/.test(await page.locator('[data-collection-progress]').innerText()));
 await page.getByRole('button', { name: /返回菜单/ }).click();
-await page.waitForURL('**/menu', { timeout: 15000 });
+await page.waitForURL(/\/menu\/?$/, { timeout: 15000 });
 
 console.log('2.6) 角色介绍页：7 名角色全量介绍');
 await page.goto(`${BASE}/characters`, { waitUntil: 'networkidle' });
@@ -142,11 +142,11 @@ for (let i = 0; i < castCount; i += 1) {
 }
 check(`角色立绘全部加载 ${castLoaded}/${castCount}`, castLoaded > 0 && castLoaded === castCount);
 await page.getByRole('button', { name: /返回菜单/ }).click();
-await page.waitForURL('**/menu', { timeout: 15000 });
+await page.waitForURL(/\/menu\/?$/, { timeout: 15000 });
 
 console.log('3) 新游戏：先进选人页');
 await page.getByRole('button', { name: /新游戏/ }).click();
-await page.waitForURL('**/crew', { timeout: 15000 });
+await page.waitForURL(/\/crew\/?$/, { timeout: 15000 });
 await page.waitForTimeout(500);
 await shot('02-crew-select');
 
@@ -186,7 +186,7 @@ await page.waitForTimeout(200);
 const goBtn = page.getByRole('button', { name: /就这样出发/ });
 check('凑齐三人并指定队长后可以出发', await goBtn.isEnabled());
 await goBtn.click();
-await page.waitForURL('**/game', { timeout: 15000 });
+await page.waitForURL(/\/game\/?$/, { timeout: 15000 });
 await page.waitForTimeout(500);
 check('进入游戏页', true);
 await shot('03-game-day1');
@@ -353,7 +353,7 @@ if (page.url().includes('/ending')) {
 
   // v4：一局打完自动解锁，进入收录页核对，并刷新确认本地持久化
   await page.locator('[data-ending-to-collection]').click();
-  await page.waitForURL('**/collection', { timeout: 15000 });
+  await page.waitForURL(/\/collection\/?$/, { timeout: 15000 });
   await page.waitForTimeout(300);
   await shot('08b-collection-unlocked');
   const unlockedCount = await page.locator('[data-ending-card][data-unlocked="true"]').count();
@@ -412,7 +412,7 @@ if (page.url().includes('/ending')) {
   }
 
   await page.getByRole('button', { name: /返回菜单/ }).click();
-  await page.waitForURL('**/menu', { timeout: 15000 });
+  await page.waitForURL(/\/menu\/?$/, { timeout: 15000 });
   check('结局后可返回主菜单', true);
 } else {
   check('到达结局页', false, '未走到结局，停在 ' + page.url());
@@ -435,7 +435,7 @@ const saveText = await page.locator('body').innerText();
 check('主菜单显示存档摘要', /Day \d+ \/ 12/.test(saveText));
 check('主菜单显示结局收录进度', /已解锁 \d+ \/ 10/.test(saveText));
 await page.getByRole('button', { name: /继续游戏/ }).click();
-await page.waitForURL('**/game', { timeout: 15000 }).catch(() => {});
+await page.waitForURL(/\/game\/?$/, { timeout: 15000 }).catch(() => {});
 check('继续游戏可恢复进度', page.url().includes('/game'), page.url());
 
 console.log('7) 窄屏适配');

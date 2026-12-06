@@ -34,7 +34,7 @@ function skillNames(skills: Partial<Record<SkillKey, number>>): string[] {
     .map(([key, value]) => `${SKILL_LABELS[key] ?? key} ${value}`);
 }
 
-/** 7 名可选角色：角色信息取自 roster，图片按 id 拼路径 */
+/** 7 名可选角色：角色信息取自 roster，图片按 id 拼路径（WebP 由 scripts/build-images.mjs 生成） */
 export const CAST: Character[] = CHARACTER_IDS.map((id) => {
   const def = ROSTER[id];
   return {
@@ -42,8 +42,8 @@ export const CAST: Character[] = CHARACTER_IDS.map((id) => {
     name: def.name,
     title: def.title,
     role: `${def.title} / ${def.plus.name}`,
-    image: asset(`/images/characters/${id}.png`),
-    bust: asset(`/images/characters/${id}-bust.png`),
+    image: asset(`/images/characters/${id}.webp`),
+    bust: asset(`/images/characters/${id}-bust.webp`),
     tagline: def.tagline,
     voice: def.voice,
     plus: def.plus,

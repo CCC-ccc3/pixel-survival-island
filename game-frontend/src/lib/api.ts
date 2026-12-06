@@ -29,8 +29,15 @@ class BackendUnavailable extends Error {}
 
 const DEMO_FLAG = 'psi.demoMode';
 
+/**
+ * 静态托管（GitHub Pages）在构建期注入：这种部署根本没有 `/api` 路由，
+ * 与其每次登录都先打一发必然 405 的请求（手机上还要多等一个来回），不如直接走本地。
+ */
+const STATIC_HOST = process.env.NEXT_PUBLIC_STATIC_HOST === '1';
+
 export function isDemoMode(): boolean {
   if (typeof window === 'undefined') return false;
+  if (STATIC_HOST) return true;
   return window.localStorage.getItem(DEMO_FLAG) === '1';
 }
 
@@ -55,6 +62,9 @@ function toApiError(error: unknown): ApiError {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  // 静态托管：没有服务端可打，直接当作「后端不可达」，交给演示后端兜底
+  if (STATIC_HOST) throw new BackendUnavailable();
+
   const token = getToken();
   const headers: Record<string, string> = {
     ...(init.body ? { 'Content-Type': 'application/json' } : {}),

@@ -133,7 +133,7 @@ export default function CollectionPage() {
                   {isOpen ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
-                      src={asset(`/images/illust/${illust}.png`)}
+                      src={asset(`/images/illust/${illust}-thumb.webp`)}
                       alt={`${ending.title}插图`}
                       data-ending-illust={ending.id}
                       className="h-full w-full object-cover"

@@ -39,7 +39,7 @@ await inputs.nth(0).fill(`pix${suffix}`);
 await inputs.nth(1).fill(`pix${suffix}@example.com`);
 await inputs.nth(2).fill('123456');
 await page.getByRole('button', { name: /注 册 并 登 录/ }).click();
-await page.waitForURL('**/menu', { timeout: 15000 });
+await page.waitForURL(/\/menu\/?$/, { timeout: 15000 });
 
 console.log('1.5) v4 新增页面');
 await page.waitForTimeout(500);
@@ -54,7 +54,7 @@ await page.goto(`${BASE}/menu`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(400);
 
 await page.getByRole('button', { name: /新游戏/ }).click();
-await page.waitForURL('**/crew', { timeout: 15000 });
+await page.waitForURL(/\/crew\/?$/, { timeout: 15000 });
 await page.waitForTimeout(900);
 await shot('00-crew-select');
 
@@ -66,7 +66,7 @@ await shot('v4-04-difficulty-hard');
 await page.locator('[data-difficulty="normal"]').click();
 
 await page.getByRole('button', { name: /就这样出发/ }).click();
-await page.waitForURL('**/game', { timeout: 15000 });
+await page.waitForURL(/\/game\/?$/, { timeout: 15000 });
 await page.waitForTimeout(1200);
 await shot('01-day-backdrop');
 
@@ -201,12 +201,12 @@ if (page.url().includes('/ending')) {
   const again = page.getByRole('button', { name: /再来一局/ }).first();
   if ((await again.count()) > 0) {
     await again.click();
-    await page.waitForURL('**/crew', { timeout: 15000 }).catch(() => {});
+    await page.waitForURL(/\/crew\/?$/, { timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(600);
     const go = page.getByRole('button', { name: /就这样出发/ });
     if ((await go.count()) > 0) {
       await go.click();
-      await page.waitForURL('**/game', { timeout: 15000 }).catch(() => {});
+      await page.waitForURL(/\/game\/?$/, { timeout: 15000 }).catch(() => {});
       await page.waitForTimeout(1200);
     }
   }

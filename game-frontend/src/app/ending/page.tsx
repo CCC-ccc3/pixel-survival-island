@@ -106,7 +106,7 @@ export default function EndingPage() {
           <div className="relative h-44 w-full overflow-hidden border-b-2 border-line-soft bg-[#0a1119] sm:h-56">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={asset(`/images/illust/${ending.illust}.png`)}
+              src={asset(`/images/illust/${ending.illust}.webp`)}
               alt=""
               className="h-full w-full object-cover"
               style={{ imageRendering: 'pixelated', filter: 'brightness(1.55) contrast(1.08) saturate(1.05)' }}
