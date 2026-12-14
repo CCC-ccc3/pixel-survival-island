@@ -24,7 +24,7 @@ export default function EventLog({ entries }: EventLogProps) {
   const ordered = [...entries].reverse();
 
   return (
-    <section className="pixel-panel px-3.5 py-3" aria-label="事件日志">
+    <section className="pixel-panel px-3.5 py-3" aria-label="事件日志" data-tut-log>
       <header className="flex items-baseline justify-between">
         <h2 className="eyebrow">事件日志</h2>
         <span className="text-[10px] tabular-nums text-[#5f6d77]">{entries.length} 条</span>

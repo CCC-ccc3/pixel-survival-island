@@ -123,7 +123,7 @@ export default function CollectionPage() {
         <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4" data-ending-grid>
           {ENDING_LIST.map((ending) => {
             const isOpen = unlocked.has(ending.id);
-            const tier = (ending.tier ?? 'regret') as EndingTier;
+            const tier = (ending.tier ?? 'bad') as EndingTier;
             const accent = TIER_COLOR[tier];
             const illust = ENDING_ILLUST[ending.id as EndingId] ?? ending.illust ?? FALLBACK_ILLUST;
             const isSecret = Boolean(ending.secret);

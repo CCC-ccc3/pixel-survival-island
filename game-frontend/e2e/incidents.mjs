@@ -51,6 +51,10 @@ await page.waitForFunction(() => {
 }, null, { timeout: 20000 }).catch(() => {});
 await clickMaybe(page.locator('[data-opening-skip]'));
 await page.waitForTimeout(500);
+// 新手教程（首次开局自动弹出）：直接跳过，别挡着后面的推进
+await page.waitForSelector('[data-tutorial]', { timeout: 1500 }).catch(() => {});
+await clickMaybe(page.locator('[data-tutorial-skip]'));
+await page.waitForTimeout(250);
 
 let sawReel = false;
 let reelKind = '';

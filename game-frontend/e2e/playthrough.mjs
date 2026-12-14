@@ -252,8 +252,35 @@ await page.waitForTimeout(500);
 check('进入游戏页', true);
 const firstOpening = await passOpening('03a-opening');
 check('首次开局播放漫画分镜（四格逐格渐入）', firstOpening);
-await page.waitForTimeout(400);
+await page.waitForTimeout(500);
+
+// 新手教程：开场关掉后自动出现，可翻步、可跳过
+await page.waitForSelector('[data-tutorial]', { timeout: 4000 }).catch(() => {});
+const tutorialOverlay = page.locator('[data-tutorial]');
+const tutorialShown = (await tutorialOverlay.count()) > 0;
+check('首次进入游戏自动弹出新手教程', tutorialShown);
+if (tutorialShown) {
+  await shot('03b-tutorial');
+  const stepBefore = (await page.locator('[data-tutorial-step]').innerText()).trim();
+  await page.locator('[data-tutorial-next]').click();
+  await page.waitForTimeout(260);
+  const stepAfter = (await page.locator('[data-tutorial-step]').innerText()).trim();
+  check('教程可以翻到下一步', stepBefore !== stepAfter, `${stepBefore} → ${stepAfter}`);
+  check('教程翻页时高亮框跟着走', (await page.locator('[data-tutorial-spot]').count()) === 1);
+  await page.locator('[data-tutorial-skip]').click();
+  await tutorialOverlay.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  check('教程可以跳过', (await page.locator('[data-tutorial]').count()) === 0);
+}
+
+await page.waitForTimeout(300);
 await shot('03-game-day1');
+
+// 顶栏「教程」可以重看（看过了不会自动弹，但手动能叫出来）
+await page.locator('[data-tut-replay]').click();
+await page.waitForTimeout(260);
+check('顶栏「教程」可以重看新手教程', (await page.locator('[data-tutorial]').count()) === 1);
+await page.locator('[data-tutorial-skip]').click();
+await page.waitForTimeout(220);
 
 // 主动写一次存档：真实后端模式下游戏页不会自动落库（只有点「保存进度」才写），
 // 否则结局后回主菜单时 fetchSave() 拿到 null，「继续游戏」会一直是禁用态。
@@ -281,6 +308,7 @@ check('随机行动覆盖多个分类', new Set(day1Tags).size >= 3, day1Tags.jo
 await page.reload({ waitUntil: 'networkidle' });
 await page.waitForTimeout(500);
 check('同一局刷新后不再重播开场', (await page.locator('[data-opening]').count()) === 0);
+check('看过的教程刷新后不再自动弹出', (await page.locator('[data-tutorial]').count()) === 0);
 if ((await page.locator('.story-layer').count()) > 0) {
   await clickMaybe(page.locator('.story-layer button.pixel-btn-primary').first());
   await page.waitForTimeout(650);

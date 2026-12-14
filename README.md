@@ -95,7 +95,7 @@ java -jar target/pixel-survival-backend-1.0.0.jar --spring.profiles.active=h2
 | SAN | 62（队长 77） | **个人级**，决定服从度；服从 < 30 偷东西，< 15 半夜走人 |
 | 生命 | 10（每人） | 归零即阵亡；奶蛋【厚壳】能替自己挡一次 |
 
-流程：登录 → 主菜单 → **选人页（7 选 3 + 点槽位定队长 + 选难度）** → Day1～Day10 每天「**从随机池抽出的行动卡里选 1 张** → 派遣 → 结算（可能插一段白天随机事件）→ 值夜 / 分口粮 → 夜晚」→ **Day3 锁定路线** → 第 10 夜之后终局判定 → 四档结局 → **自动记入结局收录**。
+流程：登录 → 主菜单 → **选人页（7 选 3 + 点槽位定队长 + 选难度）**（首局会先看 5 步新手教程） → Day1～Day10 每天「**从随机池抽出的行动卡里选 1 张** → 派遣 → 结算（可能插一段白天随机事件）→ 值夜 / 分口粮 → 夜晚」→ **Day3 锁定路线** → 第 10 夜之后终局判定 → 四档结局 → **自动记入结局收录**。
 
 > 上表是**适中难度**的初始值。简单难度开局额外带 8 食物 / 8 淡水 / 4 体力 / 2 绷带，困难难度更少；难度还影响行动成功率与随机事件频率，详见下文「v4 新增玩法」。
 
@@ -160,10 +160,10 @@ java -jar target/pixel-survival-backend-1.0.0.jar --spring.profiles.active=h2
 
 | 档位 | 条件 |
 | --- | --- |
-| 好结局 | 三个人一起逃出去（`rescue` / `raft_escape` 且 3 人存活） |
-| 遗憾结局 | 有人没撑住，但剩下的人逃出去了；或三个人都在、谁也没走成 |
-| 坏结局 | 一个都没剩 |
-| **隐藏结局** | 不点火、不推筏，三个人决定把这座岛过成一辈子（`island_forever`，需 `stayForever` 且 3 人全存活） |
+| 好结局 | 真的离开岛，且三个人都活着（`rescue` / `raft_escape` 且 3 人存活） |
+| 遗憾结局 | 真的离开岛，但有人没能一起走（`rescue` / `raft_escape` 且 1–2 人存活） |
+| 坏结局 | 没走成的一律算：功亏一篑、筏子散了、各自散去、饿死、渴死、伤口没好、团灭 |
+| **隐藏结局** | 不点火、不推筏，三个人决定把这座岛过成一辈子（`island_forever`，需 `stayForever` 且 3 人全存活；少一个就退回坏结局） |
 
 判定优先级（先命中即停）：全员阵亡 → **隐藏结局** → 主线完成度 → 分道扬镳 / 路线失败。共 10 个结局，详见 `spec.md` 第 6 节。
 
@@ -237,6 +237,11 @@ java -jar target/pixel-survival-backend-1.0.0.jar --spring.profiles.active=h2
 | 复盘页队长没换人 | 游玩中已叫「代队长」，结局页仍按最初选的队长显示 ★ 与名字 | 结局页改用 `captainOf()`，队长阵亡时标签变「代队长」 |
 | 数据库迁移 | 单槽老库升级后 `slot_no` 加不上、三槽全 500 | 实体加 `default 1`，`saveAndFlush` 让唯一键冲突返回 409 而不是 500；旧库迁移步骤写进 `db/schema-mysql.sql` |
 
+### 新手教程与结局档位（v4.7）
+
+- **新手教程**：第一局进入游戏页时，开场漫画播完后自动弹出一段 5 步聚光引导——左栏队伍与状态、今日行动卡、事件日志、玩法入口，最后一步用一句话讲完整流程。每步把对应区域高亮、其余压暗，卡片里有「上一步 / 下一步 / 跳过」；键盘 `→` `Enter` 下一步、`←` 上一步、`Esc` 跳过。看过（或跳过）一次后记在 `localStorage.psi.tutorial.v1`，以后不再自动弹；想重看随时点顶栏的「教程」。系统开启「减少动态效果」时不播过渡动画。
+- **结局档位收紧**：好 / 遗憾只留给**真的离开岛**的结局——三人一起走 = 好结局，走了但少了人 = 遗憾结局；其余（功亏一篑、筏子散了、各自散去、饿死、渴死、伤口没好、团灭）一律算坏结局，哪怕三个人都还在。隐藏结局少一个人也会退回坏结局。数据里三个「没走成」的结局基准档同步从 `regret` 改为 `bad`，收录页的档位标签与结局页的档位说明一并对齐。
+
 ### 存档槽与结局时间线（v4.5）
 
 - **三个存档槽**：主菜单按槽展示 Day / 路线 / 难度 / 保存时间，每个槽可「继续 / 重开 / 删除」，当前槽位记在 `localStorage.psi.slot`。后端 `saves` 表从 `UNIQUE(user_id)` 改为 `UNIQUE(user_id, slot_no)`，接口 `/api/saves/{slot}`（`/current` 保留为 1 号槽的别名）。升级老库见 `db/schema-mysql.sql` 末尾的 ALTER 步骤。
@@ -292,7 +297,7 @@ pixel-survival-island/
 │   ├── src/lib/                # api.ts auth.ts runStore.ts localBackend.ts
 │   │                           # endingCollection.ts（收录：账号存后端 + 本地缓存）
 │   ├── src/game/__tests__/     # engine.test.ts(23) balance.test.ts(5) v4.test.ts(22)
-│   ├── e2e/playthrough.mjs     # Playwright 端到端验收（93 项）
+│   ├── e2e/playthrough.mjs     # Playwright 端到端验收（99 项）
 │   ├── e2e/pixel-shots.mjs     # 像素视觉截图（含 v4 新页面 / 难度 / 随机事件 / 收录解锁态）
 │   ├── scripts/prepare-characters.mjs   # 立绘抠图 / 裁特写
 │   └── public/images/          # characters/ 头像，bg/ 三态背景，illust/ 14 张剧情插图
@@ -437,13 +442,13 @@ node scripts/prepare-characters.mjs 原图.jpg naiwa    # 抠背景 + 裁空白 
 
 ```bash
 cd game-frontend
-npm test                      # 单测 104 条（引擎 26 + v4 专项 23 + 平衡性 6 + 完整性 1 + 能力 11 +
-                              #   精神状态 5 + 状态插画 6 + 队长继任 6 + 本轮回归 8 + 长跑模拟 1 + 存档校验 11）
+npm test                      # 单测 107 条（引擎 26 + v4 专项 23 + 平衡性 6 + 完整性 1 + 能力 11 +
+                              #   精神状态 5 + 状态插画 6 + 队长继任 6 + 本轮回归 11 + 长跑模拟 1 + 存档校验 11）
 npx tsc --noEmit              # 类型检查
 npm run build                 # 生产构建（12 个路由，含 /rules /achievements /collection /characters）
 
 npm run dev                   # 另开一个终端
-node e2e/playthrough.mjs      # 端到端 93 项（新菜单 / 结局收录 / 角色介绍 / 三档难度 / 随机行动不漂移 /
+node e2e/playthrough.mjs      # 端到端 99 项（新菜单 / 结局收录 / 角色介绍 / 三档难度 / 新手教程 / 随机行动不漂移 /
                               #  随机事件 / 自动解锁并同步账号 / 清缓存仍解锁 / 派遣 / 值夜 / 结局 / 立绘 / BGM / 0 控制台错误）
 node e2e/pixel-shots.mjs      # 像素视觉验收 31 张（含 v4 新页面 / 难度 / 随机事件 / 收录解锁态 / 移动端）
 node e2e/perf.mjs             # 流畅度体检：桌面 / 手机（4× CPU + 快 3G）两套场景，

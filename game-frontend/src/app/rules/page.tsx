@@ -224,7 +224,8 @@ export default function RulesPage() {
           <Section title="主线与结局" eyebrow="ENDING">
             <Rows rows={ENDING_ROWS} />
             <p className="text-[11px] text-[#8e9ba5]">
-              结局档位看「活下来几个人」：三个人一起走 = 好结局；少了人 = 遗憾结局；一个都没剩 = 坏结局。
+              结局档位先看<b className="text-sand">有没有真的离开岛</b>：三人一起走 = 好结局；有人没能一起走 = 遗憾结局；
+              其余（没走成、散了、团灭、饿死、渴死）一律坏结局。
               隐藏结局只有紫色那一档，触发条件不写在这里 —— 但它确实存在。
             </p>
           </Section>

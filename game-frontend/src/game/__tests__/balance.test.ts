@@ -239,11 +239,23 @@ describe('平衡性回归（前端引擎）', () => {
     }
   });
 
-  it('结局档位与活下来的人数一致', () => {
+  it('结局档位按新规则：只有真的离开岛才分好 / 遗憾，其余都是坏结局', () => {
+    const escaped = new Set(['rescue', 'raft_escape']);
     for (const result of ALL) {
-      if (result.tier === 'good') expect(result.alive).toBe(3);
-      if (result.tier === 'bad') expect(result.alive).toBe(0);
-      if (result.tier === 'regret') expect(result.alive).toBeLessThanOrEqual(3);
+      if (result.tier === 'good') {
+        expect(result.alive).toBe(3);
+        expect(escaped.has(result.ending ?? '')).toBe(true);
+      }
+      if (result.tier === 'regret') {
+        expect(result.alive).toBeGreaterThan(0);
+        expect(result.alive).toBeLessThan(3);
+        expect(escaped.has(result.ending ?? '')).toBe(true);
+      }
+      if (result.tier === 'bad') expect(escaped.has(result.ending ?? '')).toBe(false);
+      if (result.tier === 'secret') {
+        expect(result.alive).toBe(3);
+        expect(result.ending).toBe('island_forever');
+      }
     }
   });
 

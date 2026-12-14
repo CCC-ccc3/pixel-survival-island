@@ -1,10 +1,11 @@
 /**
- * 结局表：9 个结局，各带一档 base tier（good / regret / bad）。
+ * 结局表：10 个结局，各带一个基准档位（好 / 坏 / 隐藏）。
  *
- * 最终档位由「活下来几个人」决定（endingTier）：
- *   好结局   三人一起逃出去
- *   遗憾结局 有人没撑住，剩下的人逃出去了
- *   坏结局   一个都没剩
+ * 最终档位由「有没有真的离开岛」与「活下来几个人」共同决定（endingTier）：
+ *   好结局   真的走了（求救成功 / 木筏出海）且三人一起
+ *   遗憾结局 真的走了，但有人没能一起走（0 < 存活 < 3）
+ *   坏结局   没能离开岛：功亏一篑、筏子散了、各自散去、饿死、渴死、团灭
+ *   隐藏结局 三个人都留下，且一个都没少
  */
 
 import { charName } from './roster';
@@ -54,12 +55,18 @@ export function endingText(endingId: EndingId, state: GameState): string {
     .replace(/\{day\}/g, String(state.day));
 }
 
-/** 好 / 遗憾 / 坏 / 隐藏：由「活下来几个人」和结局本身的基准档共同决定 */
+/** 只有这两个结局代表「真的离开岛了」 */
+export const ESCAPED_ENDINGS: ReadonlySet<string> = new Set(['rescue', 'raft_escape']);
+
+/**
+ * 好 / 遗憾 / 坏 / 隐藏：
+ * - 隐藏：三个人都留下、一个都没少；
+ * - 真的离开岛（求救成功 / 木筏成功）：三人俱在 = 好结局，有人没能一起走 = 遗憾结局；
+ * - 其余一律坏结局 —— 没走成就是没走成，不论还剩几个人、主线差多少。
+ */
 export function endingTier(endingId: EndingId, state: GameState): EndingTier {
-  const base = ENDINGS[endingId]?.tier ?? 'regret';
   const alive = state.crew.filter((m) => m.alive).length;
-  if (base === 'secret') return alive >= 3 ? 'secret' : 'regret';
-  if (base === 'good') return alive >= 3 ? 'good' : alive > 0 ? 'regret' : 'bad';
-  if (base === 'bad') return 'bad';
-  return 'regret';
+  if (endingId === 'island_forever') return alive >= 3 ? 'secret' : 'bad';
+  if (ESCAPED_ENDINGS.has(endingId)) return alive >= 3 ? 'good' : alive > 0 ? 'regret' : 'bad';
+  return 'bad';
 }

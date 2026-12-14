@@ -20,6 +20,7 @@ import SaveButton from '@/components/SaveButton';
 import PixelBackdrop, { type Weather } from '@/components/PixelBackdrop';
 import StoryDialog from '@/components/StoryDialog';
 import OpeningSequence from '@/components/OpeningSequence';
+import Tutorial, { type TutorialStep } from '@/components/Tutorial';
 import { CHARACTER_BY_ID, crewOf } from '@/game/data/characters';
 import { charName, minusKey, plusKey, skillScore, type MemberId } from '@/game/data/roster';
 import { RATION_OPTIONS, WATCH_OPTIONS, dayIntro, dayMeta, lockReason } from '@/game/data/days';
@@ -92,6 +93,36 @@ type RationMode = 'fair' | 'captain' | 'weak';
 /** 开场按「这一局的种子」记，换一局就重播；刷新同一局不重播 */
 const OPENING_SEED_KEY = 'psi.opening.seed';
 const WATCH_TIP_KEY = 'psi.tip.watch.v1';
+/** 新手教程：看过（或跳过）一次后就不再自动弹；"从顶栏「教程」重看" 不读写这个标记 */
+const TUTORIAL_KEY = 'psi.tutorial.v1';
+
+/** 新手教程的 5 步：前 4 步指界面、最后一步讲完整流程 */
+const TUTORIAL_STEPS: TutorialStep[] = [
+  {
+    target: '[data-tut-team]',
+    title: '左边是整支队伍',
+    body: '三人的 SAN、生命、服从度与伤病都在这里，下面几行是食物、淡水、体力和主线进度。SAN 跌破 32 会精神错乱，跌破 14 会痴呆——别让人掉到那条线以下。',
+  },
+  {
+    target: '[data-tut-actions]',
+    title: '每天从这几张卡里选 1 张',
+    body: '卡面写着需要什么本事、花多少体力；变灰的是材料不够。选完后还要自己挑人去，派对口的人成功率才高。',
+  },
+  {
+    target: '[data-tut-log]',
+    title: '发生过的事都记在日志里',
+    body: '谁受了伤、物资怎么变、夜里出了什么事，每次结算都会留一条，点开能看全文。',
+  },
+  {
+    target: '[data-tut-rules]',
+    title: '忘了规则就点「玩法」',
+    body: '成功率公式、SAN 三档、值夜与口粮、结局判定都写在玩法页里，数值和实际结算一致。',
+  },
+  {
+    title: '一局怎么走',
+    body: '选行动 → 派人 → 看结算 → 夜里安排值夜和口粮 → 天亮进入下一天。撑到第十夜之后结算结局：只有真的离开岛，才算好结局或遗憾结局。现在选一张卡开始吧。',
+  },
+];
 
 export default function GamePage() {
   const router = useRouter();
@@ -105,6 +136,7 @@ export default function GamePage() {
   const [opening, setOpening] = useState(false);
   // 首局的一次性提示：只教一句「夜里有事就值夜」
   const [watchTip, setWatchTip] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
   const openingSeedRef = useRef<number | null>(null);
 
   // 派遣
@@ -151,6 +183,11 @@ export default function GamePage() {
       setOpening(true);
     }
     setWatchTip(window.localStorage.getItem(WATCH_TIP_KEY) !== '1');
+    // 第一局、第一天、没有待读剧情时自动出教程；看过（或被跳过）就不再弹
+    const tutorialDone = window.localStorage.getItem(TUTORIAL_KEY) === '1';
+    if (!tutorialDone && snapshot.state.day === 1 && snapshot.state.phase === 'day' && !snapshot.scene) {
+      setTutorialOpen(true);
+    }
     setReady(true);
   }, [router]);
 
@@ -319,9 +356,19 @@ export default function GamePage() {
             </button>
             <button
               type="button"
+              onClick={() => setTutorialOpen(true)}
+              className="shrink-0 text-[10px] tracking-[0.18em] text-[#66747e] transition-colors hover:text-sand"
+              title="重看新手教程"
+              data-tut-replay
+            >
+              教程
+            </button>
+            <button
+              type="button"
               onClick={() => router.push('/rules')}
               className="shrink-0 text-[10px] tracking-[0.18em] text-[#66747e] transition-colors hover:text-sand"
               title="玩法与数值说明"
+              data-tut-rules
             >
               玩法
             </button>
@@ -342,7 +389,7 @@ export default function GamePage() {
 
         <div className="grid gap-3 lg:grid-cols-[300px_1fr]">
           {/* 左：人物栏 + 状态（窄屏时排到行动区后面，先把今天能做的事摆出来） */}
-          <aside className="order-2 space-y-3 lg:order-1">
+          <aside className="order-2 space-y-3 lg:order-1" data-tut-team>
             <section className="pixel-panel px-3.5 py-3">
               <div className="mb-2 flex items-baseline justify-between">
                 <h2 className="eyebrow">队伍</h2>
@@ -603,7 +650,7 @@ export default function GamePage() {
                 </article>
 
                 {atRouteChoice ? (
-                  <section className="space-y-2">
+                  <section className="space-y-2" data-tut-actions>
                     <p className="px-1 text-[10px] tracking-[0.2em] text-[#5f6d77]">必须二选一，选定后不可回退</p>
                     {routeChoices(state).map((choice, index) => (
                       <button
@@ -627,7 +674,7 @@ export default function GamePage() {
                     ))}
                   </section>
                 ) : (
-                  <section className="space-y-1.5" data-daily-actions>
+                  <section className="space-y-1.5" data-daily-actions data-tut-actions>
                     <p className="flex flex-wrap items-baseline gap-2 px-1 text-[10px] tracking-[0.2em] text-[#5f6d77]">
                       白天行动 · 每天随机 {actions.length} 选 1
                       <span className="text-[#43505a]">选完再派人</span>
@@ -668,6 +715,17 @@ export default function GamePage() {
       )}
 
       {opening && <OpeningSequence onDone={closeOpening} />}
+
+      {tutorialOpen && !opening && (
+        <Tutorial
+          steps={TUTORIAL_STEPS}
+          finalLabel="知道了，开始"
+          onDone={() => {
+            window.localStorage.setItem(TUTORIAL_KEY, '1');
+            setTutorialOpen(false);
+          }}
+        />
+      )}
     </>
   );
 }

@@ -321,12 +321,12 @@ describe('v4 隐藏结局：三个人一辈子留在岛上', () => {
     expect(view.title).toBe('留下来的人');
   });
 
-  it('少了一个人就拿不到隐藏结局（降级为遗憾结局）', () => {
+  it('少了一个人就拿不到隐藏结局（没走成，按坏结局算）', () => {
     const state = fresh(1);
     state.stayForever = true;
     state.crew[2].alive = false;
     expect(decideEnding(state)).not.toBe('island_forever');
-    expect(endingTier('island_forever', state)).toBe('regret');
+    expect(endingTier('island_forever', state)).toBe('bad');
   });
 
   it('隐藏结局正文不残留花括号占位符，且插值出队长与幸存者', () => {

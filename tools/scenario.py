@@ -1975,7 +1975,7 @@ ENDINGS = {
         "title": "功亏一篑",
         "subtitle": "装置没能在风暴里撑住",
         "illust": "signal",
-        "tier": "regret",
+        "tier": "bad",
         "body": (
             "架子撑到了最后一天，镜面没有。风把整个装置从高地上掀下去的时候，"
             "没有人上去拦——拦也拦不住。\n\n"
@@ -1988,7 +1988,7 @@ ENDINGS = {
         "title": "筏子散了",
         "subtitle": "离岸三百米，木头开始分开",
         "illust": "raft",
-        "tier": "regret",
+        "tier": "bad",
         "body": (
             "筏子出了浅水区就开始进水。先是藤松了，然后是横木，最后整只筏子像被拆开一样散在水里。\n\n"
             "{survivors} 抓着同一根木头漂了半夜，天亮时被浪推回了岛的另一侧。\n\n"
@@ -2000,7 +2000,7 @@ ENDINGS = {
         "title": "各自散去",
         "subtitle": "没有吵架，只是某天早上少了一个人",
         "illust": "rift",
-        "tier": "regret",
+        "tier": "bad",
         "body": (
             "{dead} 在一个没有风的早上走了。带走了半壶水、一卷绷带，"
             "还有一句没说完的话。\n\n"

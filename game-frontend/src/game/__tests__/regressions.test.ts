@@ -9,6 +9,8 @@ import { describe, expect, it } from 'vitest';
 import { performAction, resolveNight } from '../engine';
 import { changeSan, createInitialState, getMember, mentalOf, type Difficulty } from '../state';
 import { deriveIncidents } from '../incidents';
+import { endingTier } from '../data/endings';
+import type { EndingId } from '../state';
 import type { MemberId } from '../data/roster';
 
 const fresh = (ids: MemberId[], difficulty: Difficulty = 'normal') =>
@@ -143,5 +145,42 @@ describe('天数口径：日志里不出现第 11 天', () => {
     expect(after.log.every((entry) => entry.day <= 10)).toBe(true);
     expect(after.log[after.log.length - 1].kind).toBe('ending');
     expect(after.log[after.log.length - 1].day).toBe(10);
+  });
+});
+
+describe('结局分档：只有真的离开岛才分好 / 遗憾', () => {
+  const withAlive = (aliveCount: number) => {
+    const state = createInitialState(7, ['naifen', 'nacha', 'naigou'], 'naifen', 'normal');
+    state.crew.forEach((member, index) => {
+      member.alive = index < aliveCount;
+      member.fled = false;
+    });
+    return state;
+  };
+  const tier = (endingId: EndingId, alive: number) => endingTier(endingId, withAlive(alive));
+
+  it('求救 / 木筏成功：三人 = 好结局，少人 = 遗憾，一人也能算遗憾', () => {
+    expect(tier('rescue', 3)).toBe('good');
+    expect(tier('rescue', 2)).toBe('regret');
+    expect(tier('rescue', 1)).toBe('regret');
+    expect(tier('raft_escape', 3)).toBe('good');
+    expect(tier('raft_escape', 2)).toBe('regret');
+  });
+
+  it('没走成的结局一律坏结局 —— 哪怕三个人都还在', () => {
+    for (const id of ['signal_lost', 'raft_lost', 'split'] as EndingId[]) {
+      expect(tier(id, 3)).toBe('bad');
+      expect(tier(id, 2)).toBe('bad');
+      expect(tier(id, 1)).toBe('bad');
+    }
+    for (const id of ['dehydration', 'starvation', 'injury_death', 'all_dead'] as EndingId[]) {
+      expect(tier(id, 0)).toBe('bad');
+    }
+  });
+
+  it('隐藏结局只在三人全留下时成立，少一个就只是没走成', () => {
+    expect(tier('island_forever', 3)).toBe('secret');
+    expect(tier('island_forever', 2)).toBe('bad');
+    expect(tier('island_forever', 1)).toBe('bad');
   });
 });

@@ -47,14 +47,15 @@ const TIER_COLOR: Record<EndingTier, string> = {
   secret: '#c58bf2',
 };
 
-/** 档位说明要按「活下来几个人」分支，否则 3/3 全员活着却写「有人留在了岛上」会自相矛盾 */
+/**
+ * 档位说明按新规则来：只有「真的离开岛」才分好与遗憾。
+ * 遗憾一定是「走了但少了人」，坏结局一定是「没走成」——不再出现「三个人都在却算遗憾」这种含糊说法。
+ */
 function tierText(tier: EndingTier, alive: number): string {
   if (tier === 'secret') return '没有船，也没有告别。三个人把这座岛过成了一辈子 —— 隐藏结局已收录。';
   if (tier === 'good') return '三个人一起上了船。目标完成了。';
-  if (tier === 'bad') return '一个都没剩。风暴过后，这座岛什么都没留下。';
-  if (alive >= 3) return '三个人都还在，但谁也没走成 —— 岛把所有人都留下了。';
-  if (alive > 0) return '有人留在了岛上。剩下的人逃出去了 —— 这算赢，但没人会这么说。';
-  return '没有人回来。';
+  if (tier === 'regret') return `船走了，但岛上还留着 ${Math.max(0, 3 - alive)} 个人 —— 这算赢，但没人会这么说。`;
+  return '没能离开这座岛。风暴过后，它还在那里。';
 }
 
 export default function EndingPage() {

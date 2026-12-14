@@ -234,6 +234,17 @@ v4 起 `SCENARIO` 额外导出 `contentVersion: 4`、`endingOrder`、`difficulti
 2. **只认新增 / 恶化**——一直带着的旧伤不重播；痴呆退回错乱是恢复，不播；精神状态好转不播；
 3. **播放可打断**——按空格 / 点「跳过」立即结束；`prefers-reduced-motion` 下直接略过；播放期间推进键只关插画，不误翻页。
 
+### 4.5 新手教程（v4.7）
+
+`src/components/Tutorial.tsx`：固定定位的聚光引导层（`z-index: 80`），不改变游戏状态，只解释界面。
+
+- **触发**：游戏页挂载时，若 `localStorage.psi.tutorial.v1 !== '1'`、`day === 1`、`phase === 'day'` 且没有待读剧情，就在开场漫画关闭后打开；看过 / 跳过 / 点完最后一步都会写入 `'1'`。
+- **重看**：顶栏「教程」按钮（`data-tut-replay`）随时打开，不依赖上面的标记。
+- **步骤**（`TUTORIAL_STEPS`）：① `[data-tut-team]` 队伍与状态 ② `[data-tut-actions]` 今日行动卡 ③ `[data-tut-log]` 事件日志 ④ `[data-tut-rules]` 玩法入口 ⑤ 无目标，居中卡片讲完整流程。
+- **定位**：每步 `querySelector(target).getBoundingClientRect()` 取高亮框（外扩 6px），其余区域由高亮框的 `box-shadow: 0 0 0 9999px` 压暗；卡片放在高亮框下方，放不下就翻到上方；`resize` / `scroll` 时重算。
+- **交互**：上一步 / 下一步 / 跳过；键盘 `ArrowRight`/`Enter` 下一步、`ArrowLeft` 上一步、`Escape` 跳过；`prefers-reduced-motion` 时去掉过渡与脉冲。
+- **不阻塞既有流程**：教程是覆盖层，关闭后页面状态原样保留；端到端脚本会在断言里验证「首次弹出 → 可翻页 → 可跳过 → 刷新不再弹 → 顶栏可重看」。
+
 ## 5. 核心机制细则
 
 ### 5.1 技能与派遣
@@ -324,14 +335,16 @@ SAN 不只是影响服从度的数字，跌破阈值会改变这个人能不能�
 
 | 档位 | 条件（`endingTier`） |
 | --- | --- |
-| 好结局 `good` | 基准档为 good 且 3 人全部存活 |
-| 遗憾结局 `regret` | 基准档 good 但只剩 1–2 人；或基准档本身就是 regret（计划失败但人还活着）；或隐藏结局但没保住 3 人 |
-| 坏结局 `bad` | 基准档 bad；或基准档 good 但一个都没剩 |
-| 隐藏结局 `secret` | 基准档为 `secret` 且 3 人全部存活（仅 `island_forever`）；结局页用紫色 `#c58bf2` 与专属文案，BGM 走 `ending_good` |
+| 好结局 `good` | **真的离开岛**（`rescue` / `raft_escape`）且 3 人全部存活 |
+| 遗憾结局 `regret` | **真的离开岛**，但只剩 1–2 人（0 < 存活 < 3） |
+| 坏结局 `bad` | 没走成的一律算：`signal_lost`、`raft_lost`、`split`、`dehydration`、`starvation`、`injury_death`、`all_dead`；隐藏结局少一人也退回这里 |
+| 隐藏结局 `secret` | 仅 `island_forever` 且 3 人全部存活；结局页用紫色 `#c58bf2` 与专属文案，BGM 走 `ending_good` |
+
+> 规则在 v4.7 收紧：以前「计划失败但人还活着」算遗憾结局，现在**只要没离开岛就是坏结局**——不论还剩几个人、主线差多少。遗憾只留给「走了，但有人没能一起走」。
 
 好结局降级为遗憾时，副标题改为「只回来了 N 个人」。结局文案中的 `{survivors} / {dead} / {captain} / {count} / {day}` 占位符在渲染时替换成这一局的实际人名。
 
-十个结局：`rescue`、`raft_escape`（good）；`signal_lost`、`raft_lost`、`split`（regret）；`dehydration`、`starvation`、`injury_death`、`all_dead`（bad）；`island_forever`（secret，隐藏）。`ENDING_ORDER` 把隐藏结局排在最后。
+十个结局的基准档：`rescue`、`raft_escape`（good）；`dehydration`、`starvation`、`injury_death`、`all_dead`、`signal_lost`、`raft_lost`、`split`（bad）；`island_forever`（secret，隐藏）。`ENDING_ORDER` 把隐藏结局排在最后。
 
 ## 7. 天数与内容规模（v4）
 

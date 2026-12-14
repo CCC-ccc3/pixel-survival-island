@@ -94,6 +94,15 @@ await page.waitForURL(/\/game\/?$/, { timeout: 15000 });
 // 开场分镜：等四格全部出齐再截图，然后跳过
 await passOpening('00b-opening');
 
+// 新手教程：留一张截图，然后跳过
+await page.waitForSelector('[data-tutorial]', { timeout: 3000 }).catch(() => {});
+if (await page.locator('[data-tutorial]').count()) {
+  await page.waitForTimeout(400);
+  await shot('00c-tutorial');
+  await page.locator('[data-tutorial-skip]').click();
+  await page.waitForTimeout(300);
+}
+
 await page.waitForTimeout(1200);
 await shot('01-day-backdrop');
 
