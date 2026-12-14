@@ -33,12 +33,12 @@ class SaveServiceTest {
     @Test
     void 首次保存应插入新记录且绑定当前用户与槽位() {
         when(repository.findByUserIdAndSlot(7L, 2)).thenReturn(Optional.empty());
-        when(repository.save(any(SaveGame.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(repository.saveAndFlush(any(SaveGame.class))).thenAnswer(inv -> inv.getArgument(0));
 
         SaveResponse response = saveService.save(7L, 2, new SaveRequest(1, "day", null, "{\"day\":1}"));
 
         ArgumentCaptor<SaveGame> captor = ArgumentCaptor.forClass(SaveGame.class);
-        verify(repository).save(captor.capture());
+        verify(repository).saveAndFlush(captor.capture());
         assertThat(captor.getValue().getUserId()).isEqualTo(7L);
         assertThat(captor.getValue().getSlot()).isEqualTo(2);
         assertThat(captor.getValue().getDay()).isEqualTo(1);
@@ -57,7 +57,7 @@ class SaveServiceTest {
         existing.setStateJson("{\"day\":2}");
 
         when(repository.findByUserIdAndSlot(7L, 1)).thenReturn(Optional.of(existing));
-        when(repository.save(any(SaveGame.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(repository.saveAndFlush(any(SaveGame.class))).thenAnswer(inv -> inv.getArgument(0));
 
         SaveResponse response = saveService.save(7L, 1, new SaveRequest(3, "day", "signal", "{\"day\":3}"));
 
@@ -76,7 +76,7 @@ class SaveServiceTest {
     @Test
     void 空字符串路线应存为null() {
         when(repository.findByUserIdAndSlot(7L, 1)).thenReturn(Optional.empty());
-        when(repository.save(any(SaveGame.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(repository.saveAndFlush(any(SaveGame.class))).thenAnswer(inv -> inv.getArgument(0));
 
         SaveResponse response = saveService.save(7L, 1, new SaveRequest(1, "day", " ", "{}"));
 

@@ -1091,9 +1091,12 @@ export function describeEnding(state: GameState): {
 /* -------------------------------- 小工具 -------------------------------- */
 
 function pushLog(state: GameState, phase: 'day' | 'night', kind: LogEntry['kind'], scene: Scene): void {
+  // 第 10 夜结算时 day 会先进位到 11 再判定终局，日志里不能出现「D11·夜」——
+  // 显示层统一压回 10 天口径，和结局页 / 主菜单一致。
+  const day = Math.min(state.day, TOTAL_DAYS);
   appendLog(state, {
-    id: `${state.day}-${phase}-${state.log.length + 1}`,
-    day: state.day,
+    id: `${day}-${phase}-${state.log.length + 1}`,
+    day,
     phase,
     kind,
     title: scene.title,

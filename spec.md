@@ -203,6 +203,20 @@ v4 起 `SCENARIO` 额外导出 `contentVersion: 4`、`endingOrder`、`difficulti
 - `assigned`：这次派了谁；
 - `crewStatus`：结算后三人的 SAN/生命/伤病快照，弹窗右侧直接展示。
 
+### 4.3.1 天数口径（v4.6）
+
+第 10 夜结算时 `state.day` 会先自增到 11 再判定结局，因此**内部**存在 day=11 这一拍。显示层必须统一压回 10 天：
+
+| 位置 | 处理 |
+| --- | --- |
+| `pushLog()` | `day = Math.min(state.day, 10)`，事件日志不出现「D11·夜」 |
+| `endingScene()` / `describeEnding()` | scene.day 同样 clamp |
+| 主菜单槽位摘要、收录页时间线 | `Math.min(day, TOTAL_DAYS)` |
+| 存档校验（前端 `isUsableState` / 后端 `SaveRequest`） | 允许 1–11，否则第 10 夜那一拍存不进去 |
+
+同一原则也适用于「谁在带队」：游玩页、状态栏、结局页、`Scene.crewStatus` 一律用 `captainOf(state)`，
+原队长阵亡后显示「代队长」，不要在任何一处回退到 `state.captain`。
+
 ### 4.4 状态插画（v4.6）
 
 `src/game/incidents.ts` 的 `deriveIncidents(before, after, mentalOf)` 在每次结算后对比前后两份 `crew` 快照，推导出本幕要播的状态事件，随 `Scene.incidents` 交给 `IncidentReel` 播放。

@@ -233,6 +233,8 @@ java -jar target/pixel-survival-backend-1.0.0.jar --spring.profiles.active=h2
 | 【嗅探】没实现 | 角色页写「野兽靠近有一半概率提前发现」，引擎里完全没有 | 野兽夜袭时 50% 自行发现（不打值夜也算） |
 | 【手快】条件没判 | 写「SAN 低于 40 才翻倍」，实现无条件翻倍 | 补上 SAN < 40 判定 |
 | 濒死者会「走失」 | 生命已归零的人还能半夜自己走掉，既不算阵亡也不算在队，结局会错判成「散了」 | `reap` 之前不再让 hp ≤ 0 的人走失/偷窃 |
+| 结局日志出现 D11 | 第 10 夜结算后 `day` 进位到 11，事件日志直接显示「D11·夜」 | `pushLog` 按 10 天口径 clamp，与结局页 / 菜单一致 |
+| 复盘页队长没换人 | 游玩中已叫「代队长」，结局页仍按最初选的队长显示 ★ 与名字 | 结局页改用 `captainOf()`，队长阵亡时标签变「代队长」 |
 | 数据库迁移 | 单槽老库升级后 `slot_no` 加不上、三槽全 500 | 实体加 `default 1`，`saveAndFlush` 让唯一键冲突返回 409 而不是 500；旧库迁移步骤写进 `db/schema-mysql.sql` |
 
 ### 存档槽与结局时间线（v4.5）
@@ -435,8 +437,8 @@ node scripts/prepare-characters.mjs 原图.jpg naiwa    # 抠背景 + 裁空白 
 
 ```bash
 cd game-frontend
-npm test                      # 单测 103 条（引擎 26 + v4 专项 23 + 平衡性 6 + 完整性 1 + 能力 11 +
-                              #   精神状态 5 + 状态插画 6 + 队长继任 6 + 本轮回归 7 + 长跑模拟 1 + 存档校验 11）
+npm test                      # 单测 104 条（引擎 26 + v4 专项 23 + 平衡性 6 + 完整性 1 + 能力 11 +
+                              #   精神状态 5 + 状态插画 6 + 队长继任 6 + 本轮回归 8 + 长跑模拟 1 + 存档校验 11）
 npx tsc --noEmit              # 类型检查
 npm run build                 # 生产构建（12 个路由，含 /rules /achievements /collection /characters）
 

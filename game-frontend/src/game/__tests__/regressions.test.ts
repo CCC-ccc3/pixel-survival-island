@@ -127,3 +127,21 @@ describe('精神好转不重播「精神错乱」插图', () => {
     expect(events.map((item) => item.kind)).toContain('confused');
   });
 });
+
+describe('天数口径：日志里不出现第 11 天', () => {
+  it('第 10 夜结算后，终局日志仍是第 10 天', () => {
+    const state = fresh(['naifen', 'nacha', 'naigou']);
+    state.day = 10;
+    state.phase = 'night';
+    state.food = 20;
+    state.water = 20;
+    const { state: after } = resolveNight(state, 'none', 'fair');
+    expect(after.phase).toBe('ending');
+    // 内部 day 会进位到 11 用于判定，但显示层（日志 / 结局页 / 菜单）统一压回 10
+    expect(after.day).toBe(11);
+    expect(after.log.length).toBeGreaterThan(0);
+    expect(after.log.every((entry) => entry.day <= 10)).toBe(true);
+    expect(after.log[after.log.length - 1].kind).toBe('ending');
+    expect(after.log[after.log.length - 1].day).toBe(10);
+  });
+});

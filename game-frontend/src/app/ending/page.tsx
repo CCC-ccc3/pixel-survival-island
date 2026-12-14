@@ -26,7 +26,7 @@ import { hasSession } from '@/lib/auth';
 import { unlockEnding } from '@/lib/endingCollection';
 import { postRunHistory } from '@/lib/api';
 import { getCurrentSlot } from '@/lib/runStore';
-import { DIFFICULTY_BY_ID, TOTAL_DAYS, type EndingId, type EndingTier, type GameState } from '@/game/state';
+import { DIFFICULTY_BY_ID, captainOf, originalCaptainAlive, TOTAL_DAYS, type EndingId, type EndingTier, type GameState } from '@/game/state';
 import { endingComic } from '@/game/data/comics';
 
 interface EndingView {
@@ -126,6 +126,10 @@ export default function EndingPage() {
   }
 
   const accent = TIER_COLOR[ending.tier];
+  // 队长阵亡后由活人里 SAN 最高者接手：结局页也要跟着换人，
+  // 否则游玩中叫「代队长」，到了复盘还把一个阵亡的人标成「队长」。
+  const acting = captainOf(state);
+  const captainGone = !originalCaptainAlive(state);
 
   return (
     <>
@@ -186,7 +190,7 @@ export default function EndingPage() {
                 { label: '天数', value: `${Math.min(state.day, TOTAL_DAYS)} / ${TOTAL_DAYS} 天` },
                 { label: '活下来', value: `${ending.alive} / 3 人` },
                 { label: '路线', value: state.route ? ROUTE_LABEL[state.route] : '未选定' },
-                { label: '队长', value: CHARACTER_BY_ID[state.captain]?.name ?? '—' },
+                { label: captainGone ? '代队长' : '队长', value: CHARACTER_BY_ID[acting.id]?.name ?? '—' },
                 { label: '难度', value: DIFFICULTY_BY_ID[state.difficulty ?? 'normal'].label },
               ].map((item) => (
                 <div key={item.label} className="pixel-panel-soft px-2 py-2 text-center">
@@ -241,7 +245,7 @@ export default function EndingPage() {
                     <div className="min-w-0 leading-tight">
                       <p className="flex items-center gap-1 truncate text-[11px] font-bold text-sand">
                         {character.name}
-                        {member.id === state.captain && <span className="text-[9px] text-amber">★</span>}
+                        {member.id === acting.id && <span className="text-[9px] text-amber">★</span>}
                       </p>
                       <p className={`text-[9px] ${member.alive ? 'text-good' : 'text-danger'}`}>
                         {member.alive ? '活着' : member.fled ? '自己走了' : '死了'}
