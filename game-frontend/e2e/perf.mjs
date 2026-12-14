@@ -238,6 +238,12 @@ async function runScenario(browser, scenario) {
     await page.getByRole('button', { name: /就这样出发/ }).click();
     await page.waitForURL(/\/game\/?$/, { timeout: 20000 });
     await page.waitForTimeout(600);
+    // 情境提示会盖住面板，测帧率时先标记为已看过
+    await page.evaluate(() => {
+      for (const key of ['psi.tip.dispatch.v1', 'psi.tip.night.v1', 'psi.tip.result.v1']) {
+        window.localStorage.setItem(key, '1');
+      }
+    });
     // 新手教程会自动弹出，先跳过再采样，免得遮罩挡住滚动与点击
     await page.waitForSelector('[data-tutorial]', { timeout: 1500 }).catch(() => {});
     if (await page.locator('[data-tutorial]').count()) {

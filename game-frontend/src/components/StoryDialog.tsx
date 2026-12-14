@@ -105,9 +105,22 @@ interface StoryDialogProps {
   busy?: boolean;
   /** 弹窗压住整屏时的额外提示（例如"终局判定"） */
   footnote?: string;
+  /**
+   * 有覆盖层（新手情境提示）盖在上面时置 true：
+   * 屏蔽点击 / 空格 / Esc 的推进，否则两套键盘监听会同时响应，
+   * 玩家按一次回车既翻过教程又跳过整幕剧情。
+   */
+  locked?: boolean;
 }
 
-export default function StoryDialog({ scene, onContinue, continueLabel, busy, footnote }: StoryDialogProps) {
+export default function StoryDialog({
+  scene,
+  onContinue,
+  continueLabel,
+  busy,
+  footnote,
+  locked = false,
+}: StoryDialogProps) {
   const [phase, setPhase] = useState<'in' | 'out'>('in');
   const [pageIndex, setPageIndex] = useState(0);
   const [typed, setTyped] = useState(0);
@@ -164,15 +177,16 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
   }, []);
 
   const close = useCallback(() => {
+    if (locked) return;
     if (closingRef.current) return;
     closingRef.current = true;
     setPhase('out');
     window.setTimeout(() => onContinue(), FADE_OUT_MS);
-  }, [onContinue]);
+  }, [locked, onContinue]);
 
   /** 空格 / 点击：打字中先出全文，否则翻页，最后一页则关闭 */
   const advance = useCallback(() => {
-    if (closingRef.current || busy) return;
+    if (locked || closingRef.current || busy) return;
     // 状态插画播放时，第一下只关插画，不翻页——避免玩家还没看到就跳进下一幕
     if (reelOn) {
       setReelOn(false);
@@ -319,6 +333,7 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
               return (
                 <div
                   className="mb-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-l px-2.5 py-1.5"
+                  data-tut-verdict
                   style={{ borderColor: style.color, backgroundColor: style.bg }}
                 >
                   <span
@@ -437,7 +452,7 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
             )}
 
             {scene.deltas.length > 0 && (
-              <div className="mt-3 border-t border-line-soft pt-2.5">
+              <div className="mt-3 border-t border-line-soft pt-2.5" data-tut-deltas>
                 <p className="mb-1.5 text-[9px] tracking-[0.2em] text-[#5f6d77]">资源变动</p>
                 <DeltaChips deltas={scene.deltas} />
               </div>

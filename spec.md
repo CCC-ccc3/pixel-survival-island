@@ -234,16 +234,28 @@ v4 起 `SCENARIO` 额外导出 `contentVersion: 4`、`endingOrder`、`difficulti
 2. **只认新增 / 恶化**——一直带着的旧伤不重播；痴呆退回错乱是恢复，不播；精神状态好转不播；
 3. **播放可打断**——按空格 / 点「跳过」立即结束；`prefers-reduced-motion` 下直接略过；播放期间推进键只关插画，不误翻页。
 
-### 4.5 新手教程（v4.7）
+### 4.5 新手教程与情境提示（v4.7）
 
-`src/components/Tutorial.tsx`：固定定位的聚光引导层（`z-index: 80`），不改变游戏状态，只解释界面。
+**基础教程** `src/components/Tutorial.tsx`：固定定位的聚光引导层（`z-index: 80`），不改变游戏状态，只解释界面。
 
 - **触发**：游戏页挂载时，若 `localStorage.psi.tutorial.v1 !== '1'`、`day === 1`、`phase === 'day'` 且没有待读剧情，就在开场漫画关闭后打开；看过 / 跳过 / 点完最后一步都会写入 `'1'`。
 - **重看**：顶栏「教程」按钮（`data-tut-replay`）随时打开，不依赖上面的标记。
-- **步骤**（`TUTORIAL_STEPS`）：① `[data-tut-team]` 队伍与状态 ② `[data-tut-actions]` 今日行动卡 ③ `[data-tut-log]` 事件日志 ④ `[data-tut-rules]` 玩法入口 ⑤ 无目标，居中卡片讲完整流程。
+- **8 步**：① `[data-tut-team]` 队伍与状态 ② `[data-tut-actions]` 今日行动卡 ③ 派遣（文字步骤）④ 夜晚（文字步骤）⑤ 结算（文字步骤）⑥ `[data-tut-log]` 事件日志 ⑦ `[data-tut-rules]` 玩法入口 ⑧ 居中卡片讲完整流程。
 - **定位**：每步 `querySelector(target).getBoundingClientRect()` 取高亮框（外扩 6px），其余区域由高亮框的 `box-shadow: 0 0 0 9999px` 压暗；卡片放在高亮框下方，放不下就翻到上方；`resize` / `scroll` 时重算。
 - **交互**：上一步 / 下一步 / 跳过；键盘 `ArrowRight`/`Enter` 下一步、`ArrowLeft` 上一步、`Escape` 跳过；`prefers-reduced-motion` 时去掉过渡与脉冲。
-- **不阻塞既有流程**：教程是覆盖层，关闭后页面状态原样保留；端到端脚本会在断言里验证「首次弹出 → 可翻页 → 可跳过 → 刷新不再弹 → 顶栏可重看」。
+
+**情境提示**：派遣 / 夜晚 / 结算三处界面只在特定状态下存在，无法放进第一天的导览，因此各做一段一次性提示（同一个 `Tutorial` 组件，只传 `contextKey` 与单步/双步 `steps`）。
+
+| 标识 | 触发 | 高亮 | 步数 |
+| --- | --- | --- | --- |
+| `dispatch` | 首次打开派遣面板（`pending` 非空、无剧情弹窗） | `[data-tut-dispatch]` 人物选择区 | 1 |
+| `night` | 首次进入夜晚安排（`phase === 'night'` 且两个面板都关着） | `[data-tut-watch]` 值夜三档、`[data-tut-ration]` 口粮三档 | 2 |
+| `result` | 首次看到结算弹窗（`scene` 非空） | `[data-tut-verdict]` 结论条、`[data-tut-deltas]` 资源变动 | 2 |
+
+- 三个标记分别存在 `localStorage.psi.tip.dispatch.v1` / `psi.tip.night.v1` / `psi.tip.result.v1`，看过即写 `'1'`，只弹一次。
+- **基础教程优先**：`psi.tutorial.v1` 还没写 `'1'` 时，情境提示一律不弹，避免两条引导叠在一起。
+- 文案集中在 `TIP_TEXT`，情境提示配高亮区域、重看版当纯文字步骤，两处共用同一份，不会说岔。
+- **不抢剧情弹窗的操作**：结算提示盖在 `StoryDialog`（`z-index: 50`）之上，此时父级传 `locked`，弹窗的点击 / 空格 / Esc 推进全部短路——否则一次回车既翻过提示又跳过整幕剧情。
 
 ## 5. 核心机制细则
 

@@ -42,6 +42,13 @@ await page.waitForURL(/\/crew\/?$/, { timeout: 15000 });
 await page.getByRole('button', { name: '随机组队' }).click();
 await page.getByRole('button', { name: /就这样出发/ }).click();
 await page.waitForURL(/\/game\/?$/, { timeout: 15000 });
+
+// 本脚本只验收状态插画，情境提示（派遣 / 夜晚 / 结算）会盖住面板，先标记为已看过
+await page.evaluate(() => {
+  for (const key of ['psi.tip.dispatch.v1', 'psi.tip.night.v1', 'psi.tip.result.v1']) {
+    window.localStorage.setItem(key, '1');
+  }
+});
 // 跳过开场（等分镜出齐再跳，避免点不到按钮）
 await page.waitForSelector('[data-opening]', { timeout: 4000 }).catch(() => {});
 await page.waitForFunction(() => {

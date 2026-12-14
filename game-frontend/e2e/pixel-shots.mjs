@@ -91,6 +91,13 @@ await page.locator('[data-difficulty="normal"]').click();
 await page.getByRole('button', { name: /就这样出发/ }).click();
 await page.waitForURL(/\/game\/?$/, { timeout: 15000 });
 
+// 本脚本只验收各页截图，情境提示（派遣 / 夜晚 / 结算）会盖住面板，先标记为已看过
+await page.evaluate(() => {
+  for (const key of ['psi.tip.dispatch.v1', 'psi.tip.night.v1', 'psi.tip.result.v1']) {
+    window.localStorage.setItem(key, '1');
+  }
+});
+
 // 开场分镜：等四格全部出齐再截图，然后跳过
 await passOpening('00b-opening');
 

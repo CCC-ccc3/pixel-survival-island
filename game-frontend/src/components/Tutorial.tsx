@@ -25,6 +25,11 @@ interface Props {
   onDone: () => void;
   /** 最后一步的主按钮文案 */
   finalLabel?: string;
+  /**
+   * 情境提示的标识（dispatch / night / result）。基础教程不传。
+   * 只用于给自动化脚本和样式区分「这是哪一段提示」，组件行为完全一样。
+   */
+  contextKey?: string;
 }
 
 const CARD_W = 332;
@@ -38,7 +43,7 @@ interface Box {
   height: number;
 }
 
-export default function Tutorial({ steps, onDone, finalLabel = '知道了' }: Props) {
+export default function Tutorial({ steps, onDone, finalLabel = '知道了', contextKey }: Props) {
   const [index, setIndex] = useState(0);
   const [box, setBox] = useState<Box | null>(null);
   const [place, setPlace] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
@@ -117,7 +122,14 @@ export default function Tutorial({ steps, onDone, finalLabel = '知道了' }: Pr
     : { top: '50%', left: '50%', width: CARD_W, transform: 'translate(-50%, -50%)' };
 
   return (
-    <div className="tutorial-overlay" data-tutorial="true" role="dialog" aria-modal="true" aria-label="新手教程">
+    <div
+      className="tutorial-overlay"
+      data-tutorial="true"
+      data-tip-key={contextKey}
+      role="dialog"
+      aria-modal="true"
+      aria-label="新手教程"
+    >
       {box ? (
         <div
           className="tutorial-spot"

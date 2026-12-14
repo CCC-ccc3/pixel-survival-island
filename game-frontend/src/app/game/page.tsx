@@ -92,11 +92,68 @@ type RationMode = 'fair' | 'captain' | 'weak';
  */
 /** 开场按「这一局的种子」记，换一局就重播；刷新同一局不重播 */
 const OPENING_SEED_KEY = 'psi.opening.seed';
-const WATCH_TIP_KEY = 'psi.tip.watch.v1';
 /** 新手教程：看过（或跳过）一次后就不再自动弹；"从顶栏「教程」重看" 不读写这个标记 */
 const TUTORIAL_KEY = 'psi.tutorial.v1';
 
-/** 新手教程的 5 步：前 4 步指界面、最后一步讲完整流程 */
+/**
+ * 情境提示（派遣 / 夜晚 / 结算）的"已看过"标记：各记各的。
+ * 这三处界面只有玩家真的走到那一步才存在，没法塞进第一天的教程里，
+ * 所以拆成三段，各自在对应状态第一次出现时弹一次。
+ */
+type TipKey = 'dispatch' | 'night' | 'result';
+const TIP_KEYS: Record<TipKey, string> = {
+  dispatch: 'psi.tip.dispatch.v1',
+  night: 'psi.tip.night.v1',
+  result: 'psi.tip.result.v1',
+};
+
+/**
+ * 三段提示的文案只在这里写一份：
+ * 情境提示拿它配高亮区域，顶栏「教程」重看时拿它当纯文字步骤，两边不会说岔。
+ */
+const TIP_TEXT = {
+  dispatch: {
+    title: '派遣：先挑人，再派出去',
+    body: '卡片下方是能派的人。名字后面的 +N 是这次能出的力（越对口越大），再下面是服从度和可能的代价；点人加进来，凑够卡片要求的人数。「预计成功率」会跟着选中的人实时变，派错人不算失败，只是白跑一趟。',
+  },
+  nightWatch: {
+    title: '夜晚之一：谁守夜',
+    body: '三档：不守 / 随机 / 亲自指派。值夜能提前拦下野兽、偷粮和风暴，代价是守的人第二天体力 -1 再扣 2；奶鸡的「报晓」不困，拦下概率 85%，其他人 60%。',
+  },
+  nightRation: {
+    title: '夜晚之二：口粮怎么分',
+    body: '平均分最稳；伤病优先把多的给伤员；「队长优先」会让其他每人 SAN 再掉 4，队长不在了就别再选它。错乱或痴呆的人别单独派出去，先把 SAN 拉回 32。',
+  },
+  verdict: {
+    title: '结算之一：先看这一条',
+    body: '四档结论：成了 / 有得有失 / 没成 / 致命。右边的小标签是这一次带出来的状态（受伤、中毒、生病…），带 + 是加上了，带 − 是没中。',
+  },
+  deltas: {
+    title: '结算之二：数值变了多少',
+    body: '这一排是食物、淡水、SAN、体力和材料的增减，红色是变差。左边立绘上标「执行」的就是这次派出去的人；每次结算都会在右边日志留一条，随时能回看。',
+  },
+};
+
+/** 情境提示：走到对应状态时临时弹的那一段（带高亮区域） */
+const TIP_STEPS: Record<TipKey, TutorialStep[]> = {
+  dispatch: [{ target: '[data-tut-dispatch]', ...TIP_TEXT.dispatch }],
+  night: [
+    { target: '[data-tut-watch]', ...TIP_TEXT.nightWatch },
+    { target: '[data-tut-ration]', ...TIP_TEXT.nightRation },
+  ],
+  result: [
+    { target: '[data-tut-verdict]', ...TIP_TEXT.verdict },
+    { target: '[data-tut-deltas]', ...TIP_TEXT.deltas },
+  ],
+};
+
+const TIP_BY_KEY: Record<TipKey, string> = {
+  dispatch: '派遣',
+  night: '夜晚',
+  result: '结算',
+};
+
+/** 新手教程：前 7 步指界面 / 讲一段规则，最后一步收束整局流程 */
 const TUTORIAL_STEPS: TutorialStep[] = [
   {
     target: '[data-tut-team]',
@@ -107,6 +164,15 @@ const TUTORIAL_STEPS: TutorialStep[] = [
     target: '[data-tut-actions]',
     title: '每天从这几张卡里选 1 张',
     body: '卡面写着需要什么本事、花多少体力；变灰的是材料不够。选完后还要自己挑人去，派对口的人成功率才高。',
+  },
+  TIP_TEXT.dispatch,
+  {
+    title: '夜晚：守夜与口粮',
+    body: '每晚两件事——谁守夜、口粮怎么分。值夜能拦下野兽与偷粮，守的人第二天更累（奶鸡的报晓例外）；口粮选「队长优先」会让其他每人 SAN 再掉 4。',
+  },
+  {
+    title: '结算：结论条与数值变动',
+    body: '每张卡结算后先给四档结论，再列资源增减，红色是变差。第一局第一次走到这三步时，会各自单独弹一次高亮提示。',
   },
   {
     target: '[data-tut-log]',
@@ -134,9 +200,9 @@ export default function GamePage() {
   const [demo, setDemo] = useState(false);
   const [ready, setReady] = useState(false);
   const [opening, setOpening] = useState(false);
-  // 首局的一次性提示：只教一句「夜里有事就值夜」
-  const [watchTip, setWatchTip] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(false);
+  /** 当前正在弹的情境提示（派遣 / 夜晚 / 结算），null = 没有 */
+  const [tip, setTip] = useState<TipKey | null>(null);
   const openingSeedRef = useRef<number | null>(null);
 
   // 派遣
@@ -182,7 +248,6 @@ export default function GamePage() {
       openingSeedRef.current = snapshot.state.seed;
       setOpening(true);
     }
-    setWatchTip(window.localStorage.getItem(WATCH_TIP_KEY) !== '1');
     // 第一局、第一天、没有待读剧情时自动出教程；看过（或被跳过）就不再弹
     const tutorialDone = window.localStorage.getItem(TUTORIAL_KEY) === '1';
     if (!tutorialDone && snapshot.state.day === 1 && snapshot.state.phase === 'day' && !snapshot.scene) {
@@ -317,6 +382,27 @@ export default function GamePage() {
   }, []);
 
   const actions = useMemo(() => (state ? availableActions(state) : []), [state]);
+  /**
+   * 情境提示：派遣 / 夜晚 / 结算这三种界面只有玩家真的走到那一步才存在，
+   * 所以各在第一次出现时单独弹一次。必须放在下面的提前 return 之前（Hooks 规则）。
+   */
+  useEffect(() => {
+    if (!ready || !state) return;
+    if (opening || tutorialOpen || tip || busy) return;
+    // 基础教程优先：没看过也没跳过，就先把第一天的整页导览走完
+    if (window.localStorage.getItem(TUTORIAL_KEY) !== '1') return;
+    const unseen = (key: TipKey) => window.localStorage.getItem(TIP_KEYS[key]) !== '1';
+    if (scene) {
+      if (unseen('result')) setTip('result');
+      return;
+    }
+    if (pending) {
+      if (unseen('dispatch')) setTip('dispatch');
+      return;
+    }
+    if (state.phase === 'night' && unseen('night')) setTip('night');
+  }, [ready, state, scene, pending, opening, tutorialOpen, tip, busy]);
+
   const meta = state ? dayMeta(state) : null;
   const headerMeta = state ? dayMeta({ ...state, day: Math.min(scene?.day ?? state.day, TOTAL_DAYS) }) ?? meta : null;
   const atRouteChoice = Boolean(state && state.day === 3 && state.route === null && state.phase === 'day');
@@ -462,7 +548,7 @@ export default function GamePage() {
                 </div>
 
                 <p className="mt-3 text-[10px] tracking-[0.2em] text-muted">{captainGone ? '代队长' : '队长'} {captain?.name} 派人 · 点人加进来</p>
-                <div className="mt-1.5 grid gap-2 sm:grid-cols-3">
+                <div className="mt-1.5 grid gap-2 sm:grid-cols-3" data-tut-dispatch>
                   {dispatchOptions(state, pending).map((option) => {
                     const picked = assigned.includes(option.id);
                     const character = CHARACTER_BY_ID[option.id];
@@ -541,26 +627,7 @@ export default function GamePage() {
                   </p>
                 )}
 
-                {watchTip && state.day <= 2 && (
-                  <div className="mt-3 border border-amber/40 bg-[#1a1409]/70 px-3 py-2" data-watch-tip>
-                    <p className="text-[11px] leading-relaxed text-[#d9c79a]">
-                      第一次上岛，记一句就够：<b>夜里有事就值夜</b>。值夜能拦下野兽、偷粮和风暴，
-                      代价是守夜的人第二天掉体力（报晓的奶鸡不困）。
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        window.localStorage.setItem(WATCH_TIP_KEY, '1');
-                        setWatchTip(false);
-                      }}
-                      className="mt-1.5 text-[10px] tracking-[0.18em] text-amber/80 transition-colors hover:text-amber"
-                    >
-                      知道了
-                    </button>
-                  </div>
-                )}
-
-                <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                <div className="mt-3 grid gap-2 sm:grid-cols-3" data-tut-watch>
                   {WATCH_OPTIONS.map((option) => {
                     const picked = watch === option.id;
                     return (
@@ -607,7 +674,7 @@ export default function GamePage() {
                   </div>
                 )}
 
-                <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                <div className="mt-3 grid gap-2 sm:grid-cols-3" data-tut-ration>
                   {RATION_OPTIONS.map((option) => {
                     const picked = ration === option.id;
                     return (
@@ -710,6 +777,7 @@ export default function GamePage() {
           onContinue={handleContinue}
           continueLabel={continueLabel}
           busy={busy}
+          locked={Boolean(tip)}
           footnote={state.phase === 'night' ? '点击 / 空格 进入夜晚安排' : undefined}
         />
       )}
@@ -723,6 +791,18 @@ export default function GamePage() {
           onDone={() => {
             window.localStorage.setItem(TUTORIAL_KEY, '1');
             setTutorialOpen(false);
+          }}
+        />
+      )}
+
+      {tip && !tutorialOpen && !opening && (
+        <Tutorial
+          contextKey={tip}
+          steps={TIP_STEPS[tip]}
+          finalLabel="知道了，继续"
+          onDone={() => {
+            window.localStorage.setItem(TIP_KEYS[tip], '1');
+            setTip(null);
           }}
         />
       )}

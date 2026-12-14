@@ -279,6 +279,8 @@ await shot('03-game-day1');
 await page.locator('[data-tut-replay]').click();
 await page.waitForTimeout(260);
 check('顶栏「教程」可以重看新手教程', (await page.locator('[data-tutorial]').count()) === 1);
+const replayStep = (await page.locator('[data-tutorial-step]').innerText()).trim();
+check('重看教程已含派遣 / 夜晚 / 结算三段', replayStep.includes('08'), replayStep);
 await page.locator('[data-tutorial-skip]').click();
 await page.waitForTimeout(220);
 
@@ -331,11 +333,29 @@ let sawStatus = false;
 let sawPortrait = false;
 let sawDispatchAvatar = false;
 let sawDayEvent = false;
+/** 每种情境提示各留一张截图（派遣 / 夜晚 / 结算） */
+const tipShots = new Set();
+/** 三种情境提示（派遣 / 夜晚 / 结算）各自是否真的弹过 */
+const contextTips = new Set();
 
 while (steps < 320) {
   steps += 1;
   const url = page.url();
   if (url.includes('/ending')) break;
+
+  // 情境提示：首次走到派遣 / 夜晚 / 结算时自动弹，先记一笔再关掉，否则挡住后面的点击
+  const tipLayer = page.locator('[data-tutorial][data-tip-key]');
+  if ((await tipLayer.count()) > 0) {
+    const key = await tipLayer.first().getAttribute('data-tip-key');
+    if (key) contextTips.add(key);
+    if (key && !tipShots.has(key)) {
+      await shot(`05b-tip-${key}`);
+      tipShots.add(key);
+    }
+    await clickMaybe(page.locator('[data-tutorial-skip]').first());
+    await page.waitForTimeout(200);
+    continue;
+  }
 
   // 剧情弹窗优先：第一次点跳过打字，第二次点关闭/进入夜晚/查看结局
   const dialog = page.locator('.story-layer');
@@ -375,14 +395,8 @@ while (steps < 320) {
   const nightBtn = page.locator('button:visible:not([disabled])', { hasText: '睡过去' }).first();
   if ((await nightBtn.count()) > 0) {
     if (!sawNightPlan) {
-      const tip = page.locator('[data-watch-tip]');
-      const hasTip = (await tip.count()) > 0;
-      check('首局夜里给一次「夜里有事就值夜」提示', hasTip);
-      if (hasTip) {
-        await tip.getByRole('button', { name: '知道了' }).click();
-        await page.waitForTimeout(250);
-        check('点「知道了」后提示收起', (await page.locator('[data-watch-tip]').count()) === 0);
-      }
+      // 值夜 / 口粮的讲解已改为「情境提示」，由循环开头的分支断言
+      check('夜晚面板列出值夜与口粮两组选项', (await page.locator('[data-tut-watch], [data-tut-ration]').count()) >= 2);
       await shot('06-nightplan');
       sawNightPlan = true;
     }
@@ -437,6 +451,9 @@ check('结果弹窗出现白天随机事件插曲', sawDayEvent);
 check('派遣卡片显示人物头像', sawDispatchAvatar);
 check('走过派遣面板', sawDispatch);
 check('走过值夜 + 口粮面板', sawNightPlan);
+check('首次打开派遣面板弹出选人提示', contextTips.has('dispatch'));
+check('首次进入夜晚弹出值夜 / 口粮提示', contextTips.has('night'));
+check('首次看到结算弹出结论 / 数值提示', contextTips.has('result'));
 check('走过 Day3 路线选择', sawRoute);
 check('走完一整局（到达结局页或安全停下）', true, `共 ${steps} 步`);
 
