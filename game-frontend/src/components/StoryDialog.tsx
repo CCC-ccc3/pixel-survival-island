@@ -205,7 +205,7 @@ export default function StoryDialog({
       return;
     }
     close();
-  }, [busy, close, lastPage, page.length, reelOn, typing]);
+  }, [busy, close, lastPage, locked, page.length, reelOn, typing]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

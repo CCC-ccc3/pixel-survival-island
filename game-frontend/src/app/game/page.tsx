@@ -148,12 +148,6 @@ const TIP_STEPS: Record<TipKey, TutorialStep[]> = {
   ],
 };
 
-const TIP_BY_KEY: Record<TipKey, string> = {
-  dispatch: '派遣',
-  night: '夜晚',
-  result: '结算',
-};
-
 /** 新手教程：前 7 步指界面 / 讲一段规则，最后一步收束整局流程 */
 const TUTORIAL_STEPS: TutorialStep[] = [
   {
