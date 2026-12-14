@@ -32,3 +32,7 @@ __pycache__/
 
 # 临时裁剪/校对目录（本地调试用）
 tmpcheck/
+
+# 预览面板生成的旁挂文件与临时截图
+*.miora
+game-frontend/e2e/shots/_*.png
