@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * 左侧状态栏：上半是团队物资，下半是每个人的士气 / 服从 / 伤病。
+ * 左侧状态栏：上半是团队物资，下半是每个人的 SAN / 服从 / 伤病。
  *
  * v4.1 起改成「细线 + 条形」的紧凑版：去掉每项外面的小方框、去掉底部一整段解释文字，
  * 一个面板里把数字按行读下来，不再和行动区抢注意力。
@@ -9,7 +9,18 @@
 
 import { CHARACTER_BY_ID } from '@/game/data/characters';
 import { charName } from '@/game/data/roster';
-import { CAPS, obedience, SCORE, STATUS_EFFECTS, TOTAL_DAYS } from '@/game/state';
+import {
+  CAPS,
+  captainOf,
+  MENTAL_LABELS,
+  MENTAL_THRESHOLD,
+  mentalOf,
+  obedience,
+  originalCaptainAlive,
+  SCORE,
+  STATUS_EFFECTS,
+  TOTAL_DAYS,
+} from '@/game/state';
 import type { GameState, StatusKey } from '@/game/state';
 import PixelIcon, { type PixelIconName } from './PixelIcon';
 
@@ -33,13 +44,16 @@ const STATS: StatConfig[] = [
   { key: 'bandage', label: '绷带', icon: 'bandage', max: CAPS.bandage, color: '#b98f8f', warn: (v) => v <= 0 },
 ];
 
-function moraleColor(value: number): string {
-  if (value <= SCORE.obedienceFlee) return '#bb4c43';
-  if (value <= SCORE.obedienceWarn) return '#c9964f';
+function sanColor(value: number): string {
+  if (value < MENTAL_THRESHOLD.dementia) return '#bb4c43';
+  if (value < MENTAL_THRESHOLD.confused) return '#c9964f';
   return '#6d9878';
 }
 
 export default function StatusBar({ state }: StatusBarProps) {
+  // 当前领队（队长阵亡后是继任者）与「是否已换人」，用于个人状态里的标记
+  const acting = captainOf(state);
+  const captainGone = !originalCaptainAlive(state);
   const routeText = state.route === 'signal' ? '求救线' : state.route === 'raft' ? '木筏线' : null;
 
   return (
@@ -123,15 +137,22 @@ export default function StatusBar({ state }: StatusBarProps) {
 
         <ul className="mt-2 space-y-2.5">
           {state.crew.map((member) => {
-            const captain = member.id === state.captain;
+            // 队长阵亡后，标记要落到继任者身上（否则一个阵亡的人还挂着「队长」）
+            const captain = member.id === acting.id;
             const ob = obedience(member);
-            const color = moraleColor(member.morale);
+            const color = sanColor(member.san);
+            const mental = mentalOf(member);
             const statuses = (Object.keys(STATUS_EFFECTS) as StatusKey[]).filter((key) => member.statuses[key]);
             return (
               <li key={member.id} className={member.alive ? '' : 'opacity-45'}>
                 <div className="flex items-baseline gap-1.5">
                   <span className="truncate text-[11px] font-bold text-sand">{charName(member.id)}</span>
-                  {captain && <span className="text-[9px] text-amber">队长</span>}
+                  {captain && <span className="text-[9px] text-amber">{captainGone ? '代队长' : '队长'}</span>}
+                  {member.alive && mental !== 'stable' && (
+                    <span className="text-[9px] font-bold" style={{ color: mental === 'dementia' ? '#bb4c43' : '#c9964f' }}>
+                      {MENTAL_LABELS[mental]}
+                    </span>
+                  )}
                   {!member.alive && (
                     <span className="text-[9px] text-danger">{member.fled ? '离队' : '阵亡'}</span>
                   )}
@@ -141,14 +162,15 @@ export default function StatusBar({ state }: StatusBarProps) {
                 </div>
 
                 <div className="mt-1 flex items-center gap-2">
+                  <span className="shrink-0 text-[9px] tracking-[0.08em] text-[#5f6d77]">SAN</span>
                   <div className="h-[4px] flex-1 bg-white/10">
                     <div
                       className="h-full transition-[width] duration-300"
-                      style={{ width: `${Math.max(0, Math.min(100, member.morale))}%`, backgroundColor: color }}
+                      style={{ width: `${Math.max(0, Math.min(100, member.san))}%`, backgroundColor: color }}
                     />
                   </div>
                   <span className="w-6 shrink-0 text-right text-[9px] tabular-nums" style={{ color }}>
-                    {member.morale}
+                    {member.san}
                   </span>
                 </div>
 
@@ -156,7 +178,7 @@ export default function StatusBar({ state }: StatusBarProps) {
                   <span
                     className="tabular-nums"
                     style={{ color: ob < SCORE.obedienceFlee ? '#bb4c43' : ob < SCORE.obedienceWarn ? '#c9964f' : '#7e8d99' }}
-                    title="服从度：士气 + 疲劳 + 伤病决定。低于 30 会偷东西，低于 15 会走人"
+                    title="服从度：SAN + 疲劳 + 伤病决定，精神错乱再 -18、痴呆再 -35。低于 30 会偷东西，低于 15 会走人"
                   >
                     服从 {ob}
                   </span>

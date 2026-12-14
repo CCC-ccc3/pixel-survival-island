@@ -5,14 +5,19 @@
  * 保证没有 JDK + MySQL 的环境也能完整演示登录与存档。
  */
 
-import type { AuthPayload, EndingUnlockRecord, SavePayload, SaveRecord, User } from './types';
+import type { AuthPayload, EndingUnlockRecord, RunHistoryRecord, SavePayload, SaveRecord, User } from './types';
 import { getToken } from './auth';
 import {
   DemoError,
+  demoDeleteSave,
   demoGetSave,
+  demoHistory,
+  demoListSaves,
+  demoRecordRun,
   demoLogin,
   demoMe,
   demoRegister,
+  demoResetPassword,
   demoSave,
 } from './localBackend';
 
@@ -43,6 +48,12 @@ export function isDemoMode(): boolean {
 
 function setDemoMode(on: boolean): void {
   if (typeof window === 'undefined') return;
+  // 真实账号的 token（非 demo.*）不能切到演示模式：演示后端不认它，
+  // 切过去之后每个请求都会变成 401，进而被上层当成「登录失效」把人踢出去。
+  if (on) {
+    const token = getToken();
+    if (token && !token.startsWith('demo.')) return;
+  }
   const current = isDemoMode();
   if (on && !current) {
     window.localStorage.setItem(DEMO_FLAG, '1');
@@ -141,15 +152,43 @@ export function login(input: { username: string; password: string }): Promise<Au
   );
 }
 
+/**
+ * 忘记密码：用户名 + 注册邮箱核对通过后重设密码。
+ * 返回 204，没有 token —— 重置完让用户自己用新密码登录。
+ */
+export function resetPassword(input: {
+  username: string;
+  email: string;
+  newPassword: string;
+}): Promise<void> {
+  return withFallback(
+    async () => {
+      await request<null>('/auth/reset-password', { method: 'POST', body: JSON.stringify(input) });
+    },
+    () => demoResetPassword(input),
+  );
+}
+
 export function fetchMe(): Promise<User> {
+  const token = getToken();
   if (demoSession()) {
     try {
-      return Promise.resolve(demoMe(getToken()));
+      return Promise.resolve(demoMe(token));
     } catch (error) {
       return Promise.reject(toApiError(error));
     }
   }
-  return withFallback(() => request<User>('/auth/me'), () => demoMe(getToken()));
+  return withFallback(
+    () => request<User>('/auth/me'),
+    () => {
+      // 真实 token 走不了演示后端：这里若调 demoMe 会抛 401，上层据此清会话，
+      // 结果是「后端抖一下 / 页面刚跳转导致请求中断」就把玩家登出了。
+      if (token && !token.startsWith('demo.')) {
+        throw new ApiError(0, '后端暂时不可达，请确认服务已启动后重试');
+      }
+      return demoMe(token);
+    },
+  );
 }
 
 export function logout(): Promise<void> {
@@ -173,19 +212,40 @@ function demoSession(): boolean {
 }
 
 /** 无存档时后端返回 204（空响应），这里统一成 null，不用靠 404 判空 */
-export function fetchSave(): Promise<SaveRecord | null> {
-  if (demoSession()) return Promise.resolve(demoGetSave(getToken()));
+export const SLOT_COUNT = 3;
+
+export function fetchSave(slot = 1): Promise<SaveRecord | null> {
+  if (demoSession()) return Promise.resolve(demoGetSave(getToken(), slot));
   return withFallback(
-    () => request<SaveRecord | null>('/saves/current'),
-    () => demoGetSave(getToken()),
+    () => request<SaveRecord | null>(`/saves/${slot}`),
+    () => demoGetSave(getToken(), slot),
   );
 }
 
-export function saveGame(payload: SavePayload): Promise<SaveRecord> {
-  if (demoSession()) return Promise.resolve(demoSave(getToken(), payload));
+/** 三个槽位的概览：没有存档的槽位不会出现在返回里 */
+export function fetchSaves(): Promise<SaveRecord[]> {
+  if (demoSession()) return Promise.resolve(demoListSaves(getToken()));
   return withFallback(
-    () => request<SaveRecord>('/saves/current', { method: 'POST', body: JSON.stringify(payload) }),
-    () => demoSave(getToken(), payload),
+    () => request<SaveRecord[]>('/saves'),
+    () => demoListSaves(getToken()),
+  );
+}
+
+export function saveGame(payload: SavePayload, slot = 1): Promise<SaveRecord> {
+  if (demoSession()) return Promise.resolve(demoSave(getToken(), payload, slot));
+  return withFallback(
+    () => request<SaveRecord>(`/saves/${slot}`, { method: 'POST', body: JSON.stringify(payload) }),
+    () => demoSave(getToken(), payload, slot),
+  );
+}
+
+export function deleteSave(slot = 1): Promise<void> {
+  if (demoSession()) return Promise.resolve(demoDeleteSave(getToken(), slot));
+  return withFallback(
+    async () => {
+      await request<void>(`/saves/${slot}`, { method: 'DELETE' });
+    },
+    () => demoDeleteSave(getToken(), slot),
   );
 }
 
@@ -204,4 +264,48 @@ export function unlockEndingRemote(endingId: string): Promise<EndingUnlockRecord
     method: 'POST',
     body: JSON.stringify({ endingId }),
   });
+}
+
+/* ------------------------------ 结局时间线 ------------------------------ */
+
+export function fetchRunHistory(): Promise<RunHistoryRecord[]> {
+  if (demoSession()) return Promise.resolve(demoHistory(getToken()));
+  return withFallback(
+    () => request<RunHistoryRecord[]>('/endings/history'),
+    () => demoHistory(getToken()),
+  );
+}
+
+export function postRunHistory(payload: {
+  endingId: string;
+  day: number;
+  alive: number;
+  difficulty: string;
+  route: string | null;
+  slot: number;
+}): Promise<RunHistoryRecord> {
+  if (demoSession()) {
+    return Promise.resolve(
+      demoRecordRun(getToken(), {
+        endingId: payload.endingId,
+        day: payload.day,
+        alive: payload.alive,
+        difficulty: payload.difficulty as RunHistoryRecord['difficulty'],
+        route: (payload.route as RunHistoryRecord['route']) ?? null,
+        slot: payload.slot,
+      }),
+    );
+  }
+  return withFallback(
+    () => request<RunHistoryRecord>('/endings/history', { method: 'POST', body: JSON.stringify(payload) }),
+    () =>
+      demoRecordRun(getToken(), {
+        endingId: payload.endingId,
+        day: payload.day,
+        alive: payload.alive,
+        difficulty: payload.difficulty as RunHistoryRecord['difficulty'],
+        route: (payload.route as RunHistoryRecord['route']) ?? null,
+        slot: payload.slot,
+      }),
+  );
 }

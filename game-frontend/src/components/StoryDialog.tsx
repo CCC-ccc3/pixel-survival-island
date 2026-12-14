@@ -12,11 +12,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Scene } from '@/game/engine';
-import type { Delta, Verdict } from '@/game/state';
+import { MENTAL_LABELS, type Delta, type Verdict } from '@/game/state';
 import { TIER_LABEL } from '@/game/data/endings';
 import { CHARACTER_BY_ID } from '@/game/data/characters';
 import type { MemberId } from '@/game/data/roster';
 import { asset } from '@/lib/asset';
+import IncidentReel from './IncidentReel';
 
 const CHARS_PER_PAGE = 170;
 /** 46 字/秒 ≈ 每 22ms 一个字 */
@@ -111,6 +112,8 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
   const [pageIndex, setPageIndex] = useState(0);
   const [typed, setTyped] = useState(0);
   const closingRef = useRef(false);
+  /** 本幕有没有状态插画要播：scene 一换就从头播 */
+  const [reelOn, setReelOn] = useState(() => Boolean(scene.incidents?.length));
 
   const pages = useMemo(() => paginate(scene.paragraphs, CHARS_PER_PAGE), [scene.paragraphs]);
   const page = pages[Math.min(pageIndex, pages.length - 1)] ?? '';
@@ -132,10 +135,12 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
   useEffect(() => {
     setPageIndex(0);
     setTyped(0);
+    setReelOn(Boolean(scene.incidents?.length));
   }, [scene]);
 
-  // 打字机：达到本页字数后自己停下
+  // 打字机：换页后从 0 重新逐字显示（否则第二页会带着上一页的进度直接露出半页）
   useEffect(() => {
+    setTyped(0);
     let timer = 0;
     timer = window.setInterval(() => {
       setTyped((value) => {
@@ -168,6 +173,11 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
   /** 空格 / 点击：打字中先出全文，否则翻页，最后一页则关闭 */
   const advance = useCallback(() => {
     if (closingRef.current || busy) return;
+    // 状态插画播放时，第一下只关插画，不翻页——避免玩家还没看到就跳进下一幕
+    if (reelOn) {
+      setReelOn(false);
+      return;
+    }
     if (typing) {
       setTyped(page.length);
       return;
@@ -177,7 +187,7 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
       return;
     }
     close();
-  }, [busy, close, lastPage, page.length, typing]);
+  }, [busy, close, lastPage, page.length, reelOn, typing]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -185,12 +195,14 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
         event.preventDefault();
         advance();
       } else if (event.key === 'Escape') {
-        close();
+        event.preventDefault();
+        if (reelOn) setReelOn(false);
+        else close();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [advance, close]);
+  }, [advance, close, reelOn]);
 
   return (
     <div
@@ -242,6 +254,11 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
                 draggable={false}
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0a1119]/55 via-transparent to-transparent" />
+
+              {/* 伤病 / 死亡：盖在插图上逐张播完再露出原图 */}
+              {reelOn && scene.incidents && scene.incidents.length > 0 && (
+                <IncidentReel incidents={scene.incidents} onDone={() => setReelOn(false)} />
+              )}
             </div>
 
             {/* 人物立绘：结果呈现时让"是谁做的这件事"一眼可见 */}
@@ -367,7 +384,8 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
             {scene.crewStatus && scene.crewStatus.length > 0 && (
               <div className="mt-3 grid grid-cols-3 gap-1.5">
                 {scene.crewStatus.map((member) => {
-                  const low = member.morale <= 30;
+                  const mental = member.mental ?? 'stable';
+                  const low = mental !== 'stable';
                   const character = CHARACTER_BY_ID[member.id];
                   return (
                     <div
@@ -379,7 +397,7 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
                         opacity: member.alive ? 1 : 0.6,
                       }}
                     >
-                      {/* 窄屏隐藏小头像，避免把「士气 / 生命」挤到折行；人物图由左侧立绘带承担 */}
+                      {/* 窄屏隐藏小头像，避免把「SAN / 生命」挤到折行；人物图由左侧立绘带承担 */}
                       <div className="mt-0.5 hidden h-7 w-7 shrink-0 overflow-hidden border border-line-soft bg-[#0a1119] sm:block">
                         {character && (
                           /* eslint-disable-next-line @next/next/no-img-element */
@@ -400,10 +418,15 @@ export default function StoryDialog({ scene, onContinue, continueLabel, busy, fo
                           {!member.alive && <span className="text-danger">阵亡</span>}
                         </p>
                         <p className="text-[9px] tabular-nums text-muted">
-                          士气 <b style={{ color: low ? '#bb4c43' : '#6d9878' }}>{member.morale}</b> · 生命{' '}
+                          SAN <b style={{ color: low ? '#bb4c43' : '#6d9878' }}>{member.san}</b> · 生命{' '}
                           <b className="text-sand">{member.hp}</b>
                         </p>
                         <p className="truncate text-[9px] text-[#7e8d99]">
+                          {mental !== 'stable' && (
+                            <span className={mental === 'dementia' ? 'text-danger' : 'text-amber'}>
+                              {MENTAL_LABELS[mental]} ·{' '}
+                            </span>
+                          )}
                           {member.statuses.length ? member.statuses.join('·') : '正常'}
                         </p>
                       </div>

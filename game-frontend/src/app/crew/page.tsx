@@ -3,8 +3,8 @@
 /**
  * 开局选人：7 名角色里挑 3 个，再从这 3 个里点一名队长。
  *
- * 队长士气比队员高 15 点（CAPTAIN_MORALE_BONUS），还掌握物资分配与人员调动；
- * 队长士气掉下去，队员就不听话了 —— 所以这一步是整局最要紧的一次选择。
+ * 队长 SAN 比队员高 15 点（CAPTAIN_SAN_BONUS），还掌握物资分配与人员调动；
+ * 队长 SAN 掉下去，队员就不听话了 —— 所以这一步是整局最要紧的一次选择。
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -12,13 +12,14 @@ import { useRouter } from 'next/navigation';
 import CharacterAvatar from '@/components/CharacterAvatar';
 import PixelBackdrop from '@/components/PixelBackdrop';
 import { CAST, CHARACTER_BY_ID } from '@/game/data/characters';
-import { CAPTAIN_MORALE_BONUS, type MemberId } from '@/game/data/roster';
+import { CAPTAIN_SAN_BONUS, type MemberId } from '@/game/data/roster';
 import { autoTrio, createRun } from '@/game/engine';
 import { randomSeed } from '@/game/rng';
+import { TOTAL_DAYS } from '@/game/state';
 import { DIFFICULTY_LIST, type Difficulty } from '@/game/state';
 import { saveGame } from '@/lib/api';
 import { hasSession } from '@/lib/auth';
-import { saveRun } from '@/lib/runStore';
+import { getCurrentSlot, saveRun } from '@/lib/runStore';
 
 const TEAM_SIZE = 3;
 
@@ -83,13 +84,18 @@ export default function CrewPage() {
     setError(null);
     try {
       const state = createRun(seed, selected, captain, difficulty);
-      await saveGame({
-        day: state.day,
-        phase: 'day',
-        route: state.route,
-        stateJson: JSON.stringify(state),
-      });
-      saveRun(state, null);
+      // 槽位由主菜单在跳转前写进 psi.slot（默认 1 号槽）
+      const slot = getCurrentSlot();
+      await saveGame(
+        {
+          day: state.day,
+          phase: 'day',
+          route: state.route,
+          stateJson: JSON.stringify(state),
+        },
+        slot,
+      );
+      saveRun(state, null, slot);
       router.push('/game');
     } catch (err) {
       setError(err instanceof Error ? err.message : '创建新游戏失败');
@@ -114,7 +120,7 @@ export default function CrewPage() {
   return (
     <>
       <PixelBackdrop weather="day" />
-      <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-3 py-5 sm:px-4 lg:px-8">
+      <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-3 py-5 pb-16 sm:px-4 lg:px-8">
       <header className="mb-3 flex flex-wrap items-end justify-between gap-3 border-b border-line-soft pb-3">
         <div>
           <p className="eyebrow">CHOOSE YOUR CREW</p>
@@ -122,11 +128,11 @@ export default function CrewPage() {
             挑三个人，定一个队长
           </h1>
           <p className="mt-1.5 text-[11.5px] text-[#8e9ba5]">
-            每个角色都带一个正面能力和一个负面能力。队长士气比队员高 {CAPTAIN_MORALE_BONUS} 点，负责分配物资与派人干活。
+            每个角色都带一个正面能力和一个负面能力。队长 SAN 比队员高 {CAPTAIN_SAN_BONUS} 点，负责分配物资与派人干活。
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="pixel-tag">Day 1 / 12 · 风暴倒计时</span>
+          <span className="pixel-tag">Day 1 / {TOTAL_DAYS} · 风暴倒计时</span>
           <button type="button" onClick={() => router.push('/menu')} className="pixel-btn px-2 py-1 text-[11px]">
             ← 菜单
           </button>
@@ -212,7 +218,7 @@ export default function CrewPage() {
       <section className="pixel-panel mt-3 p-3">
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-1">
           <h2 className="text-[11px] tracking-[0.25em] text-muted">队伍槽位 · 点槽位指名队长</h2>
-          <span className="text-[10px] text-[#5d7386]">队长士气 {62 + CAPTAIN_MORALE_BONUS} · 队员士气 62</span>
+          <span className="text-[10px] text-[#5d7386]">队长 SAN {62 + CAPTAIN_SAN_BONUS} · 队员 SAN 62</span>
         </div>
         <div className="grid gap-2 sm:grid-cols-3">
           {Array.from({ length: TEAM_SIZE }).map((_, index) => {
@@ -242,7 +248,7 @@ export default function CrewPage() {
                         {isCaptain && <span className="text-[10px] text-amber">★ 队长</span>}
                       </p>
                       <p className="truncate text-[10px] text-muted">
-                        {isCaptain ? `士气 +${CAPTAIN_MORALE_BONUS} · 掌握分配与调动` : '点一下让他当队长'}
+                        {isCaptain ? `SAN +${CAPTAIN_SAN_BONUS} · 掌握分配与调动` : '点一下让他当队长'}
                       </p>
                     </div>
                   </>

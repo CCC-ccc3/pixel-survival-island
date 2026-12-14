@@ -6,12 +6,12 @@
  *   performAction(state, id, who)    → 队长把活派给谁去做
  *   lockRoute(state, route)          → 第 3 天定主线
  *   resolveNight(state, watch, ration, watcher) → 值夜 + 口粮 + 夜间事件
- *   judgeFinal(state)                → 第 12 夜之后判定
+ *   judgeFinal(state)                → 第 10 夜之后判定
  *
  * 关键设计：
  * - 成败取决于「派谁去」：行动卡声明需要的本事，被派去的人本事分越高、服从度越好，
  *   成功率越高；负面能力（莽撞、慢性子、迟缓）会在同一处生效。
- * - 士气下沉到个人：每人每晚结算自己的伤病与服从度，服从度低会偷东西、会走人。
+ * - SAN 下沉到个人：每人每晚结算自己的伤病与服从度，服从度低会偷东西、会走人。
  * - 结局按「活下来几个人」分好 / 遗憾 / 坏三档。
  */
 
@@ -33,8 +33,8 @@ import {
   appendLog,
   applyToughSaves,
   captainOf,
-  changeMorale,
-  changeMoraleAll,
+  changeSan,
+  changeSanAll,
   clamp,
   clone,
   createInitialState,
@@ -44,12 +44,15 @@ import {
   diffDeltas,
   difficultyOf,
   getMember,
+  hasPlus,
   heal,
   hurt,
+  mentalOf,
   obedience,
+  plusOwner,
   SCORE,
   statusChanges,
-  teamMorale,
+  teamSan,
   TOTAL_DAYS,
   type Difficulty,
 } from './state';
@@ -77,9 +80,10 @@ import {
   type Action,
 } from './data/days';
 import { ENDINGS, TIER_LABEL, endingText, endingTier } from './data/endings';
-import { DAY_EVENTS, EVENTS, type EffectOp, type EventDef } from './data/script';
+import { DAY_EVENTS, EVENTS, LATE_GAME, type EffectOp, type EventDef } from './data/script';
 import { EffectCtx, applyEffects, type EffectTuning } from './effects';
 import { ENDING_ILLUST, FALLBACK_ILLUST } from './data/illusts';
+import { deriveIncidents, type Incident } from './incidents';
 
 export interface StatusFlag {
   label: string;
@@ -108,6 +112,8 @@ export interface Scene {
   crewStatus?: CrewSnapshot[];
   /** v4：本幕附带的白天随机事件 */
   event?: { title: string; headline: string; tone: string };
+  /** 结算前后对比出的伤病 / 死亡事件，供剧情弹窗播放动画插图 */
+  incidents?: Incident[];
 }
 
 export interface StepResult {
@@ -117,7 +123,7 @@ export interface StepResult {
 
 /* -------------------------------- 开局 -------------------------------- */
 
-/** 三个人 + 一名队长 + 难度。队长士气比队员高 15 点（CAPTAIN_MORALE_BONUS） */
+/** 三个人 + 一名队长 + 难度。队长 SAN 比队员高 15 点（CAPTAIN_SAN_BONUS） */
 export function createRun(
   seed: number,
   ids?: MemberId[],
@@ -190,24 +196,78 @@ export function canDispatch(state: GameState, action: Action, assigned: MemberId
       return `${charName(id)} 干不了这种细活，得有人搭手`;
     }
   }
-  const captain = captainOf(state);
-  if (captain.morale < SCORE.captainBroken && picked.some((id) => id !== captain.id)) {
-    return '队长已经喊不动人了，只有他自己还愿意动';
+  // 痴呆的人听不懂指令，不能单独出门；但如果活着的全都痴呆了就放行，
+  // 否则白天一个都派不出去、又没有跳过一天的入口，整局会直接卡死。
+  const sane = alive.filter((id) => {
+    const member = getMember(state, id);
+    return member ? mentalOf(member) !== 'dementia' : false;
+  });
+  if (sane.length) {
+    for (const id of picked) {
+      // 痴呆的人可以跟着清醒的人一起出门，但不能单独行动
+      if (!sane.includes(id) && !picked.some((other) => sane.includes(other))) {
+        return `${charName(id)} 已经痴痴呆呆，得有人带着他`;
+      }
+    }
   }
-  if (picked.length >= 2 && captain.morale < SCORE.captainWeak) {
-    return '队长士气太低，队员只肯听一半的话';
+  // 队长死了、或者已经痴呆到认不出人，都不再拿他的 SAN 卡住全队；
+  // 否则「死队长 / 痴呆队长残余 SAN < 22」会让所有活人派不出去，白天直接死锁。
+  const captain = captainOf(state);
+  if (captain.alive && mentalOf(captain) !== 'dementia') {
+    if (captain.san < SCORE.captainBroken && picked.some((id) => id !== captain.id)) {
+      return '队长已经喊不动人了，只有他自己还愿意动';
+    }
+    if (picked.length >= 2 && captain.san < SCORE.captainWeak) {
+      return '队长 SAN 太低，队员只肯听一半的话';
+    }
   }
   return null;
 }
 
-/** 成功率：能力分 + 服从度 + 难度加成 */
+/**【两栖】取水 / 涉水这类水里的事，奶蛙不掷骰 */
+function amphibianAuto(action: Action, assigned: MemberId[]): boolean {
+  if (action.skill !== 'water' && action.skill !== 'swim') return false;
+  return assigned.some((id) => plusKey(id) === 'amphibian');
+}
+
+/** 成功率：能力分 + 服从度 + 难度加成 + 正面能力修正 */
 export function successChance(state: GameState, action: Action, assigned: MemberId[]): number {
-  const points = assigned.reduce((sum, id) => sum + skillScore(id, action.skill), 0);
+  if (amphibianAuto(action, assigned)) return 1;
+  // 痴呆的人跟着去也只是占位，对口技能按 0 算
+  const points = assigned.reduce((sum, id) => {
+    const member = getMember(state, id);
+    return member && mentalOf(member) === 'dementia' ? sum : sum + skillScore(id, action.skill);
+  }, 0);
   const values = assigned.map((id) => getMember(state, id)).filter(Boolean).map((m) => obedience(m!));
   const avg = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 50;
   const efficiency = 0.55 + avg / 220;
-  const p = (action.chance + 0.09 * points) * efficiency + 0.05 + difficultyOf(state).successBonus;
+  let p = (action.chance + 0.09 * points) * efficiency + 0.05 + difficultyOf(state).successBonus;
+  // 精神状态惩罚：错乱 -12%，痴呆 -25%（多人同行按人累加，最多 -40%）
+  const mentalPenalty = assigned.reduce((sum, id) => {
+    const member = getMember(state, id);
+    if (!member) return sum;
+    const mental = mentalOf(member);
+    return sum + (mental === 'confused' ? 0.12 : mental === 'dementia' ? 0.25 : 0);
+  }, 0);
+  p -= Math.min(0.4, mentalPenalty);
+  // 【机敏】搜刮 / 攀爬 +15%
+  if (action.skill === 'scavenge' || action.skill === 'climb') {
+    if (assigned.some((id) => plusKey(id) === 'scavenger')) p += 0.15;
+  }
+  // 两个人才能干稳的活，只派一个人要打折
+  if (assigned.length === 1 && action.maxWorkers >= 2) p -= action.soloPenalty;
   return Math.max(0.05, Math.min(0.96, p));
+}
+
+/**
+ * 实际会被掷出的成功率：体力不够还要硬撑时固定 12%。
+ * 界面必须用它显示「预计成功率」，否则会出现「写着 84%、实际只有 12%」的假数字。
+ */
+export function effectiveChance(state: GameState, action: Action, assigned: MemberId[]): number {
+  if (amphibianAuto(action, assigned)) return 1;
+  const slow = assigned.some((id) => minusKey(id) === 'slow');
+  const cost = action.staminaCost + (slow ? 1 : 0);
+  return state.stamina < cost ? 0.12 : successChance(state, action, assigned);
 }
 
 function dispatchNote(action: Action, assigned: MemberId[]): string {
@@ -233,10 +293,11 @@ function pickDayEvent(state: GameState, rng: Rng): EventDef | null {
     (event) => Number(event.minDay ?? 1) <= day && day <= Number(event.maxDay ?? TOTAL_DAYS),
   );
   if (!pool.length) return null;
+  const lateFactor = day >= LATE_GAME.fromDay ? LATE_GAME.dayBadWeight : 1;
   const weighted = pool.map((event) => ({
     ...event,
     weight: event.tone === 'bad' || event.tone === 'grim'
-      ? Math.max(1, Math.round(event.weight * diff.badEventWeight))
+      ? Math.max(1, Math.round(event.weight * diff.badEventWeight * lateFactor))
       : event.weight,
   }));
   return rng.weighted(weighted);
@@ -265,7 +326,7 @@ export function performAction(prev: GameState, actionId: string, assigned?: Memb
   const notes: string[] = [dispatchNote(action, picked)];
   const tuning: EffectTuning = {
     hurt: difficultyOf(prev).hurtScale,
-    morale: difficultyOf(prev).moraleScale,
+    san: difficultyOf(prev).sanScale,
   };
   state.lastAssigned = [...picked];
 
@@ -276,28 +337,48 @@ export function performAction(prev: GameState, actionId: string, assigned?: Memb
     cost += 1;
     notes.push(`【慢性子】${charName(slow)} 慢，这件事多花 1 点体力`);
   }
+  // 先算概率再扣体力：体力不足时 effectiveChance 会返回 12%，与结算保持同一口径
+  const p = effectiveChance(state, action, picked);
   const exhausted = state.stamina < cost;
   state.stamina -= cost;
   if (exhausted) notes.push('体力本来就不够，硬撑着做完，手一直在抖');
 
-  const p = exhausted ? 0.12 : successChance(state, action, picked);
   const good = rng.chance(p);
 
-  const ctx = new EffectCtx(state, picked, rng, state.route, tuning);
+  // 【巧手】建造类行动少花 1 份木材 / 藤蔓。
+  // 需求侧（lockReason）认定「奶粉在队」就减 1，消耗侧必须同一口径：
+  // 否则会出现「卡片显示材料够了、真扣料时却按原价扣」的白嫖差价。
+  const craftOwner =
+    action.skill === 'build' && hasPlus(state, 'craft') ? plusOwner(state, 'craft') ?? undefined : undefined;
+  const ctx = new EffectCtx(state, picked, rng, state.route, tuning, craftOwner ? 1 : 0);
+  if (craftOwner) notes.push(`【巧手】${charName(craftOwner)} 把材料算得更省（木材 / 藤蔓各少用 1）`);
   const branch = good ? action.ok : action.bad;
   const applied = applyEffects(state, branch.effects, ctx);
   notes.push(...applied.notes);
 
   // v4：白天随机事件。原引擎只在夜晚抽事件，白天那一大池事件（15 个）从未触发，
-  // 现在按难度概率插入一次，让「十二天」里充满不可预期的插曲。
+  // 现在按难度概率插入一次，让这十天里充满不可预期的插曲。
   const dayEvent = pickDayEvent(state, rng);
   let eventTag: { title: string; headline: string; tone: string } | undefined;
+  let eventForcedEnding: string | null = null;
   if (dayEvent) {
     const eventCtx = new EffectCtx(state, picked, rng, state.route, tuning);
     const sub = applyEffects(state, dayEvent.effects, eventCtx);
     notes.push(`【白天插曲 · ${dayEvent.title}】${dayEvent.headline}`);
     notes.push(...sub.notes);
+    // 白天事件若声明了强制结局，必须传给下面的终局判定，不能被静默吞掉
+    eventForcedEnding = sub.forcedEnding;
     eventTag = { title: dayEvent.title, headline: dayEvent.headline, tone: dayEvent.tone };
+  }
+
+  // 【机敏】搜刮 / 攀爬时手快，25% 概率多捡一样带回来
+  if (good && (action.skill === 'scavenge' || action.skill === 'climb')) {
+    const talent = picked.find((id) => plusKey(id) === 'scavenger');
+    if (talent && rng.chance(0.25)) {
+      const kind = rng.pick(['wood', 'vine'] as const);
+      state.inventory[kind] += 1;
+      notes.push(`【机敏】${charName(talent)} 顺手多揣了 1 份${kind === 'wood' ? '木材' : '藤蔓'}`);
+    }
   }
 
   // 莽撞：涉险行动额外受伤
@@ -313,7 +394,8 @@ export function performAction(prev: GameState, actionId: string, assigned?: Memb
   }
 
   autoMedic(state, picked, notes, rng);
-  reap(state, notes);
+  // 【厚壳】必须在 reap 之前判定：hp 归零的人一旦被 reap 标记 alive=false，
+  // applyToughSaves 的 `!member.alive` 就会跳过他，"保命一次"便永远不生效。
   applyToughSaves(state);
   reap(state, notes);
   clamp(state);
@@ -341,11 +423,13 @@ export function performAction(prev: GameState, actionId: string, assigned?: Memb
     assigned: [...picked],
     crewStatus: crewSnapshot(state),
     event: eventTag,
+    incidents: deriveIncidents(prev, state, mentalOf),
   };
   state.phase = 'night';
 
-  if (applied.forcedEnding) {
-    const forced = applied.forcedEnding as EndingId;
+  const forcedId = applied.forcedEnding ?? eventForcedEnding;
+  if (forcedId) {
+    const forced = forcedId as EndingId;
     state.endingId = forced;
     state.phase = 'ending';
     const endScene = endingScene(state, forced, deltas, notes);
@@ -360,19 +444,20 @@ export function performAction(prev: GameState, actionId: string, assigned?: Memb
   return { state, scene };
 }
 
-/** 队里有【急救】就顺手处理一个伤员（25% 概率顾不过来） */
+/** 队里有【急救】就顺手处理一个伤员（25% 概率顾不过来；伤口、中毒、高烧都能压） */
 function autoMedic(state: GameState, picked: MemberId[], notes: string[], rng: Rng): void {
   void picked;
   const medicId = crewIds(state).find((id) => getMember(state, id)?.alive && plusKey(id) === 'medic');
   if (!medicId) return;
   if (rng.chance(0.25)) return;
-  const wounded = aliveMembers(state).filter((m) => m.statuses.injury || m.statuses.poisoned);
+  const wounded = aliveMembers(state).filter((m) => m.statuses.injury || m.statuses.poisoned || m.statuses.fever);
   if (!wounded.length) return;
   const target = wounded[0];
-  for (const key of ['injury', 'poisoned'] as const) {
+  for (const key of ['injury', 'poisoned', 'fever'] as const) {
     if (target.statuses[key]) {
       notes.push(...cureStatus(state, target.id, key));
-      notes.push(`【急救】${charName(medicId)} 把 ${charName(target.id)} 的${key === 'injury' ? '伤口' : '毒'}处理了，绷带没动`);
+      const what = key === 'injury' ? '伤口' : key === 'poisoned' ? '毒' : '高烧';
+      notes.push(`【急救】${charName(medicId)} 把 ${charName(target.id)} 的${what}处理了，绷带没动`);
       if (key === 'injury') heal(state, target.id, 2);
       break;
     }
@@ -419,18 +504,27 @@ export function resolveNight(
   const paragraphs: string[] = [];
   const notes: string[] = [];
   const diff = difficultyOf(prev);
-  const tuning: EffectTuning = { hurt: diff.hurtScale, morale: diff.moraleScale };
+  const tuning: EffectTuning = { hurt: diff.hurtScale, san: diff.sanScale };
   const days = Math.min(prev.day, TOTAL_DAYS);
 
   if (!aliveMembers(state).length) return judgeFinal(state);
 
+  // 0. 末期加压：风暴前的几晚，火堆要烧得更旺
+  if (days >= LATE_GAME.fromDay && (LATE_GAME.nightFoodExtra ?? 0) > 0 && state.food > 0) {
+    state.food = Math.max(0, state.food - (LATE_GAME.nightFoodExtra ?? 0));
+    notes.push(`风比前几晚都大，火堆烧得旺（食物 -${LATE_GAME.nightFoodExtra}）`);
+  }
+
   // 1. 分配口粮
-  notes.push(...distributeRations(state, ration, rng));
+  notes.push(...distributeRations(state, ration));
 
   // 2. 伤病恶化
   for (const member of aliveMembers(state)) {
     notes.push(...statusToll(state, member.id, rng));
   }
+
+  // 2.5 精神状态：错乱的人会说胡话，痴呆的人可能半夜走失
+  notes.push(...mentalToll(state, rng));
 
   // 3. 值夜
   const watchResult = resolveWatch(state, watch, watcher ?? null, rng);
@@ -442,26 +536,46 @@ export function resolveNight(
     (event) => event.night && Number(event.minDay ?? 1) <= days && days <= Number(event.maxDay ?? TOTAL_DAYS),
   );
   if (!pool.length) pool = EVENTS.filter((event) => event.id === 'night_safe');
+  // 末期加压：风暴前的几晚更容易出事，Day 9 起坏事件权重上浮
+  const lateFactor = days >= LATE_GAME.fromDay ? LATE_GAME.nightBadWeight : 1;
   const weightedPool = pool.map((event) => ({
     ...event,
     weight: event.tone === 'bad' || event.tone === 'grim'
-      ? Math.max(1, Math.round(event.weight * diff.badEventWeight))
+      ? Math.max(1, Math.round(event.weight * diff.badEventWeight * lateFactor))
       : event.weight,
   }));
   const event = rng.weighted(weightedPool);
 
   let detected = false;
+  let detectedBy: 'watch' | 'sniff' | null = null;
   if (watchResult.effective && watchResult.watcherId && DETECTABLE.has(event.id)) {
     const watcherMember = getMember(state, watchResult.watcherId);
     const skilled = Boolean(watcherMember && plusKey(watcherMember.id) === 'dawn');
-    if (rng.chance(skilled ? 0.85 : 0.6)) detected = true;
+    if (rng.chance(skilled ? 0.85 : 0.6)) {
+      detected = true;
+      detectedBy = 'watch';
+    }
+  }
+  // 【嗅探】野兽靠近时，奶狗有一半概率先闻到味儿（不用值夜也成立）——
+  // 角色页写着这条能力，之前引擎里完全没有。
+  if (!detected && event.id === 'night_beast') {
+    const sniffer = aliveMembers(state).find((m) => plusKey(m.id) === 'forager');
+    if (sniffer && rng.chance(0.5)) {
+      detected = true;
+      detectedBy = 'sniff';
+      notes.push(`【嗅探】${charName(sniffer.id)} 先闻到了那股味儿，把所有人叫了起来`);
+    }
   }
 
   const ctx = new EffectCtx(state, watchResult.watcherId ? [watchResult.watcherId] : [], rng, state.route, tuning);
   let forced: string | null = null;
   if (detected) {
-    notes.push(`【值夜】${charName(watchResult.watcherId!)} 提前发现了「${event.title}」，把损失挡了下来`);
-    const sub = applyEffects(state, [{ morale: 1 }], ctx);
+    if (detectedBy === 'watch' && watchResult.watcherId) {
+      notes.push(`【值夜】${charName(watchResult.watcherId)} 提前发现了「${event.title}」，把损失挡了下来`);
+    } else {
+      notes.push(`提前发现了「${event.title}」，损失被挡了下来`);
+    }
+    const sub = applyEffects(state, [{ san: 1 }], ctx);
     notes.push(...sub.notes);
     forced = sub.forcedEnding;
   } else {
@@ -471,19 +585,44 @@ export function resolveNight(
     if (event.id !== 'night_safe') notes.push(`夜里出事：${event.title}`);
   }
   paragraphs.push(event.text);
-  if (detected) paragraphs.push('守夜的人听到了动静，提着棍子绕营地走了一圈。那东西没有再回来。');
+  if (detected) {
+    paragraphs.push(
+      detectedBy === 'watch'
+        ? '守夜的人听到了动静，提着棍子绕营地走了一圈。那东西没有再回来。'
+        : '不知是谁先醒的，一声低喝把所有人从睡袋里拽了出来。那东西没有再回来。',
+    );
+  }
+
+  // 4.5 平安夜是唯一稳定的 SAN 恢复途径：有棚屋恢复得更快
+  if (detected || event.id === 'night_safe') {
+    const recover = state.shelter ? 3 : 2;
+    changeSanAll(state, recover);
+    notes.push(`这一夜总算安稳，大家围着火坐了一会儿（全员 SAN +${recover}）`);
+  }
 
   // 5. 服从度：偷东西 / 走人
   notes.push(...obedienceCheck(state, watchResult.effective, watchResult.watcherId, rng));
 
   // 6. 恢复
-  let rest = SCORE.nightRest;
+  let rest: number = SCORE.nightRest;
   const dawnOwner = aliveMembers(state).find((m) => plusKey(m.id) === 'dawn');
   if (dawnOwner) {
     rest += 2;
     notes.push(`【报晓】${charName(dawnOwner.id)} 守到最后，天亮得比谁都早（体力 +2）`);
   }
   if (watch === 'none') rest += 1;
+  if (aliveMembers(state).some((m) => mentalOf(m) === 'confused')) {
+    rest -= 1;
+    notes.push('有人整夜说胡话，别人也没睡踏实（体力恢复 -1）');
+  }
+  if (aliveMembers(state).some((m) => mentalOf(m) === 'dementia')) {
+    rest -= 2;
+    notes.push('得盯着痴呆的人，谁都没能真正合眼（体力恢复 -2）');
+  }
+  if (state.shelter) {
+    rest += 1;
+    notes.push('棚屋挡住了风，这一夜睡得比露天地里暖（体力恢复 +1）');
+  }
   if (watchResult.effective && watchResult.watcherId) {
     const watcherMember = getMember(state, watchResult.watcherId);
     if (watcherMember && plusKey(watcherMember.id) === 'dawn') {
@@ -493,6 +632,28 @@ export function resolveNight(
       state.stamina -= 2;
     }
   }
+
+  // 睡得好不好，还看各人的体质与伤病（这几条以前只在角色页写着，没真的算）
+  const frail = aliveMembers(state).find((m) => minusKey(m.id) === 'frail');
+  if (frail) {
+    rest -= 1;
+    notes.push(`【体弱】${charName(frail.id)} 这一夜没缓过来（体力恢复 -1）`);
+  }
+  // 神经质：SAN 低于 40 就整夜睡不着
+  const jittery = aliveMembers(state).find((m) => minusKey(m.id) === 'jittery' && m.san < 40);
+  if (jittery) {
+    rest -= 1;
+    notes.push(`【神经质】${charName(jittery.id)} 睁着眼睛到天亮（体力恢复 -1）`);
+  }
+  if (aliveMembers(state).some((m) => m.statuses.sick)) {
+    rest -= 2;
+    notes.push('【生病】队伍里有人咳了一整夜，谁都没睡好（体力恢复 -2）');
+  }
+  if (aliveMembers(state).some((m) => m.statuses.heatstroke)) {
+    rest = Math.floor(rest / 2);
+    notes.push('【中暑】晒伤的那位整夜发烫，恢复减半');
+  }
+  rest = Math.max(0, rest);
   state.stamina += rest;
 
   // 疲劳：昨天被派出去的人 +1，其余 -1
@@ -504,7 +665,7 @@ export function resolveNight(
     }
   }
 
-  reap(state, notes);
+  // 【厚壳】先于 reap：让 hp 归零的厚壳者保住 1 点，再让真正没救的人离场
   applyToughSaves(state);
   reap(state, notes);
   clamp(state);
@@ -531,9 +692,10 @@ export function resolveNight(
     tone: event.tone === 'good' ? 'good' : event.id === 'night_safe' ? 'neutral' : 'bad',
     illust: event.illust || 'campfire',
     verdict,
-    headline: detected ? `守夜拦下了：${event.title}` : event.headline || '一夜无事',
+    headline: detected ? `拦下了：${event.title}` : event.headline || '一夜无事',
     status,
     crewStatus: crewSnapshot(state),
+    incidents: deriveIncidents(prev, state, mentalOf),
   };
   pushLog(state, 'night', detected ? 'system' : 'event', scene);
 
@@ -553,7 +715,7 @@ export function resolveNight(
 }
 
 /** 分口粮：够就人人有份，不够就按优先级有人挨饿 */
-function distributeRations(state: GameState, mode: 'fair' | 'captain' | 'weak', rng: Rng): string[] {
+function distributeRations(state: GameState, mode: 'fair' | 'captain' | 'weak'): string[] {
   const out: string[] = [];
   const alive = aliveMembers(state);
   const n = alive.length;
@@ -574,9 +736,12 @@ function distributeRations(state: GameState, mode: 'fair' | 'captain' | 'weak', 
   state.food -= foodPortions * perFood;
   state.water -= waterPortions * perWater;
 
+  // 「队长优先」认的是当前领队：原队长阵亡后，由继任者接这一份，而不是继续留给死人
+  const lead = captainOf(state);
+  const leadId = lead.alive ? lead.id : null;
   let order: typeof alive;
-  if (mode === 'captain') {
-    order = [...alive].sort((a, b) => (a.id === state.captain ? 0 : 1) - (b.id === state.captain ? 0 : 1));
+  if (mode === 'captain' && leadId) {
+    order = [...alive].sort((a, b) => (a.id === leadId ? 0 : 1) - (b.id === leadId ? 0 : 1));
   } else if (mode === 'weak') {
     order = [...alive].sort((a, b) => a.hp - b.hp || woundCount(b) - woundCount(a));
   } else {
@@ -587,33 +752,43 @@ function distributeRations(state: GameState, mode: 'fair' | 'captain' | 'weak', 
   const thirsty = order.slice(waterPortions);
 
   for (const member of hungry) {
-    const extra = mode === 'captain' && member.id !== state.captain ? -4 : mode === 'weak' ? -3 : -1;
-    changeMorale(state, member.id, -6 + extra);
+    const extra = mode === 'captain' && leadId && member.id !== leadId ? -4 : mode === 'weak' ? -3 : -1;
+    changeSan(state, member.id, -6 + extra);
     out.push(...hurt(state, member.id, 1, '饿了一夜'));
-    out.push(`${charName(member.id)} 今晚没分到食物（士气 ${-6 + extra}，生命 -1）`);
+    out.push(`${charName(member.id)} 今晚没分到食物（SAN ${-6 + extra}，生命 -1）`);
   }
 
   for (const member of thirsty) {
-    changeMorale(state, member.id, -5);
+    changeSan(state, member.id, -5);
     out.push(...hurt(state, member.id, 1, '渴了一夜'));
-    out.push(`${charName(member.id)} 今晚没分到淡水（士气 -5，生命 -1）`);
+    out.push(`${charName(member.id)} 今晚没分到淡水（SAN -5，生命 -1）`);
   }
 
   if (!hungry.length && !thirsty.length) {
-    if (mode === 'captain') {
-      const captain = captainOf(state);
-      changeMorale(state, captain.id, 3);
-      for (const member of alive) if (member.id !== captain.id) changeMorale(state, member.id, -1);
-      out.push(`队长先吃，${charName(captain.id)} 多一份，其余人心里有数`);
+    if (mode === 'captain' && leadId) {
+      changeSan(state, leadId, 3);
+      for (const member of alive) if (member.id !== leadId) changeSan(state, member.id, -1);
+      out.push(
+        leadId === state.captain
+          ? `队长先吃，${charName(leadId)} 多一份，其余人心里有数`
+          : `队长没了，${charName(leadId)} 接着张罗：他先吃，其余人心里有数`,
+      );
     } else if (mode === 'weak') {
       const target = [...alive].sort((a, b) => a.hp - b.hp || woundCount(b) - woundCount(a))[0];
-      changeMorale(state, target.id, 3);
+      changeSan(state, target.id, 3);
       heal(state, target.id, 1);
       out.push(`伤病优先：${charName(target.id)} 多分了一份，还多喝了一口水`);
     } else {
-      changeMoraleAll(state, 1);
+      changeSanAll(state, 1);
       out.push('人人有份，吃得不多但没人被落下');
     }
+  }
+
+  // 【两栖】奶蛙在队：半夜舔到叶子上的露水，白赚 1 份淡水
+  const amphibian = alive.find((member) => plusKey(member.id) === 'amphibian');
+  if (amphibian) {
+    state.water += 1;
+    out.push(`【两栖】${charName(amphibian.id)} 半夜舔了叶子上的露水（淡水 +1）`);
   }
   return out;
 }
@@ -630,12 +805,12 @@ function statusToll(state: GameState, memberId: MemberId, rng: Rng): string[] {
   if (member.statuses.injury) notes.push(...hurt(state, memberId, 1, '伤口没处理'));
   if (member.statuses.poisoned) {
     notes.push(...hurt(state, memberId, 2, '毒没解'));
-    changeMorale(state, memberId, -3);
+    changeSan(state, memberId, -3);
   }
   if (member.statuses.fever) notes.push(...hurt(state, memberId, 2, '高烧'));
-  if (member.statuses.heatstroke) changeMorale(state, memberId, -2);
+  if (member.statuses.heatstroke) changeSan(state, memberId, -2);
   if (member.statuses.sick) {
-    changeMorale(state, memberId, -2);
+    changeSan(state, memberId, -2);
     const others = aliveMembers(state).filter((m) => m.id !== memberId);
     if (others.length && rng.chance(0.15)) {
       const target = rng.pick(others);
@@ -643,7 +818,41 @@ function statusToll(state: GameState, memberId: MemberId, rng: Rng): string[] {
       notes.push(`${charName(memberId)} 咳了一夜，${charName(target.id)} 第二天也开始咳`);
     }
   }
-  if (member.statuses.disabled) changeMorale(state, memberId, -3);
+  if (member.statuses.disabled) changeSan(state, memberId, -3);
+  return notes;
+}
+
+/**
+ * SAN 跌破阈值后夜里真的会出事。
+ * 精神错乱：25% 说胡话，自己 SAN 再 -2；
+ * 痴呆：30% 半夜走失，带走 1 份水，剩下的人 SAN -6。
+ * 用快照遍历，避免同夜里刚走失的人又被处理一次。
+ */
+function mentalToll(state: GameState, rng: Rng): string[] {
+  const notes: string[] = [];
+  for (const member of [...aliveMembers(state)]) {
+    // 生命已经归零的人这一夜就要被 reap 收场，不该再「精神恍惚地自己走掉」——
+    // 那会让人既不算阵亡也不算在队里，结局还会错判成「散了」。
+    if (member.hp <= 0) continue;
+    const mental = mentalOf(member);
+    if (mental === 'confused' && rng.chance(0.25)) {
+      changeSan(state, member.id, -2);
+      notes.push(`${charName(member.id)} 半夜对着空气说话，越说越收不住（SAN -2）`);
+    }
+    if (mental === 'dementia' && rng.chance(0.3)) {
+      const taken = Math.min(1, state.water);
+      state.water -= taken;
+      member.alive = false;
+      member.fled = true;
+      member.statuses = {};
+      changeSanAll(state, -6);
+      notes.push(
+        taken
+          ? `${charName(member.id)} 半夜一个人走了，水囊少了一袋。剩下的人 SAN -6`
+          : `${charName(member.id)} 半夜一个人走了，水囊是空的。剩下的人 SAN -6`,
+      );
+    }
+  }
   return notes;
 }
 
@@ -660,9 +869,12 @@ function resolveWatch(state: GameState, watch: 'watch' | 'none' | 'random', watc
     return { effective: false, watcherId: null, notes };
   }
   if (watch === 'random') {
-    const picked = rng.pick(aliveMembers(state));
+    const candidates = aliveMembers(state);
+    // 夜里最后一个人可能因痴呆走失，此时没有可抽的守夜人
+    if (!candidates.length) return { effective: false, watcherId: null, notes };
+    const picked = rng.pick(candidates);
     if (rng.chance(0.3)) {
-      changeMorale(state, picked.id, -3);
+      changeSan(state, picked.id, -3);
       notes.push(`轮到 ${charName(picked.id)} 守夜，可他靠着棚柱睡着了（等于没人守）`);
       return { effective: false, watcherId: picked.id, notes };
     }
@@ -675,6 +887,19 @@ function resolveWatch(state: GameState, watch: 'watch' | 'none' | 'random', watc
     picked = [...alive].sort((a, b) => skillScore(b.id, 'watch') - skillScore(a.id, 'watch') || a.fatigue - b.fatigue)[0];
   }
   if (!picked) return { effective: false, watcherId: null, notes };
+  // 精神状态也会毁掉值夜（报晓的人凭本事不受影响）
+  if (plusKey(picked.id) !== 'dawn') {
+    const mental = mentalOf(picked);
+    if (mental === 'dementia') {
+      changeSan(state, picked.id, -2);
+      notes.push(`${charName(picked.id)} 拿着棍子发呆，根本没守成（等于没人守）`);
+      return { effective: false, watcherId: picked.id, notes };
+    }
+    if (mental === 'confused' && rng.chance(0.5)) {
+      notes.push(`${charName(picked.id)} 守到一半开始自言自语，没听见外面的动静（等于没人守）`);
+      return { effective: false, watcherId: picked.id, notes };
+    }
+  }
   if (plusKey(picked.id) === 'dawn') {
     notes.push(`【报晓】${charName(picked.id)} 值夜，风一起他就抬头`);
   } else {
@@ -687,26 +912,32 @@ function resolveWatch(state: GameState, watch: 'watch' | 'none' | 'random', watc
 function obedienceCheck(state: GameState, watching: boolean, watcherId: MemberId | null, rng: Rng): string[] {
   const notes: string[] = [];
   for (const member of aliveMembers(state)) {
+    if (member.hp <= 0) continue; // 已经伤重归零的人等 reap 判定，不再偷东西 / 走人
     const ob = obedience(member);
     if (ob < SCORE.obedienceFlee && rng.chance(0.45)) {
       member.alive = false;
       member.fled = true;
       const take = Math.min(1, state.food);
       state.food -= take;
-      notes.push(`${charName(member.id)} 半夜走了，带走了 ${take} 份食物。没人去追。`);
-      changeMoraleAll(state, -6);
+      notes.push(
+        take > 0
+          ? `${charName(member.id)} 半夜走了，带走了 ${take} 份食物。没人去追。`
+          : `${charName(member.id)} 半夜走了，粮袋是空的，他什么也没带走。没人去追。`,
+      );
+      changeSanAll(state, -6);
       continue;
     }
     if (ob < SCORE.obedienceSteal) {
       let chance = (SCORE.obedienceSteal - ob) / 100;
-      if (minusKey(member.id) === 'lightfinger') {
+      // 【手快】角色页写的是「SAN 低于 40 时偷取概率翻倍」，条件要真的判
+      if (minusKey(member.id) === 'lightfinger' && member.san < 40) {
         chance *= 2;
         notes.push(`【手快】${charName(member.id)} 的手在粮袋上停了一下`);
       }
       if (!rng.chance(chance)) continue;
       if (watching && watcherId && watcherId !== member.id) {
-        changeMorale(state, member.id, -8);
-        notes.push(`${charName(member.id)} 想动粮袋，被 ${charName(watcherId)} 当场抓住（士气 -8）`);
+        changeSan(state, member.id, -8);
+        notes.push(`${charName(member.id)} 想动粮袋，被 ${charName(watcherId)} 当场抓住（SAN -8）`);
         continue;
       }
       const kind = rng.pick(['food', 'bandage', 'water'] as const);
@@ -719,15 +950,29 @@ function obedienceCheck(state: GameState, watching: boolean, watcherId: MemberId
   return notes;
 }
 
-/** 生命归零的人离场；其他人掉士气 */
+/** 生命归零的人离场；其他人掉 SAN（队长倒下额外再掉一截，并当场换人领队） */
 function reap(state: GameState, notes: string[]): void {
   for (const member of state.crew) {
     if (member.alive && member.hp <= 0) {
+      const wasCaptain = member.id === state.captain;
       member.alive = false;
       member.statuses = {};
       notes.push(`${charName(member.id)} 没能撑住`);
-      for (const other of aliveMembers(state)) changeMorale(state, other.id, -12);
-      notes.push('看着同伴不动了，剩下的人一夜没说话');
+      const survivors = aliveMembers(state);
+      for (const other of survivors) changeSan(state, other.id, -12);
+      if (survivors.length) notes.push(`有人不在了，剩下的人 SAN -12`);
+
+      if (wasCaptain && aliveMembers(state).length) {
+        // 群龙无首：比别人走掉更伤，这一下是整局的分水岭
+        for (const other of aliveMembers(state)) changeSan(state, other.id, -8);
+        notes.push('队长没了 —— 剩下的人第一次自己拿主意，谁都不肯先开口');
+        const next = captainOf(state);
+        if (next.alive) notes.push(`${charName(next.id)} 把话接了过去，此后由他领队`);
+      } else if (!aliveMembers(state).length) {
+        notes.push('岛上再没有别人的声音');
+      } else {
+        notes.push('看着同伴不动了，剩下的人一夜没说话');
+      }
     }
   }
 }
@@ -740,6 +985,8 @@ export function decideEnding(state: GameState): EndingId {
     if (state.crew.every((m) => m.fled)) return 'split';
     if (state.water <= 0) return 'dehydration';
     if (state.food <= 0) return 'starvation';
+    // 物资还有、人是被伤口 / 中毒 / 高烧拖死的 —— 这是「伤口没有好」而不是「无人幸存」
+    if (state.crew.some((m) => !m.fled && /伤|毒|高烧/.test(m.deathCause ?? ''))) return 'injury_death';
     return 'all_dead';
   }
   // 隐藏结局：三个人都选过「留下」，且一个都没少 —— 一辈子在岛上活着
@@ -754,7 +1001,7 @@ export function decideEnding(state: GameState): EndingId {
   }
   const fled = state.crew.filter((m) => m.fled);
   if (fled.length && alive.length <= 1) return 'split';
-  if (teamMorale(state) <= 20 && alive.length < 3) return 'split';
+  if (teamSan(state) <= 20 && alive.length < 3) return 'split';
   if (state.route === 'raft') return 'raft_lost';
   return 'signal_lost';
 }
@@ -769,7 +1016,8 @@ function endingScene(state: GameState, endingId: EndingId, deltas: Delta[] = [],
   }
   return {
     kind: 'ending',
-    day: state.day,
+    // 终局在 resolveNight 里把 day 加到 11 才判定，显示层仍应算第 10 天
+    day: Math.min(state.day, TOTAL_DAYS),
     title: end.title,
     paragraphs: [endingText(endingId, state)],
     deltas,
@@ -796,14 +1044,14 @@ function earlyEnding(state: GameState, deltas: Delta[], notes: string[]): StepRe
   return { state, scene };
 }
 
-/** 第 12 夜之后判定 */
+/** 第 10 夜之后判定 */
 export function judgeFinal(prev: GameState, nightScene?: Scene): StepResult {
   const state = clone(prev);
   const endingId = decideEnding(state);
   const deltas = nightScene?.deltas ?? [];
   state.phase = 'ending';
   state.endingId = endingId;
-  const scene = endingScene(state, endingId, deltas, ['终局判定：活下来的人 → 主线完成度 → 士气']);
+  const scene = endingScene(state, endingId, deltas, ['终局判定：活下来的人 → 主线完成度 → SAN']);
   pushLog(state, 'night', 'ending', scene);
   return { state, scene };
 }

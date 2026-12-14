@@ -18,9 +18,10 @@ import javax.validation.constraints.Size;
 @AllArgsConstructor
 public class SaveRequest {
 
+    /** 剧本 10 天：第 10 夜结算后 day 会进位到 11 再立刻判定结局，所以上限取 11 */
     @NotNull(message = "day 不能为空")
-    @Min(value = 1, message = "day 范围为 1–13")
-    @Max(value = 13, message = "day 范围为 1–13")
+    @Min(value = 1, message = "day 范围为 1–11")
+    @Max(value = 11, message = "day 范围为 1–11")
     private Integer day;
 
     @NotBlank(message = "phase 不能为空")

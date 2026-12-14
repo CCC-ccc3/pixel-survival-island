@@ -165,11 +165,29 @@ if (Test-Port 3000) {
     Start-Process -FilePath 'cmd.exe' -ArgumentList '/k', 'npm run dev' -WorkingDirectory $Frontend | Out-Null
     Write-Host '  等待 Next 编译...' -ForegroundColor DarkGray
     if (-not (Wait-Http 3000 '/' 180)) {
-        Write-Err '180 秒内没起来，去看"前端 3000"那个窗口的报错'
-        Read-Host '按回车退出'
-        exit 1
+        # Turbopack 的 dev 在个别机器 / 缓存损坏时会直接退出（static paths worker exited）。
+        # 与其让人对着黑窗口，这里自动改用生产模式：先 build，再 next start。
+        Write-Warn2 '开发模式没起来，改用生产模式（next build + next start）...'
+        $stale = Get-PortOwner 3000
+        if ($stale) { & taskkill /F /T /PID $stale 2>$null | Out-Null }
+        Push-Location $Frontend
+        try {
+            & npm run build
+            if ($LASTEXITCODE -ne 0) { throw 'next build 失败' }
+            Start-Process -FilePath 'cmd.exe' -ArgumentList '/k', 'npm start' -WorkingDirectory $Frontend | Out-Null
+            if (-not (Wait-Http 3000 '/' 120)) { throw '生产模式 120 秒内没起来' }
+            Write-Ok '前端就绪（生产模式）http://localhost:3000'
+        } catch {
+            Pop-Location
+            Write-Err $_.Exception.Message
+            Write-Host '         可以试着手动执行：cd game-frontend; npm run build; npm start' -ForegroundColor DarkGray
+            Read-Host '按回车退出'
+            exit 1
+        }
+        Pop-Location
+    } else {
+        Write-Ok '前端就绪 http://localhost:3000'
     }
-    Write-Ok '前端就绪 http://localhost:3000'
 }
 
 Write-Host ''

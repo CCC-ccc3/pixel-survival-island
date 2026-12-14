@@ -10,7 +10,7 @@
  * 每一步的结果都由引擎结算，弹窗顶部先亮结论，再讲发生了什么。
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import CharacterAvatar from '@/components/CharacterAvatar';
 import StatusBar from '@/components/StatusBar';
@@ -19,26 +19,34 @@ import EventLog from '@/components/EventLog';
 import SaveButton from '@/components/SaveButton';
 import PixelBackdrop, { type Weather } from '@/components/PixelBackdrop';
 import StoryDialog from '@/components/StoryDialog';
+import OpeningSequence from '@/components/OpeningSequence';
 import { CHARACTER_BY_ID, crewOf } from '@/game/data/characters';
-import { charName, minusKey, plusKey, type MemberId } from '@/game/data/roster';
+import { charName, minusKey, plusKey, skillScore, type MemberId } from '@/game/data/roster';
 import { RATION_OPTIONS, WATCH_OPTIONS, dayIntro, dayMeta, lockReason } from '@/game/data/days';
 import {
   availableActions,
   canDispatch,
   dispatchOptions,
   getAction,
-  judgeFinal,
   lockRoute,
   performAction,
   resolveNight,
   routeChoices,
-  successChance,
+  effectiveChance,
   type Action,
   type Scene,
   type StepResult,
 } from '@/game/engine';
-import { aliveMembers, DIFFICULTY_BY_ID, obedience, TOTAL_DAYS, type GameState } from '@/game/state';
-import { loadRun, saveRun } from '@/lib/runStore';
+import {
+  aliveMembers,
+  captainOf,
+  DIFFICULTY_BY_ID,
+  obedience,
+  originalCaptainAlive,
+  TOTAL_DAYS,
+  type GameState,
+} from '@/game/state';
+import { getCurrentSlot, loadRun, saveRun } from '@/lib/runStore';
 import { isDemoMode, saveGame } from '@/lib/api';
 import { hasSession } from '@/lib/auth';
 import { audio } from '@/lib/audio';
@@ -77,6 +85,14 @@ function playSceneSfx(scene: Scene): void {
 type WatchMode = 'watch' | 'none' | 'random';
 type RationMode = 'fair' | 'captain' | 'weak';
 
+/**
+ * 开场分镜的「已看过」标记：整个浏览器只播一次。
+ * 开场讲的是「怎么流落到岛上」，每一局都一样，重开一局再放一遍只会烦人。
+ */
+/** 开场按「这一局的种子」记，换一局就重播；刷新同一局不重播 */
+const OPENING_SEED_KEY = 'psi.opening.seed';
+const WATCH_TIP_KEY = 'psi.tip.watch.v1';
+
 export default function GamePage() {
   const router = useRouter();
   const [state, setState] = useState<GameState | null>(null);
@@ -86,6 +102,10 @@ export default function GamePage() {
   const [busy, setBusy] = useState(false);
   const [demo, setDemo] = useState(false);
   const [ready, setReady] = useState(false);
+  const [opening, setOpening] = useState(false);
+  // 首局的一次性提示：只教一句「夜里有事就值夜」
+  const [watchTip, setWatchTip] = useState(false);
+  const openingSeedRef = useRef<number | null>(null);
 
   // 派遣
   const [pending, setPending] = useState<Action | null>(null);
@@ -120,24 +140,40 @@ export default function GamePage() {
     setScene(snapshot.scene);
     setSceneSeq(1);
     setDemo(isDemoMode());
+    // 开场分镜只在第 1 天、还没看过、且没有待读剧情时播一次
+    if (
+      snapshot.state.day === 1 &&
+      snapshot.state.phase === 'day' &&
+      !snapshot.scene &&
+      window.localStorage.getItem(OPENING_SEED_KEY) !== String(snapshot.state.seed)
+    ) {
+      openingSeedRef.current = snapshot.state.seed;
+      setOpening(true);
+    }
+    setWatchTip(window.localStorage.getItem(WATCH_TIP_KEY) !== '1');
     setReady(true);
   }, [router]);
 
-  // 进入夜晚安排时，默认挑最会值夜的人
+  // 进入夜晚安排时，默认挑最会值夜的人（注释和实现以前不一致，这里按值守技能选）
   useEffect(() => {
     if (!state || state.phase !== 'night') return;
     if (watcher) return;
     const alive = aliveMembers(state);
-    if (alive.length) setWatcher(alive[0].id);
+    if (!alive.length) return;
+    const best = [...alive].sort((a, b) => skillScore(b.id, 'watch') - skillScore(a.id, 'watch'))[0];
+    setWatcher(best.id);
   }, [state, watcher]);
 
   const persist = useCallback(async (target: GameState) => {
-    const record = await saveGame({
-      day: target.day,
-      phase: target.phase,
-      route: target.route,
-      stateJson: JSON.stringify(target),
-    });
+    const record = await saveGame(
+      {
+        day: target.day,
+        phase: target.phase,
+        route: target.route,
+        stateJson: JSON.stringify(target),
+      },
+      getCurrentSlot(),
+    );
     setLastSavedAt(record.updatedAt);
     setDemo(isDemoMode());
   }, []);
@@ -236,21 +272,17 @@ export default function GamePage() {
     saveRun(state, null);
   };
 
-  const handleFinalJudge = () => {
-    if (!state || busy) return;
-    setBusy(true);
-    try {
-      apply(judgeFinal(state));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const closeOpening = useCallback(() => {
+    const seed = openingSeedRef.current;
+    if (seed != null) window.localStorage.setItem(OPENING_SEED_KEY, String(seed));
+    openingSeedRef.current = null;
+    setOpening(false);
+  }, []);
 
   const actions = useMemo(() => (state ? availableActions(state) : []), [state]);
   const meta = state ? dayMeta(state) : null;
   const headerMeta = state ? dayMeta({ ...state, day: Math.min(scene?.day ?? state.day, TOTAL_DAYS) }) ?? meta : null;
   const atRouteChoice = Boolean(state && state.day === 3 && state.route === null && state.phase === 'day');
-  const atFinalJudge = Boolean(state && state.day > TOTAL_DAYS && state.phase === 'day');
   const nightPanel = Boolean(state && state.phase === 'night' && !scene && !pending);
 
   if (!ready || !state || !meta) {
@@ -265,7 +297,10 @@ export default function GamePage() {
     state.phase === 'ending' ? '查看结局' : state.phase === 'night' ? '进入夜晚安排' : `继续 · Day ${state.day}`;
   const weather = weatherOf(state, scene?.kind ?? null, state.endingId ?? null);
   const alive = aliveMembers(state);
-  const captain = CHARACTER_BY_ID[state.captain];
+  // 队长阵亡后由继任者接手，界面要跟着换人，否则一个死人还在「派人」
+  const actingCaptain = captainOf(state);
+  const captainGone = !originalCaptainAlive(state);
+  const captain = CHARACTER_BY_ID[actingCaptain.id];
 
   return (
     <>
@@ -281,6 +316,14 @@ export default function GamePage() {
               title="返回主菜单（当前进度已保存在本地）"
             >
               ← 菜单
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push('/rules')}
+              className="shrink-0 text-[10px] tracking-[0.18em] text-[#66747e] transition-colors hover:text-sand"
+              title="玩法与数值说明"
+            >
+              玩法
             </button>
             <span className="h-3 w-px bg-line" />
             <div className="min-w-0">
@@ -309,14 +352,14 @@ export default function GamePage() {
                 {crewOf(state.crew.map((m) => m.id)).map((character) => {
                   const member = state.crew.find((m) => m.id === character.id);
                   if (!member) return null;
-                  const isCaptain = state.captain === character.id;
+                  const isCaptain = actingCaptain.id === character.id;
                   return (
                     <li key={character.id} className={`flex items-center gap-2 ${member.alive ? '' : 'opacity-45'}`}>
                       <CharacterAvatar character={character} size={44} />
                       <div className="min-w-0 flex-1">
                         <p className="flex items-center gap-1 truncate text-xs font-bold text-sand">
                           {character.name}
-                          {isCaptain && <span className="text-[10px] text-amber">★ 队长</span>}
+                          {isCaptain && <span className="text-[10px] text-amber">★ {captainGone ? '代队长' : '队长'}</span>}
                           {!member.alive && (
                             <span className="text-[10px] text-danger">{member.fled ? '离队' : '阵亡'}</span>
                           )}
@@ -364,11 +407,14 @@ export default function GamePage() {
                     {pending.maxWorkers > pending.minWorkers ? `–${pending.maxWorkers}` : ''}
                   </span>
                   <span className="pixel-tag border-amber/60 text-amber">
-                    预计成功率 {Math.round(successChance(state, pending, assigned) * 100)}%
+                    预计成功率 {Math.round(effectiveChance(state, pending, assigned) * 100)}%
                   </span>
+                  {state.stamina < pending.staminaCost + (assigned.some((id) => minusKey(id) === 'slow') ? 1 : 0) && (
+                    <span className="pixel-tag border-danger/60 text-danger">体力不足 · 硬撑只有 12%</span>
+                  )}
                 </div>
 
-                <p className="mt-3 text-[10px] tracking-[0.2em] text-muted">队长 {captain?.name} 派人 · 点人加进来</p>
+                <p className="mt-3 text-[10px] tracking-[0.2em] text-muted">{captainGone ? '代队长' : '队长'} {captain?.name} 派人 · 点人加进来</p>
                 <div className="mt-1.5 grid gap-2 sm:grid-cols-3">
                   {dispatchOptions(state, pending).map((option) => {
                     const picked = assigned.includes(option.id);
@@ -396,7 +442,7 @@ export default function GamePage() {
                             />
                           )}
                           <span className="truncate">{option.name}</span>
-                          {option.id === state.captain && <span className="text-[9px] text-amber">★</span>}
+                          {option.id === actingCaptain.id && <span className="text-[9px] text-amber">★</span>}
                           <span className="ml-auto shrink-0 text-[10px] text-good">
                             {pending.skillLabel} {option.points > 0 ? `+${option.points}` : option.points}
                           </span>
@@ -440,6 +486,33 @@ export default function GamePage() {
                   谁守夜、口粮怎么分。守夜能提前发现野兽和偷窃，但守的人第二天会累；分配偏心会让没吃到的人记很久。
                 </p>
 
+                {!originalCaptainAlive(state) && (
+                  <p className="mt-2 border-l-2 border-amber/60 pl-2.5 text-[11px] leading-[1.8] text-[#d9c79a]">
+                    队长 {charName(state.captain)} 不在了，现在由 {charName(captainOf(state).id)} 代队。
+                    口粮建议改「平均分」或「伤病优先」——「队长优先」会让其他每人再掉 4 SAN；
+                    错乱 / 痴呆的人别单独派出去，先把 SAN 拉回 32 再冲主线。
+                  </p>
+                )}
+
+                {watchTip && state.day <= 2 && (
+                  <div className="mt-3 border border-amber/40 bg-[#1a1409]/70 px-3 py-2" data-watch-tip>
+                    <p className="text-[11px] leading-relaxed text-[#d9c79a]">
+                      第一次上岛，记一句就够：<b>夜里有事就值夜</b>。值夜能拦下野兽、偷粮和风暴，
+                      代价是守夜的人第二天掉体力（报晓的奶鸡不困）。
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        window.localStorage.setItem(WATCH_TIP_KEY, '1');
+                        setWatchTip(false);
+                      }}
+                      className="mt-1.5 text-[10px] tracking-[0.18em] text-amber/80 transition-colors hover:text-amber"
+                    >
+                      知道了
+                    </button>
+                  </div>
+                )}
+
                 <div className="mt-3 grid gap-2 sm:grid-cols-3">
                   {WATCH_OPTIONS.map((option) => {
                     const picked = watch === option.id;
@@ -468,7 +541,7 @@ export default function GamePage() {
                     <span className="text-[10px] tracking-[0.16em] text-[#5f6d77]">派谁守</span>
                     {alive.map((member) => {
                       const picked = watcher === member.id;
-                      const bonus = plusKey(member.id) === 'watch';
+                      const bonus = plusKey(member.id) === 'dawn';
                       return (
                         <button
                           key={member.id}
@@ -519,16 +592,6 @@ export default function GamePage() {
                     className="pixel-btn pixel-btn-primary text-[12px]"
                   >
                     睡过去 ▶
-                  </button>
-                </div>
-              </article>
-            ) : atFinalJudge ? (
-              <article className="pixel-panel p-5">
-                <h2 className="text-[15px] font-bold tracking-[0.16em] text-sand">风暴降临</h2>
-                <p className="mt-2 whitespace-pre-line text-[13px] leading-[1.95] text-[#c9c4ba]">{meta.intro}</p>
-                <div className="mt-4 flex justify-end">
-                  <button type="button" onClick={handleFinalJudge} disabled={busy} className="pixel-btn pixel-btn-primary text-sm">
-                    进入终局判定 ▶
                   </button>
                 </div>
               </article>
@@ -603,6 +666,8 @@ export default function GamePage() {
           footnote={state.phase === 'night' ? '点击 / 空格 进入夜晚安排' : undefined}
         />
       )}
+
+      {opening && <OpeningSequence onDone={closeOpening} />}
     </>
   );
 }

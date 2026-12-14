@@ -296,7 +296,7 @@ async function runScenario(browser, scenario) {
         continue;
       }
 
-      const any = page.locator('button:visible:not([disabled])', { hasText: /体力 -|无消耗|查看结局|进入终局判定/ }).first();
+      const any = page.locator('button:visible:not([disabled])', { hasText: /体力 -|无消耗|查看结局/ }).first();
       if ((await any.count()) > 0) {
         await clickMaybe(any);
         await page.waitForTimeout(340);

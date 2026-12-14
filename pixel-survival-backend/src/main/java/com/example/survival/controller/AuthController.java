@@ -3,6 +3,7 @@ package com.example.survival.controller;
 import com.example.survival.dto.AuthResponse;
 import com.example.survival.dto.LoginRequest;
 import com.example.survival.dto.RegisterRequest;
+import com.example.survival.dto.ResetPasswordRequest;
 import com.example.survival.dto.UserResponse;
 import com.example.survival.security.CurrentUser;
 import com.example.survival.service.AuthService;
@@ -48,6 +49,13 @@ public class AuthController {
     @Operation(summary = "退出", description = "JWT 无状态，服务端只做校验，前端负责清除本地 token")
     public ResponseEntity<Void> logout() {
         CurrentUser.id();
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/reset-password")
+    @Operation(summary = "重置密码", description = "忘记密码：用户名 + 注册邮箱核对通过后改密码，返回 204，前端回到登录")
+    public ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request);
         return ResponseEntity.noContent().build();
     }
 }

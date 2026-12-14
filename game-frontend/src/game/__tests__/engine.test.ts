@@ -10,11 +10,12 @@ import {
   lockRoute,
   performAction,
   resolveNight,
+  effectiveChance,
   successChance,
 } from '../engine';
-import { CAPTAIN_MORALE_BONUS, CHARACTER_IDS } from '../data/roster';
+import { CAPTAIN_SAN_BONUS, CHARACTER_IDS } from '../data/roster';
 import { endingTier } from '../data/endings';
-import { TOTAL_DAYS, INITIAL, MORALE_CAP, obedience } from '../state';
+import { TOTAL_DAYS, INITIAL, SAN_CAP, obedience } from '../state';
 import type { GameState } from '../state';
 import type { MemberId } from '../data/roster';
 
@@ -37,16 +38,16 @@ describe('初始状态', () => {
     expect(state.bandage).toBe(INITIAL.bandage);
     expect(state.crew).toHaveLength(3);
     expect(state.route).toBeNull();
-    expect(TOTAL_DAYS).toBe(12);
+    expect(TOTAL_DAYS).toBe(10);
   });
 
-  it('队长士气比队员高 15 点', () => {
+  it('队长SAN比队员高 15 点', () => {
     const state = fresh();
     const captain = state.crew.find((m) => m.id === state.captain)!;
     const others = state.crew.filter((m) => m.id !== state.captain);
-    expect(captain.morale).toBe(INITIAL.morale + CAPTAIN_MORALE_BONUS);
-    others.forEach((m) => expect(m.morale).toBe(INITIAL.morale));
-    expect(captain.morale - others[0].morale).toBe(CAPTAIN_MORALE_BONUS);
+    expect(captain.san).toBe(INITIAL.san + CAPTAIN_SAN_BONUS);
+    others.forEach((m) => expect(m.san).toBe(INITIAL.san));
+    expect(captain.san - others[0].san).toBe(CAPTAIN_SAN_BONUS);
   });
 
   it('随机组队会抽出三个不同的人，且都在 7 名角色里', () => {
@@ -89,13 +90,46 @@ describe('派遣规则', () => {
     expect(canDispatch(state, action, ['naidan', 'naishu'])).toBeNull();
   });
 
-  it('队长士气崩了就喊不动人', () => {
+  it('队长SAN崩到痴呆后不再卡住全队，他自己也不能单独出门', () => {
     const state = fresh();
-    state.crew[0].morale = 5;
+    state.crew[0].san = 5;
     const action = getAction('d1-a')!;
-    expect(canDispatch(state, action, ['naifen'])).toContain('喊不动');
-    // 队长自己还能动
-    expect(canDispatch(state, action, ['naiwa'])).toBeNull();
+    // 队长已经认不出人，不能再拿他的残余 SAN 把队友全锁住
+    expect(canDispatch(state, action, ['naifen'])).toBeNull();
+    // 但他本人已经痴呆，单独派出去不行，得有人带着
+    expect(canDispatch(state, action, ['naiwa'])).toContain('带着');
+  });
+
+  it('队长阵亡后不再用他的残余SAN卡住全队', () => {
+    const state = fresh();
+    state.crew[0].alive = false;
+    state.crew[0].san = 10;
+    const action = getAction('d1-a')!;
+    // 队长已死，活着的人必须还能被派出去；否则白天推不动、又没有跳天入口，整局死锁
+    expect(canDispatch(state, action, ['naifen'])).toBeNull();
+    expect(canDispatch(state, action, ['naifen', 'nacha'])).toBeNull();
+  });
+
+  it('体力不足时显示与判定都按 12% 算', () => {
+    const state = fresh();
+    state.stamina = 0;
+    // 用没有【两栖】的奶粉：奶蛙取水是必成，不会走「体力不足 12%」这条分支
+    const action = getAction('d1-a')!;
+    expect(successChance(state, action, ['naifen'])).toBeGreaterThan(0.5);
+    expect(effectiveChance(state, action, ['naifen'])).toBe(0.12);
+  });
+
+  it('物资还在、人死于伤/毒/烧，判「伤口没有好」而不是「无人幸存」', () => {
+    const state = fresh();
+    state.food = 4;
+    state.water = 4;
+    state.crew.forEach((member, index) => {
+      member.alive = false;
+      member.deathCause = ['伤口没处理', '毒没解', '高烧'][index];
+    });
+    expect(decideEnding(state)).toBe('injury_death');
+    state.crew.forEach((member) => { member.deathCause = '饿了一夜'; });
+    expect(decideEnding(state)).toBe('all_dead');
   });
 
   it('派遣面板给出每个人的能力分与服从度', () => {
@@ -141,7 +175,11 @@ describe('行动结算', () => {
     const state = fresh();
     const actions = availableActions(state);
     expect(actions.length).toBeGreaterThan(0);
-    actions.forEach((action) => expect(action.skillLabel.length).toBeGreaterThan(0));
+    actions.forEach((action) => {
+      // 休息 / 谈心这类卡本来就不需要本事，其余卡必须写明需要什么
+      if (action.skill) expect(action.skillLabel.length).toBeGreaterThan(0);
+      else expect(action.skillLabel).toBe('');
+    });
   });
 });
 
@@ -175,22 +213,22 @@ describe('夜晚结算', () => {
     expect(slept.length).toBeGreaterThanOrEqual(0);
   });
 
-  it('服从度随士气下降，低到会走人', () => {
+  it('服从度随SAN下降，低到会走人', () => {
     const state = fresh();
     const member = state.crew[1];
-    member.morale = 80;
+    member.san = 80;
     const high = obedience(member);
-    member.morale = 10;
+    member.san = 10;
     const low = obedience(member);
     expect(high).toBeGreaterThan(low);
     expect(low).toBeLessThan(15);
   });
 
-  it('士气上限被夹住', () => {
+  it('SAN上限被夹住', () => {
     const state = fresh();
     const member = state.crew[0];
-    member.morale = 200;
-    expect(member.morale).toBeGreaterThanOrEqual(MORALE_CAP);
+    member.san = 200;
+    expect(member.san).toBeGreaterThanOrEqual(SAN_CAP);
   });
 });
 
@@ -233,7 +271,7 @@ describe('结局判定', () => {
 });
 
 describe('整局流程', () => {
-  it('能从头跑到第 12 天并给出结局', () => {
+  it('能从头跑到第 10 天并给出结局', () => {
     // 简单策略：能推主线就推主线，否则去补物资；每天派最对口的人
     let state = createRun(2024, TRIO, 'naiwa');
     let guard = 0;

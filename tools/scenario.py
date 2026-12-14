@@ -1,4 +1,4 @@
-"""唯一一份剧本数据（v3.0，12 天）。
+"""唯一一份剧本数据（v5，10 天）。
 
 这里只写「发生了什么事、代价是什么」，不写怎么算——
 加减统一由 `game-frontend/src/game/effects.ts` 解释执行。
@@ -14,8 +14,8 @@
 
 效果原子（effects.ts 逐个解释）：
   add        团队资源 {food/water/stamina/bandage/wood/vine/mirror}
-  morale     全队士气
-  morale_one 单人 morale_one(who, value)
+  san     全队 SAN
+  san_one 单人 san_one(who, value)
   hurt       单人扣血 hurt(who, amount)
   heal       单人回血
   status     给某人加状态
@@ -36,11 +36,11 @@ def add(**kw) -> dict:
 
 
 def mor(value: int) -> dict:
-    return {"morale": value}
+    return {"san": value}
 
 
 def mor1(value: int, who: str = "assigned0", why: str = "") -> dict:
-    return {"morale_one": {"who": who, "value": value, "why": why}}
+    return {"san_one": {"who": who, "value": value, "why": why}}
 
 
 def hurt(amount: int, who: str = "assigned0", reason: str = "") -> dict:
@@ -81,44 +81,45 @@ DAYS = [
         "day": 1,
         "title": "Day 1 · 碎船与咸水",
         "subtitle": "先活过今晚",
-        "intro": (
-            "船在离岸三十米的地方断了。浪把你们三个连同半条船一起推上沙滩，"
-            "行李全没了，只剩你腰上那只防水袋——两卷绷带、一壶还能喝的水。\n\n"
-            "海平面那头的云层低得反常，颜色像淤青。没人说出口，但三个人都在心里数着同样的东西："
-            "这样的天，撑不了几天。\n\n"
-            "你是被推举出来的队长。第一天就得决定：先找水、先找吃的，还是先把还能用的东西拖上岸。"
-        ),
-        "actions": ["d1-a", "d1-b", "d1-c"],
+        "intro": "船在离岸三十米的地方断了。浪把你们三个连同半条船一起推上沙滩，行李全没了，只剩你腰上那只防水袋——两卷绷带、一壶还能喝的水。\n\n海平面那头的云层低得反常，颜色像淤青。没人说出口，但三个人都在心里数着同样的东西：这样的天，撑不了几天。\n\n你是被推举出来的队长。第一天就得决定：先找水、先找吃的，还是先把还能用的东西拖上岸。",
+        "actions": [
+            "d1-a",
+            "d1-b",
+            "d1-c"
+        ]
     },
     {
         "day": 2,
         "title": "Day 2 · 第一道伤口",
         "subtitle": "把能用的都翻出来",
-        "intro": (
-            "天亮得很勉强。夜里没睡好的人眼下都是青的，有人脚底被礁石划开，走路一瘸一拐。\n\n"
-            "雨林边缘堆着被浪推上来的杂物：塑料桶、烂绳、半截船板。正常人眼里这是垃圾，"
-            "在这座岛上就是全部家当。更远处的崖壁上有一道白色的反光——那可能是别的船留下的东西。"
-        ),
-        "actions": ["d2-a", "d2-b", "d2-c"],
+        "intro": "天亮得很勉强。夜里没睡好的人眼下都是青的，有人脚底被礁石划开，走路一瘸一拐。\n\n雨林边缘堆着被浪推上来的杂物：塑料桶、烂绳、半截船板。正常人眼里这是垃圾，在这座岛上就是全部家当。更远处的崖壁上有一道白色的反光——那可能是别的船留下的东西。",
+        "actions": [
+            "d2-a",
+            "d2-b",
+            "d2-c"
+        ]
     },
     {
         "day": 3,
         "title": "Day 3 · 风起",
         "subtitle": "选一条路，别回头",
-        "intro": (
-            "风向变了。风里开始带砂，打在脸上有细小的痛。\n\n"
-            "从今天起，每一天做的事都得指向同一个方向：要么爬到高地，用反光的东西向海面喊话，"
-            "赌有船经过；要么砍树扎筏，自己划进那片黑水，赌能撑到航线。\n\n"
-            "两条路都走不完的时候，人就会开始怀疑你。"
-        ),
+        "intro": "风向变了。风里开始带砂，打在脸上有细小的痛。\n\n从今天起，每一天做的事都得指向同一个方向：要么爬到高地，用反光的东西向海面喊话，赌有船经过；要么砍树扎筏，自己划进那片黑水，赌能撑到航线。\n\n两条路都走不完的时候，人就会开始怀疑你。",
         "routeIntro": {
             "signal": "你们把镜面残片搬上了高地。风很大，得先用石头压住架子，否则第一天就白干。",
-            "raft": "你们开始砍树。刀不快，树很湿，一天下来只放倒了两棵。",
+            "raft": "你们开始砍树。刀不快，树很湿，一天下来只放倒了两棵。"
         },
         "routeActions": {
-            "signal": ["s3-a", "p-water", "p-scavenge"],
-            "raft": ["r3-a", "p-water", "p-scavenge"],
-        },
+            "signal": [
+                "s3-a",
+                "p-water",
+                "p-scavenge"
+            ],
+            "raft": [
+                "r3-a",
+                "p-water",
+                "p-scavenge"
+            ]
+        }
     },
     {
         "day": 4,
@@ -127,149 +128,149 @@ DAYS = [
         "intro": "雷声从很远的东南方滚过来，一声比一声近。手上磨出的水泡破了又起，没人喊停。",
         "routeIntro": {
             "signal": "反光面只立起一角。光斑打不到远处，风一起镜面就在架子上颤。",
-            "raft": "木筏铺完第一层。木头是湿的，藤一勒就出水，谁都知道这东西下水撑不了多久。",
+            "raft": "木筏铺完第一层。木头是湿的，藤一勒就出水，谁都知道这东西下水撑不了多久。"
         },
         "routeActions": {
-            "signal": ["s4-a", "p-food", "p-rest"],
-            "raft": ["r4-a", "p-water", "p-scavenge"],
-        },
+            "signal": [
+                "s4-a",
+                "p-food",
+                "p-rest"
+            ],
+            "raft": [
+                "r4-a",
+                "p-water",
+                "p-scavenge"
+            ]
+        }
     },
     {
         "day": 5,
         "title": "Day 5 · 第一个空位",
         "subtitle": "有人开始掉队",
-        "intro": (
-            "连续四天没吃饱，话越来越少，争执越来越多。有人半夜坐在沙滩上不说话，"
-            "问他在想什么，他说在看海。\n\n"
-            "风暴还没到，队伍先出现了裂缝。"
-        ),
+        "intro": "连续四天没吃饱，话越来越少，争执越来越多。有人半夜坐在沙滩上不说话，问他在想什么，他说在看海。\n\n风暴还没到，队伍先出现了裂缝。",
         "routeIntro": {
             "signal": "装置还差一整块镜面。你们把岛上能反光的东西都想了一遍。",
-            "raft": "木筏要有第二层，可岛上合适的树越来越少，砍一棵要走更远。",
+            "raft": "木筏要有第二层，可岛上合适的树越来越少，砍一棵要走更远。"
         },
         "routeActions": {
-            "signal": ["s5-a", "p-treat", "p-water"],
-            "raft": ["r5-a", "p-treat", "p-food"],
-        },
+            "signal": [
+                "s5-a",
+                "p-treat",
+                "p-water"
+            ],
+            "raft": [
+                "r5-a",
+                "p-treat",
+                "p-food"
+            ]
+        }
     },
     {
         "day": 6,
-        "title": "Day 6 · 风向变了",
-        "subtitle": "东西和人，都在被吹歪",
-        "intro": "凌晨的风把帐篷掀了。雨是斜着下的，火堆灭了两次，第三次才点着。",
+        "title": "Day 6 · 半程",
+        "subtitle": "还有五天",
+        "intro": "第六天。路走了一大半，一半的人已经不太说话。\n\n有人开始算：如果现在放弃主线，光靠找吃的，能撑到第几天？他算出来的数字没告诉任何人。",
         "routeIntro": {
-            "signal": "一阵横风把架子吹歪了。镜面没碎，但角度全乱。",
-            "raft": "凌晨涨潮，浪差点把木筏卷走。你们连拖带抬拽回高处，绳结全松了。",
+            "signal": "光斑终于打出去了，但太散。海面上有船的话，未必看得见。",
+            "raft": "第三层铺到一半，木头不够了。你们开始拆棚屋。"
         },
         "routeActions": {
-            "signal": ["s6-a", "p-food", "p-build"],
-            "raft": ["r6-a", "p-water", "p-rest"],
-        },
+            "signal": [
+                "s7-a",
+                "p-scavenge",
+                "p-treat"
+            ],
+            "raft": [
+                "r7-a",
+                "p-scavenge",
+                "p-treat"
+            ]
+        }
     },
     {
         "day": 7,
-        "title": "Day 7 · 半程",
-        "subtitle": "还有五天",
-        "intro": (
-            "第七天。一半的路走完了，一半的人已经不太说话。\n\n"
-            "有人开始算：如果现在放弃主线，光靠找吃的，能撑到第几天？他算出来的数字没告诉任何人。"
-        ),
+        "title": "Day 7 · 咳声",
+        "subtitle": "身体先撑不住了",
+        "intro": "有人开始咳。白天咳，夜里也咳，咳到所有人都睡不成。\n\n海面上什么都没有。连鸟都少了。",
         "routeIntro": {
-            "signal": "光斑终于打出去了，但太散。海面上有船的话，未必看得见。",
-            "raft": "第三层铺到一半，木头不够了。你们开始拆棚屋。",
+            "signal": "要打得更远，得把角度调准。这活得有人爬到架子上去。",
+            "raft": "木筏得下水试一次。不试，永远不知道它会不会一入水就散。"
         },
         "routeActions": {
-            "signal": ["s7-a", "p-scavenge", "p-treat"],
-            "raft": ["r7-a", "p-scavenge", "p-treat"],
-        },
+            "signal": [
+                "s8-a",
+                "p-water",
+                "p-rest"
+            ],
+            "raft": [
+                "r8-a",
+                "p-water",
+                "p-rest"
+            ]
+        }
     },
     {
         "day": 8,
-        "title": "Day 8 · 撑",
-        "subtitle": "身体先撑不住了",
-        "intro": (
-            "有人开始咳。白天咳，夜里也咳，咳到所有人都睡不成。\n\n"
-            "海面上什么都没有。连鸟都少了。"
-        ),
+        "title": "Day 8 · 第一场雨",
+        "subtitle": "淡水变多，人变少",
+        "intro": "雨下了整整一天。水的问题暂时解决了，新的问题来了：湿透的人开始发烧，伤口泡在水里，一天比一天难看。\n\n下雨的时候没人愿意干活。这种时候，队长的命令还管不管用，一眼就能看出来。",
         "routeIntro": {
-            "signal": "要打得更远，得把角度调准。这活得有人爬到架子上去。",
-            "raft": "木筏得下水试一次。不试，永远不知道它会不会一入水就散。",
+            "signal": "雨里镜面什么都反不出来。这一天只能修东西，不能指望它。",
+            "raft": "木筏泡在雨里，藤条发胀。有人担心它一晒就松。"
         },
         "routeActions": {
-            "signal": ["s8-a", "p-water", "p-rest"],
-            "raft": ["r8-a", "p-water", "p-rest"],
-        },
+            "signal": [
+                "s9-a",
+                "p-treat",
+                "p-food"
+            ],
+            "raft": [
+                "r9-a",
+                "p-treat",
+                "p-food"
+            ]
+        }
     },
     {
         "day": 9,
-        "title": "Day 9 · 第一场雨",
-        "subtitle": "淡水变多，人变少",
-        "intro": (
-            "雨下了整整一天。水的问题暂时解决了，新的问题来了：湿透的人开始发烧，"
-            "伤口泡在水里，一天比一天难看。\n\n"
-            "下雨的时候没人愿意干活。这种时候，队长的命令还管不管用，一眼就能看出来。"
-        ),
+        "title": "Day 9 · 有人开始算日子",
+        "subtitle": "信任比物资先耗尽",
+        "intro": "第九天。有人问了一个所有人都想问的问题：只剩一天，来得及吗？\n\n没有人回答。答不上来的问题，最容易变成怨气。",
         "routeIntro": {
-            "signal": "雨里镜面什么都反不出来。这一天只能修东西，不能指望它。",
-            "raft": "木筏泡在雨里，藤条发胀。有人担心它一晒就松。",
+            "signal": "架子立着，但底下那块石头松了。得有人下去垫，得有人在上面扶。",
+            "raft": "木筏要捆最后一遍绳。这活得两个人一起，一个人拉不紧。"
         },
         "routeActions": {
-            "signal": ["s9-a", "p-treat", "p-food"],
-            "raft": ["r9-a", "p-treat", "p-food"],
-        },
+            "signal": [
+                "s10-a",
+                "p-water",
+                "p-scavenge"
+            ],
+            "raft": [
+                "r10-a",
+                "p-water",
+                "p-scavenge"
+            ]
+        }
     },
     {
         "day": 10,
-        "title": "Day 10 · 有人开始算日子",
-        "subtitle": "信任比物资先耗尽",
-        "intro": (
-            "第十天。有人问了一个所有人都想问的问题：还有两天，来得及吗？\n\n"
-            "没有人回答。答不上来的问题，最容易变成怨气。"
-        ),
-        "routeIntro": {
-            "signal": "架子立着，但底下那块石头松了。得有人下去垫，得有人在上面扶。",
-            "raft": "木筏要捆最后一遍绳。这活得两个人一起，一个人拉不紧。",
-        },
-        "routeActions": {
-            "signal": ["s10-a", "p-water", "p-scavenge"],
-            "raft": ["r10-a", "p-water", "p-scavenge"],
-        },
-    },
-    {
-        "day": 11,
-        "title": "Day 11 · 最后一遍检查",
-        "subtitle": "明天就是答案",
-        "intro": (
-            "云压到了头顶，白天暗得像黄昏。空气里全是水，吸进去都沉。\n\n"
-            "这是风暴来之前最后一个完整的白天。没做完的事，今天必须做完；"
-            "做错的决定，明天一起结算。"
-        ),
-        "routeIntro": {
-            "signal": "只要明天那阵雨里能撕开一条缝，光就能出去。前提是：架子还在，镜面还在，人还在。",
-            "raft": "木筏躺在沙滩上，像个赌注。今天推它下水，还是再赌一夜把它捆得更死。",
-        },
-        "routeActions": {
-            "signal": ["s11-a", "p-treat", "p-rest"],
-            "raft": ["r11-a", "p-treat", "p-rest"],
-        },
-    },
-    {
-        "day": 12,
-        "title": "Day 12 · 风暴登陆",
+        "title": "Day 10 · 风暴登陆",
         "subtitle": "结算",
-        "intro": (
-            "风暴在清晨登陆。雨是横着下的，浪打上沙滩又退回去，带走一层沙。\n\n"
-            "所有撑过来的、算错的、赌赢的，都在这一刻兑现。"
-        ),
+        "intro": "风暴在清晨登陆。雨是横着下的，浪打上沙滩又退回去，带走一层沙。\n\n所有撑过来的、算错的、赌赢的，都在这一刻兑现。",
         "routeIntro": {
             "signal": "天亮前那半小时是唯一的机会。云缝很窄，但只要光打出去，就有可能。",
-            "raft": "浪已经推到木筏边上。要么现在推出去，要么看着它被砸碎在沙滩上。",
+            "raft": "浪已经推到木筏边上。要么现在推出去，要么看着它被砸碎在沙滩上。"
         },
         "routeActions": {
-            "signal": ["s12-a"],
-            "raft": ["r12-a"],
-        },
-    },
+            "signal": [
+                "s12-a"
+            ],
+            "raft": [
+                "r12-a"
+            ]
+        }
+    }
 ]
 
 
@@ -615,6 +616,11 @@ ACTIONS = [
     # ---------------- Day 6
     {
         "id": "s6-a",
+        "tag": "material",
+        "weight": 5,
+        "poolMin": 5,
+        "poolMax": 9,
+        "poolable": True,
         "title": "抢修被吹歪的装置",
         "subtitle": "今天修不好，明天就没有装置了",
         "stamina": 4,
@@ -642,6 +648,11 @@ ACTIONS = [
     },
     {
         "id": "r6-a",
+        "tag": "material",
+        "weight": 5,
+        "poolMin": 5,
+        "poolMax": 9,
+        "poolable": True,
         "title": "把被浪卷走的筏子拖回来",
         "subtitle": "浪退之前，得把它拽回高处",
         "stamina": 4,
@@ -683,7 +694,7 @@ ACTIONS = [
             "headline": "装置完整了，光斑打出了好几海里",
             "text": [
                 "两块镜面并排绑在同一个斜面上，缝隙用树脂和碎布塞住。",
-                "正午的时候，海面上那道光刺得人睁不开眼。这是十二天里最亮的一刻。",
+                "正午的时候，海面上那道光刺得人睁不开眼。这是十天里最亮的一刻。",
             ],
             "effects": [add(mirror=-1), progress("signal", 1), mor(5)],
         },
@@ -840,11 +851,13 @@ ACTIONS = [
     {
         "id": "s10-a",
         "title": "下去垫石头，上面扶架子",
-        "subtitle": "这活得两个人，一个人干不了",
+        "subtitle": "两个人最稳；只剩一个人的话，只能勉强垫",
         "stamina": 3,
         "skill": "haul",
         "illust": "signal",
         "workers": 2,
+        "minWorkers": 1,      # 只剩一个人也放行，但成功率 -15%（soloPenalty）
+        "soloPenalty": 0.15,
         "chance": 0.78,
         "ok": {
             "verdict": "success",
@@ -868,11 +881,13 @@ ACTIONS = [
     {
         "id": "r10-a",
         "title": "两个人一起捆最后一道绳",
-        "subtitle": "一个人拉不紧",
+        "subtitle": "两个人最稳；一个人拉不紧，只能勉强捆",
         "stamina": 3,
         "skill": "build",
         "illust": "raft",
         "workers": 2,
+        "minWorkers": 1,      # 只剩一个人也放行，但成功率 -15%（soloPenalty）
+        "soloPenalty": 0.15,
         "chance": 0.8,
         "ok": {
             "verdict": "success",
@@ -896,6 +911,11 @@ ACTIONS = [
     # ---------------- Day 11
     {
         "id": "s11-a",
+        "tag": "care",
+        "weight": 4,
+        "poolMin": 8,
+        "poolMax": 9,
+        "poolable": True,
         "title": "最后一遍调试，然后等天亮",
         "subtitle": "能做的都做完了",
         "stamina": 2,
@@ -923,6 +943,11 @@ ACTIONS = [
     },
     {
         "id": "r11-a",
+        "tag": "care",
+        "weight": 4,
+        "poolMin": 8,
+        "poolMax": 9,
+        "poolable": True,
         "title": "把筏子推到水边等着",
         "subtitle": "明天只要浪一来，就能走",
         "stamina": 3,
@@ -948,7 +973,7 @@ ACTIONS = [
             "effects": [mor(-2), hurt(2, "assigned0", "推筏闪腰")],
         },
     },
-    # ---------------- Day 12 决战
+    # ---------------- 最后一天：风暴登陆
     {
         "id": "s12-a",
         "title": "在风暴里点亮装置",
@@ -1417,14 +1442,14 @@ GENERAL_CARDS = [
          [add(vine=1), mor(-1)], weight=4),
 
     # ---------------- 隐藏线：决定留下
-    gact("g-stay", "stay", "把退路拆了，就留在这", "不点火，不推筏。三个人，够了", "build", "shelter", 2, 1.0,
-         "没人反对。三个人开始给棚屋打地基",
-         "队长把那块镜面从架子上取下来，扣在沙里。「不等船了。」没人接话，但也没人去拦。\n\n那天下午，三个人第一次不是为「离开」而干活：清出一块平地，把棚屋往里挪，垒起能挡一整个雨季的石墙。海还在那儿，只是不再是要跨过去的东西了。",
-         [flag(stay_forever=True), flag(shelter=True), mor(8), add(food=3, water=3, wood=2), note("你们决定不走了 —— 这座岛从「困住你们的地方」变成了「家」")],
-         "犹豫了一整天，最后还是拆了",
-         "话说到一半又停了。可天黑时谁也没再去碰那堆反光片。第二天清早，棚屋的地基已经清出一块。",
-         [flag(stay_forever=True), flag(shelter=True), mor(6), add(food=2, water=2), note("你们决定不走了 —— 这座岛从「困住你们的地方」变成了「家」")],
-         weight=9, min_day=8, max_day=12),
+    gact("g-stay", "stay", "半夜有人说了半句话", "火快灭了，谁也没接话", "build", "shelter", 2, 1.0,
+         "没有人反驳，也没有人接话",
+         "那句话是在火快灭的时候说的，声音低得像自言自语。\n\n「……要不，就别走了。」\n\n没有人应。队长把那块镜面从架子上取下来，扣进沙里，动作很慢，像是给谁留出反悔的时间。没有人反悔。\n\n从第二天起，你们不再为「离开」干活：把棚屋往里挪，垒起挡得住一个雨季的石墙。海还在那儿，只是不再是必须跨过去的东西。",
+         [flag(stay_forever=True), flag(shelter=True), mor(7), add(food=2, water=2, wood=1), note("你们决定不走了 —— 这座岛从「困住你们的地方」变成了「家」")],
+         "话没说完，事情却已经定了",
+         "话说到一半就停了。可第二天清早，镜面已经被收进棚里，棚屋的地基也清出了一块 —— 有些决定不需要投票。",
+         [flag(stay_forever=True), flag(shelter=True), mor(4), add(food=2, water=2), note("你们决定不走了 —— 这座岛从「困住你们的地方」变成了「家」")],
+         weight=6, min_day=8, max_day=12),
 ]
 
 ACTIONS += GENERAL_CARDS
@@ -1881,7 +1906,7 @@ EVENTS += [
         [mor(4), add(water=2)], "good", "今天不算最坏的一天"),
     evt("d_old_camp", "林子里有旧营地的痕迹", 9, "campfire", 5, 12,
         "塌了一半的石灶、锈钉、一小堆贝壳。有人在这儿待过，而且离开了——或者没有。",
-        [add(wood=2, bandage=1), mor(-1), note("没人问那个「或者没有」")], "mixed", "别人的十二天"),
+        [add(wood=2, bandage=1), mor(-1), note("没人问那个「或者没有」")], "mixed", "别人的十天"),
 
     # ---------------- 追加夜间事件
     evt("n_fire_low", "火堆快灭了", 14, "campfire", 2, 12,
@@ -1929,7 +1954,7 @@ ENDINGS = {
             "而是沿着那道光的反方向一路找过来。\n\n"
             "上船之前，{survivors} 三个人站在沙滩上回头看了一眼这座岛。"
             "它看起来很小，小得像一块随手就能扔掉的石头。\n\n"
-            "后来有人问你们那十二天是怎么过的。{captain} 想了很久，说："
+            "后来有人问你们那十天是怎么过的。{captain} 想了很久，说："
             "「每天都在选，选错了就少一个人。」"
         ),
     },
@@ -1956,7 +1981,7 @@ ENDINGS = {
             "没有人上去拦——拦也拦不住。\n\n"
             "风暴过去之后，{survivors} 在高地下面找到了那几片碎镜。"
             "有人蹲下去捡，捡起来又扔了。\n\n"
-            "但这十二天不是白过的。你们把能做的都做到了，只是差那么一点点。"
+            "但这十天不是白过的。你们把能做的都做到了，只是差那么一点点。"
         ),
     },
     "raft_lost": {
@@ -1991,7 +2016,7 @@ ENDINGS = {
         "illust": "pool",
         "tier": "bad",
         "body": (
-            "水在第十二天之前就喝完了。最后一天，有人舔石头上残留的湿气，"
+            "水在第十天之前就喝完了。最后一天，有人舔石头上残留的湿气，"
             "有人把嘴巴贴在湿沙上。\n\n"
             "{dead} 是最先不动的那个。其余的人守着他，守到自己也不动了。\n\n"
             "这座岛上不缺雨。缺的是把雨接住的力气。"
@@ -2042,7 +2067,7 @@ ENDINGS = {
         "secret": True,
         "desc": "不点火，不推筏。三个人决定把这座岛，过成一辈子。",
         "body": (
-            "第十二天清晨，风暴擦着岛的北边过去了。\n\n"
+            "第十天清晨，风暴擦着岛的北边过去了。\n\n"
             "高地上那面镜面被 {captain} 取下来，扣进沙里。木筏没有推下水，"
             "而是拆成了棚屋的柱子和一张长桌。没有人对这个决定投过票，"
             "但也没有一个人反对。\n\n"
@@ -2098,21 +2123,19 @@ DIFFICULTIES = [
         "dayEventChance": 0.30,
         "badEventWeight": 0.65,
         "hurtScale": 0.65,
-        "nightRation": 1,
-        "moraleScale": 0.8,
+        "sanScale": 0.8,
     },
     {
         "id": "normal",
         "label": "适中",
-        "subtitle": "原汁原味的十二天",
+        "subtitle": "原汁原味的十天",
         "detail": "标准资源、标准概率。每一次派遣都得想清楚派谁去。",
         "initialBonus": {},
         "successBonus": 0.0,
         "dayEventChance": 0.55,
         "badEventWeight": 1.0,
         "hurtScale": 1.0,
-        "nightRation": 1,
-        "moraleScale": 1.0,
+        "sanScale": 1.0,
     },
     {
         "id": "hard",
@@ -2124,8 +2147,7 @@ DIFFICULTIES = [
         "dayEventChance": 0.80,
         "badEventWeight": 1.6,
         "hurtScale": 1.4,
-        "nightRation": 1,
-        "moraleScale": 1.25,
+        "sanScale": 1.25,
     },
 ]
 
@@ -2156,7 +2178,8 @@ for _card in ACTIONS:
     _cid = _card["id"]
     # 主线剧情卡（sN-a / rN-a / s12-a / r12-a）固定按天出现，不进随机池
     _is_main = (_cid.startswith(("s", "r")) and len(_cid) >= 4 and _cid[1:2].isdigit())
-    if _is_main:
+    # 少数剧情卡允许进随机池（poolable）：压缩到 10 天后，抢修 / 最后调试这两拍不该消失
+    if _is_main and not _card.get("poolable"):
         continue
     if "tag" in _card:
         _meta = (_card["tag"], _card.get("weight", 4), _card.get("poolMin", 1), _card.get("poolMax", 12))
@@ -2172,9 +2195,24 @@ for _card in ACTIONS:
 
 ACTION_POOL_CONFIG = {
     "generalPerDay": 4,        # 每天随机通用卡张数
-    "generalPerFinalDay": 3,   # 第 12 天决战日少一张，聚焦
+    "generalPerFinalDay": 3,   # 第 10 天决战日少一张，聚焦
     "guaranteeTags": ["water", "food"],  # 分层保证
-    "stayFromDay": 8,          # 隐藏结局线索卡从这天起才可能进池
+    "stayFromDay": 8,         # 隐藏结局线索卡从这天起才可能进池
+    "stayChance": 0.16,        # 满足前置条件后，每天偶遇「？？？」的概率
+    "stayMinSan": 60,       # 想「留下」的 SAN 门槛（活着，而且不算狼狈）
+    "stayMinFood": 5,
+    "stayMinWater": 5,
+    "stayMinProgress": 1,      # 主线已开工，才谈得上「走得掉但选择不走」
+}
+
+# 末期加压：第 7 天起夜里更容易出事，风暴前的几天不该还能平推。
+# 只放大坏事件的权重（不改事件本身数值），好打法仍能过，烂打法更容易翻车。
+LATE_GAME = {
+    "fromDay": 7,
+    "nightBadWeight": 1.6,
+    "dayBadWeight": 1.4,
+    # 风暴前的几晚火堆要烧得更旺：每晚额外消耗 2 份食物
+    "nightFoodExtra": 2,
 }
 
 # 白天随机事件池 / 夜晚事件池的 id 清单（供前端按 night 字段过滤，无需再 hardcode）
@@ -2200,7 +2238,7 @@ WATCH_OPTIONS = [
         "id": "random",
         "title": "听天由命",
         "subtitle": "轮到谁算谁，睡着了也不叫",
-        "detail": "随机指定一人值夜，有 30% 概率他先睡着了：等于没人守，而且他第二天士气 -3。",
+        "detail": "随机指定一人值夜，有 30% 概率他先睡着了：等于没人守，而且他第二天 SAN -3。",
     },
 ]
 
@@ -2209,19 +2247,19 @@ RATION_OPTIONS = [
         "id": "fair",
         "title": "平均分",
         "subtitle": "每人一份，谁也别多",
-        "detail": "够吃时全员士气 +1；不够时按人数顺序有人挨饿。",
+        "detail": "够吃时全员 SAN +1；不够时按人数顺序有人挨饿。",
     },
     {
         "id": "captain",
         "title": "队长先吃",
         "subtitle": "队长不能倒，队长倒了没人指路",
-        "detail": "队长先吃饱（士气 +3）；不够时队员先挨饿，队员士气额外 -4。",
+        "detail": "队长先吃饱（SAN +3）；不够时队员先挨饿，队员 SAN 额外 -4。",
     },
     {
         "id": "weak",
         "title": "伤病优先",
         "subtitle": "快撑不住的人先吃",
-        "detail": "伤病最重的人先吃（生命 +1、士气 +3）；不够时健康的人先挨饿。",
+        "detail": "伤病最重的人先吃（生命 +1、SAN +3）；不够时健康的人先挨饿。",
     },
 ]
 
@@ -2230,7 +2268,7 @@ SCENARIO = {
     # 存档格式版本保持 3（老存档仍可读，新增字段都有默认值），内容版本单独标 4
     "version": 3,
     "contentVersion": 4,
-    "totalDays": 12,
+    "totalDays": 10,
     "routeLockDay": 3,
     "days": DAYS,
     "actions": ACTIONS,
@@ -2242,6 +2280,7 @@ SCENARIO = {
     "difficulties": DIFFICULTIES,
     "actionPool": ACTION_POOL,
     "actionPoolConfig": ACTION_POOL_CONFIG,
+    "lateGame": LATE_GAME,
     "dayEventIds": DAY_EVENT_IDS,
     "nightEventIds": NIGHT_EVENT_IDS,
 }
@@ -2249,7 +2288,7 @@ SCENARIO = {
 
 # ---------------------------------------------------------------- 顺路收益
 # 一天的活再重，也得顺手带点吃的喝的回来。否则「修东西的那天」就等于全队挨饿，
-# 12 天下来必然崩盘。这里给工程/剧情类行动补一点口粮，探索类行动本身就有。
+# 10 天下来必然崩盘。这里给工程/剧情类行动补一点口粮，探索类行动本身就有。
 UPKEEP = {
     "d1-c": (2, 0),
     "d2-b": (2, 2),

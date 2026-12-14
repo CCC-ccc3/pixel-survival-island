@@ -1,13 +1,13 @@
 /**
- * GameState v3：三个人各自有士气、生命、伤病状态。
+ * GameState v3：三个人各自有 SAN、生命、伤病状态。
  *
  * 与桌面版 `game/state.ts`（Python 的 state.py）逐条对应：
- * 士气与生命从「队伍级」下沉到「个人级」，另加疲劳、服从度、状态位。
+ * SAN 与生命从「队伍级」下沉到「个人级」，另加疲劳、服从度、状态位。
  * 所有数值加减都走这里的函数，剧本永远不直接改数字。
  */
 
 import {
-  CAPTAIN_MORALE_BONUS,
+  CAPTAIN_SAN_BONUS,
   charName,
   minusKey,
   plusKey,
@@ -38,15 +38,14 @@ export type EndingId =
 const FALLBACK_DIFFICULTY: DifficultyDef = {
   id: 'normal',
   label: '适中',
-  subtitle: '原汁原味的十二天',
+  subtitle: '原汁原味的十天',
   detail: '标准资源、标准概率。',
   initialBonus: {},
   successBonus: 0,
   dayEventChance: 0.55,
   badEventWeight: 1,
   hurtScale: 1,
-  nightRation: 1,
-  moraleScale: 1,
+  sanScale: 1,
 };
 
 export const DIFFICULTY_BY_ID: Record<Difficulty, DifficultyDef> = {
@@ -66,6 +65,35 @@ export function difficultyOf(state: GameState): DifficultyDef {
 
 export type StatusKey = 'injury' | 'poisoned' | 'heatstroke' | 'sick' | 'disabled' | 'fever';
 
+/**
+ * 精神状态：SAN 不够不是简单的数字低，而是会真的改变这个人能不能被使唤。
+ * 状态用滞回阈值切换，避免在临界点反复跳变（每晚 -2 / +2 抖成一团很难读）。
+ */
+export type MentalState = 'stable' | 'confused' | 'dementia';
+
+export const MENTAL_THRESHOLD = {
+  /** SAN 低于此值 → 精神错乱 */
+  confused: 32,
+  /** SAN 低于此值 → 痴呆 */
+  dementia: 14,
+  /** 错乱的人要回到清醒，SAN 得先升到这里 */
+  recoverStable: 42,
+  /** 痴呆的人要退回错乱，SAN 得先升到这里 */
+  recoverConfused: 26,
+} as const;
+
+export const MENTAL_LABELS: Record<MentalState, string> = {
+  stable: '清醒',
+  confused: '精神错乱',
+  dementia: '痴呆',
+};
+
+export const MENTAL_EFFECTS: Record<MentalState, string> = {
+  stable: '一切正常',
+  confused: '服从度 -18，派遣成功率 -12%，夜里可能说胡话',
+  dementia: '服从度 -35，派遣成功率 -25%，不能单独行动，夜里可能走失',
+};
+
 export const STATUS_LABELS: Record<StatusKey, string> = {
   injury: '受伤',
   poisoned: '中毒',
@@ -77,21 +105,25 @@ export const STATUS_LABELS: Record<StatusKey, string> = {
 
 export const STATUS_EFFECTS: Record<StatusKey, string> = {
   injury: '每晚生命 -1，直到有人包扎',
-  poisoned: '每晚生命 -2、士气 -3',
-  heatstroke: '当晚体力恢复减半，士气 -2',
-  sick: '当晚体力恢复 -2，士气 -2，可能传给别人',
-  disabled: '不能下重活，每夜士气 -3',
+  poisoned: '每晚生命 -2、SAN -3',
+  heatstroke: '当晚体力恢复减半，SAN -2',
+  sick: '当晚体力恢复 -2，SAN -2，可能传给别人',
+  disabled: '不能下重活，每夜 SAN -3',
   fever: '每晚生命 -2，需要人守着',
 };
 
 export interface CrewMember {
   id: MemberId;
-  morale: number;
+  san: number;
+  /** 精神状态；老存档没有该字段，按 SAN 推导 */
+  mental?: MentalState;
   hp: number;
   alive: boolean;
   fatigue: number;
   saved: boolean;
   fled: boolean;
+  /** 致命那一下的原因（"伤口没处理" / "毒没解" / "高烧" / "饿了一夜" …），用于结局判定与复盘 */
+  deathCause?: string;
   statuses: Partial<Record<StatusKey, true>>;
 }
 
@@ -110,7 +142,8 @@ export interface CrewSnapshot {
   /** 角色 id：弹窗里用它精确取立绘，不必靠名字反查 */
   id: MemberId;
   name: string;
-  morale: number;
+  san: number;
+  mental: MentalState;
   hp: number;
   alive: boolean;
   captain: boolean;
@@ -163,9 +196,9 @@ export interface GameState {
   lastAssigned: MemberId[];
 }
 
-export const TOTAL_DAYS = 12;
+export const TOTAL_DAYS = 10;
 export const ROUTE_LOCK_DAY = 3;
-export const MORALE_CAP = 100;
+export const SAN_CAP = 100;
 export const HP_CAP = 10;
 
 export const CAPS = {
@@ -180,11 +213,11 @@ export const CAPS = {
 
 export const INITIAL = {
   day: 1,
-  food: 18,
-  water: 18,
+  food: 14,
+  water: 14,
   stamina: 14,
   bandage: 2,
-  morale: 62,
+  san: 62,
   hp: 10,
 } as const;
 
@@ -206,7 +239,8 @@ export const SCORE = {
 export function makeCrew(ids: MemberId[], captain: MemberId): CrewMember[] {
   return ids.map((id) => ({
     id,
-    morale: INITIAL.morale + (id === captain ? CAPTAIN_MORALE_BONUS : 0),
+    san: INITIAL.san + (id === captain ? CAPTAIN_SAN_BONUS : 0),
+    mental: 'stable',
     hp: INITIAL.hp,
     alive: true,
     fatigue: 0,
@@ -278,8 +312,23 @@ export function getMember(state: GameState, id: MemberId): CrewMember | undefine
   return state.crew.find((m) => m.id === id);
 }
 
+/**
+ * 当前领队：原队长活着就是他；阵亡后由活人里 SAN 最高的接手（并列按队伍顺序，即资历）。
+ * 注意 state.captain 始终保存「最初选的队长」，叙事与结局文案仍用它；
+ * 但所有运行时判定（服从度、口粮优先、事件指向队长）都必须走这里，
+ * 否则死队长会继续吃「队长优先」的那一份、还在扣全队 SAN。
+ */
 export function captainOf(state: GameState): CrewMember {
-  return getMember(state, state.captain) ?? state.crew[0];
+  const original = getMember(state, state.captain);
+  if (original?.alive) return original;
+  const alive = aliveMembers(state);
+  if (!alive.length) return original ?? state.crew[0];
+  return alive.reduce((best, member) => (member.san > best.san ? member : best), alive[0]);
+}
+
+/** 原队长是否还在（阵亡/离队后为 false），UI 用它区分「队长」与「代队长」 */
+export function originalCaptainAlive(state: GameState): boolean {
+  return Boolean(getMember(state, state.captain)?.alive);
 }
 
 export function aliveMembers(state: GameState): CrewMember[] {
@@ -290,17 +339,21 @@ export function aliveIds(state: GameState): MemberId[] {
   return aliveMembers(state).map((m) => m.id);
 }
 
-export function teamMorale(state: GameState): number {
+export function teamSan(state: GameState): number {
   const alive = aliveMembers(state);
   if (!alive.length) return 0;
-  return Math.round(alive.reduce((sum, m) => sum + m.morale, 0) / alive.length);
+  return Math.round(alive.reduce((sum, m) => sum + m.san, 0) / alive.length);
 }
 
 export function obedience(member: CrewMember): number {
   if (!member.alive) return 0;
-  let value = (member.morale - 5) * 1.15 - member.fatigue * 3;
+  let value = (member.san - 5) * 1.15 - member.fatigue * 3;
   if (member.statuses.disabled) value -= 8;
   if (member.statuses.sick || member.statuses.poisoned) value -= 5;
+  // 精神错乱 / 痴呆的人听不懂指令，服从度额外重罚
+  const mental = mentalOf(member);
+  if (mental === 'confused') value -= 18;
+  if (mental === 'dementia') value -= 35;
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
@@ -336,6 +389,41 @@ export function hasStatus(member: CrewMember, key: StatusKey): boolean {
   return Boolean(member.statuses[key]);
 }
 
+/**
+ * 当前精神状态。老存档没有 mental 字段时按 SAN 直接推导；
+ * 新存档保留上一次状态，用滞回阈值避免临界点反复横跳。
+ */
+export function mentalOf(member: CrewMember): MentalState {
+  const t = MENTAL_THRESHOLD;
+  const current = member.mental;
+  if (current === 'dementia') {
+    if (member.san < t.recoverConfused) return 'dementia';
+    return member.san < t.confused ? 'confused' : 'stable';
+  }
+  if (current === 'confused') {
+    if (member.san < t.dementia) return 'dementia';
+    return member.san < t.recoverStable ? 'confused' : 'stable';
+  }
+  if (member.san < t.dementia) return 'dementia';
+  if (member.san < t.confused) return 'confused';
+  return 'stable';
+}
+
+/** 状态变化写回成员，并把「谁疯了 / 谁清醒了」记进 procs，结算时变成可见的日志 */
+function refreshMental(state: GameState, member: CrewMember): void {
+  const next = mentalOf(member);
+  const previous = member.mental ?? 'stable';
+  member.mental = next;
+  if (next !== previous) {
+    proc(
+      state,
+      next === 'stable'
+        ? `${charName(member.id)} 缓过来了，眼神重新聚焦（精神状态：清醒）`
+        : `${charName(member.id)} 的精神状态变成「${MENTAL_LABELS[next]}」`,
+    );
+  }
+}
+
 /* -------------------------------- 数值出口 -------------------------------- */
 
 function clampNumber(value: number, max: number): number {
@@ -355,9 +443,10 @@ export function clamp(state: GameState): GameState {
   state.signalProgress = clampNumber(state.signalProgress, 3);
   state.raftProgress = clampNumber(state.raftProgress, 3);
   for (const member of state.crew) {
-    member.morale = clampNumber(member.morale, MORALE_CAP);
+    member.san = clampNumber(member.san, SAN_CAP);
     member.hp = clampNumber(member.hp, HP_CAP);
     member.fatigue = clampNumber(member.fatigue, 8);
+    refreshMental(state, member);
   }
   return state;
 }
@@ -376,24 +465,26 @@ export function gainFood(state: GameState, amount: number): void {
   state.food += amount;
 }
 
-/** 改某个人的士气。【厚壳】只在自己掉士气时生效（-40%） */
-export function changeMorale(state: GameState, id: MemberId, amount: number): void {
+/** 改某个人的 SAN。【厚壳】只在自己掉 SAN 时生效（-40%） */
+export function changeSan(state: GameState, id: MemberId, amount: number): void {
   const member = getMember(state, id);
   if (!member || !member.alive) return;
   let delta = Math.round(amount);
-  if (delta < 0 && minusKey(member.id) !== 'tough' && hasPlus(state, 'tough')) {
-    const owner = plusOwner(state, 'tough');
+  // 只护自己：角色页、规则页、结局复盘都写的是「SAN 掉得慢」，
+  // 以前这里用 hasPlus 让全队共享 -40%，是文案与实现不一致的老问题。
+  if (delta < 0 && plusKey(member.id) === 'tough') {
     const reduced = Math.round(delta * 0.6);
     const saved = Math.abs(delta - reduced);
-    if (saved && owner) proc(state, `【厚壳】${charName(owner)} 顶了上去，${charName(member.id)} 的士气少掉 ${saved}`);
+    if (saved) proc(state, `【厚壳】${charName(member.id)} 皮糙肉厚，这一下 SAN 只掉 ${-reduced}`);
     delta = reduced;
   }
-  member.morale += delta;
-  member.morale = clampNumber(member.morale, MORALE_CAP);
+  member.san += delta;
+  member.san = clampNumber(member.san, SAN_CAP);
+  refreshMental(state, member);
 }
 
-export function changeMoraleAll(state: GameState, amount: number): void {
-  for (const member of aliveMembers(state)) changeMorale(state, member.id, amount);
+export function changeSanAll(state: GameState, amount: number): void {
+  for (const member of aliveMembers(state)) changeSan(state, member.id, amount);
 }
 
 export function hurt(state: GameState, id: MemberId, amount: number, reason = ''): string[] {
@@ -403,6 +494,8 @@ export function hurt(state: GameState, id: MemberId, amount: number, reason = ''
   if (!damage) return [];
   member.hp -= damage;
   if (member.hp < 0) member.hp = 0;
+  // 记下致命伤的原因：结局要区分「伤/毒/烧拖死的」与「饿死、渴死、团灭」
+  if (member.hp === 0) member.deathCause = reason || '伤势';
   const line = `${charName(member.id)} 生命 -${damage}${reason ? `（${reason}）` : ''}`;
   proc(state, line);
   return [line];
@@ -433,13 +526,12 @@ export function cureStatus(state: GameState, id: MemberId, key: StatusKey, note 
   return [note];
 }
 
-/** 【厚壳】自己生命第一次归零时保留 1 点，一局一次 */
+/** 【厚壳】自己生命第一次归零时保留 1 点，一局一次（只保自己，别人救不了） */
 export function applyToughSaves(state: GameState): string[] {
   const lines: string[] = [];
   for (const member of state.crew) {
     if (!member.alive || member.hp > 0 || member.saved) continue;
-    const owner = minusKey(member.id) === 'tough' ? member.id : plusOwner(state, 'tough');
-    if (!owner) continue;
+    if (plusKey(member.id) !== 'tough') continue;
     member.saved = true;
     member.hp = 1;
     const line = `【厚壳】${charName(member.id)} 硬扛住了那一下，只剩最后一口气（生命 1）`;
@@ -484,8 +576,8 @@ export function diffDeltas(before: GameState, after: GameState): Delta[] {
   for (const member of after.crew) {
     const prev = before.crew.find((m) => m.id === member.id);
     if (!prev) continue;
-    if (member.morale !== prev.morale) {
-      deltas.push({ label: `${charName(member.id)} 士气`, value: member.morale - prev.morale });
+    if (member.san !== prev.san) {
+      deltas.push({ label: `${charName(member.id)} SAN`, value: member.san - prev.san });
     }
     if (member.hp !== prev.hp) {
       deltas.push({ label: `${charName(member.id)} 生命`, value: member.hp - prev.hp });
@@ -527,10 +619,12 @@ export function crewSnapshot(state: GameState): CrewSnapshot[] {
   return state.crew.map((member) => ({
     id: member.id,
     name: charName(member.id),
-    morale: member.morale,
+    san: member.san,
+    mental: mentalOf(member),
     hp: member.hp,
     alive: member.alive,
-    captain: member.id === state.captain,
+    // 快照里的 ★ 表示「当前谁在带队」，队长阵亡后落到继任者身上
+    captain: member.id === captainOf(state).id,
     statuses: (Object.keys(STATUS_LABELS) as StatusKey[])
       .filter((key) => member.statuses[key])
       .map((key) => STATUS_LABELS[key]),

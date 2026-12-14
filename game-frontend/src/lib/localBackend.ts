@@ -4,11 +4,12 @@
  * 注意：这里的口令处理只是简单的散列，仅用于本地演示，不构成安全实现。
  */
 
-import type { AuthPayload, SavePayload, SaveRecord, User } from './types';
+import type { AuthPayload, RunHistoryRecord, SavePayload, SaveRecord, User } from './types';
 
 const USERS_KEY = 'psi.demo.users';
 const SAVES_KEY = 'psi.demo.saves';
 const SESSION_KEY = 'psi.demo.session';
+const HISTORY_KEY = 'psi.demo.history';
 
 interface DemoUser extends User {
   passwordHash: string;
@@ -113,6 +114,19 @@ export function demoLogin(input: { username: string; password: string }): AuthPa
   return { token, user: publicUser(user) };
 }
 
+/** 忘记密码：与真实后端同规则，用户名 + 注册邮箱对得上才允许重设 */
+export function demoResetPassword(input: { username: string; email: string; newPassword: string }): void {
+  const users = readUsers();
+  const username = input.username.trim().toLowerCase();
+  const email = input.email.trim().toLowerCase();
+  const user = users.find((u) => u.username.toLowerCase() === username);
+  if (!user || user.email !== email) {
+    throw new DemoError(401, '用户名与注册邮箱不匹配');
+  }
+  user.passwordHash = hashPassword(input.newPassword);
+  writeUsers(users);
+}
+
 export function demoMe(token: string | null): User {
   const id = userIdFromToken(token);
   const user = readUsers().find((u) => u.id === id);
@@ -120,25 +134,78 @@ export function demoMe(token: string | null): User {
   return publicUser(user);
 }
 
-export function demoGetSave(token: string | null): SaveRecord | null {
+const saveKey = (userId: number, slot: number) => `${userId}:${slot}`;
+
+export function demoGetSave(token: string | null, slot = 1): SaveRecord | null {
   const id = userIdFromToken(token);
   if (!id) throw new DemoError(401, '未登录');
-  return readSaves()[String(id)] ?? null;
+  return readSaves()[saveKey(id, slot)] ?? null;
 }
 
-export function demoSave(token: string | null, payload: SavePayload): SaveRecord {
+export function demoListSaves(token: string | null): SaveRecord[] {
+  const id = userIdFromToken(token);
+  if (!id) throw new DemoError(401, '未登录');
+  return Object.entries(readSaves())
+    .filter(([key]) => key.startsWith(`${id}:`))
+    .map(([, record]) => record)
+    .sort((a, b) => (a.slot ?? 1) - (b.slot ?? 1));
+}
+
+export function demoSave(token: string | null, payload: SavePayload, slot = 1): SaveRecord {
   const id = userIdFromToken(token);
   if (!id) throw new DemoError(401, '未登录');
   const saves = readSaves();
   const record: SaveRecord = {
-    id: saves[String(id)]?.id ?? id,
+    id: saves[saveKey(id, slot)]?.id ?? id * 10 + slot,
+    slot,
     day: payload.day,
     phase: payload.phase,
     route: payload.route,
     stateJson: payload.stateJson,
     updatedAt: new Date().toISOString(),
   };
-  saves[String(id)] = record;
+  saves[saveKey(id, slot)] = record;
   writeSaves(saves);
+  return record;
+}
+
+export function demoDeleteSave(token: string | null, slot = 1): void {
+  const id = userIdFromToken(token);
+  if (!id) throw new DemoError(401, '未登录');
+  const saves = readSaves();
+  delete saves[saveKey(id, slot)];
+  writeSaves(saves);
+}
+
+function readHistory(): Record<string, RunHistoryRecord[]> {
+  try {
+    const raw = window.localStorage.getItem(HISTORY_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, RunHistoryRecord[]>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function demoHistory(token: string | null): RunHistoryRecord[] {
+  const id = userIdFromToken(token);
+  if (!id) throw new DemoError(401, '未登录');
+  return readHistory()[String(id)] ?? [];
+}
+
+export function demoRecordRun(
+  token: string | null,
+  payload: Omit<RunHistoryRecord, 'id' | 'finishedAt'>,
+): RunHistoryRecord {
+  const id = userIdFromToken(token);
+  if (!id) throw new DemoError(401, '未登录');
+  const all = readHistory();
+  const list = all[String(id)] ?? [];
+  const record: RunHistoryRecord = {
+    ...payload,
+    id: Date.now(),
+    finishedAt: new Date().toISOString(),
+  };
+  all[String(id)] = [record, ...list].slice(0, 30);
+  window.localStorage.setItem(HISTORY_KEY, JSON.stringify(all));
   return record;
 }

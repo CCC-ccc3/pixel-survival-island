@@ -3,6 +3,7 @@ package com.example.survival.service;
 import com.example.survival.dto.AuthResponse;
 import com.example.survival.dto.LoginRequest;
 import com.example.survival.dto.RegisterRequest;
+import com.example.survival.dto.ResetPasswordRequest;
 import com.example.survival.dto.UserResponse;
 import com.example.survival.entity.User;
 import com.example.survival.exception.ApiException;
@@ -62,5 +63,24 @@ public class AuthService {
         return userRepository.findById(userId)
                 .map(UserResponse::from)
                 .orElseThrow(() -> ApiException.unauthorized("登录状态已失效，请重新登录"));
+    }
+
+    /**
+     * 忘记密码：用户名 + 注册邮箱核对通过后直接改密码。
+     * 用户名不存在与邮箱不匹配返回同一句提示，避免被用来枚举账号。
+     */
+    @Transactional
+    public void resetPassword(ResetPasswordRequest request) {
+        String username = request.getUsername().trim();
+        String email = request.getEmail().trim().toLowerCase();
+
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> ApiException.unauthorized("用户名与注册邮箱不匹配"));
+        if (!user.getEmail().equalsIgnoreCase(email)) {
+            throw ApiException.unauthorized("用户名与注册邮箱不匹配");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
     }
 }

@@ -10,11 +10,12 @@
  * 所以同一个结局 id 在不同一局里可能落在不同档位上。
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import CharacterAvatar from '@/components/CharacterAvatar';
 import PixelIcon from '@/components/PixelIcon';
 import PixelBackdrop from '@/components/PixelBackdrop';
+import ComicSequence from '@/components/ComicSequence';
 import { CHARACTER_BY_ID, crewOf } from '@/game/data/characters';
 import { ROUTE_LABEL } from '@/game/data/days';
 import { TIER_EN, TIER_LABEL } from '@/game/data/endings';
@@ -23,7 +24,10 @@ import { asset } from '@/lib/asset';
 import { loadRun } from '@/lib/runStore';
 import { hasSession } from '@/lib/auth';
 import { unlockEnding } from '@/lib/endingCollection';
+import { postRunHistory } from '@/lib/api';
+import { getCurrentSlot } from '@/lib/runStore';
 import { DIFFICULTY_BY_ID, TOTAL_DAYS, type EndingId, type EndingTier, type GameState } from '@/game/state';
+import { endingComic } from '@/game/data/comics';
 
 interface EndingView {
   id: string;
@@ -33,7 +37,7 @@ interface EndingView {
   text: string;
   illust: string;
   alive: number;
-  crew: Array<{ name: string; morale: number; hp: number; alive: boolean; captain: boolean; statuses: string[] }>;
+  crew: Array<{ name: string; san: number; hp: number; alive: boolean; captain: boolean; statuses: string[] }>;
 }
 
 const TIER_COLOR: Record<EndingTier, string> = {
@@ -58,6 +62,8 @@ export default function EndingPage() {
   const [state, setState] = useState<GameState | null>(null);
   const [ending, setEnding] = useState<EndingView | null>(null);
   const [busy, setBusy] = useState(false);
+  /** 结局漫画：每局只播一次（同一颗种子刷新不重播），随时可跳过 */
+  const [showComic, setShowComic] = useState(false);
 
   useEffect(() => {
     document.body.classList.add('backdrop-on');
@@ -77,14 +83,38 @@ export default function EndingPage() {
     setState(snapshot.state);
     const view = describeEnding(snapshot.state) as EndingView;
     setEnding(view);
+    const comicKey = `psi.endingComic.${snapshot.state.seed}`;
+    if (endingComic(view.id) && sessionStorage.getItem(comicKey) !== '1') {
+      setShowComic(true);
+    }
     // 一局打完：按结局 id 解锁。先写本地让页面立刻可见，再异步同步到账号（失败也不影响本局结算）。
     void unlockEnding(view.id as EndingId).catch(() => {});
+
+    // 结局时间线：每局记一条，同一颗种子只记一次（结局页刷新不会重复写）
+    const historyKey = `psi.history.${snapshot.state.seed}`;
+    if (window.localStorage.getItem(historyKey) !== '1') {
+      window.localStorage.setItem(historyKey, '1');
+      void postRunHistory({
+        endingId: view.id,
+        day: Math.min(snapshot.state.day, TOTAL_DAYS),
+        alive: view.alive,
+        difficulty: snapshot.state.difficulty ?? 'normal',
+        route: snapshot.state.route,
+        slot: getCurrentSlot(),
+      }).catch(() => {});
+    }
   }, [router]);
 
   const restart = () => {
     if (busy) return;
     setBusy(true);
     router.push('/crew');
+  };
+
+  const comicScript = useMemo(() => (ending ? endingComic(ending.id) : null), [ending]);
+  const closeComic = () => {
+    if (state) sessionStorage.setItem(`psi.endingComic.${state.seed}`, '1');
+    setShowComic(false);
   };
 
   if (!state || !ending) {
@@ -100,8 +130,18 @@ export default function EndingPage() {
   return (
     <>
       <PixelBackdrop weather={ending.tier === 'good' || ending.tier === 'secret' ? 'day' : 'storm'} />
-      <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col justify-start px-4 py-10 lg:justify-center">
-        <div className="pixel-panel overflow-hidden">
+      {showComic && comicScript && (
+        <ComicSequence
+          script={comicScript}
+          onDone={closeComic}
+          rootAttr="data-ending-comic"
+          panelAttr="data-ending-panel"
+          skipLabel="跳过 ▸"
+          ariaLabel={`结局画面：${comicScript.title}`}
+        />
+      )}
+      <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col justify-start px-4 pt-10 pb-16 lg:justify-center">
+        <div className="pixel-panel shrink-0 overflow-hidden">
           {/* 结局插图 */}
           <div className="relative h-44 w-full overflow-hidden border-b-2 border-line-soft bg-[#0a1119] sm:h-56">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -143,7 +183,7 @@ export default function EndingPage() {
 
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
               {[
-                { label: '存活', value: `${Math.min(state.day, TOTAL_DAYS)} / ${TOTAL_DAYS} 天` },
+                { label: '天数', value: `${Math.min(state.day, TOTAL_DAYS)} / ${TOTAL_DAYS} 天` },
                 { label: '活下来', value: `${ending.alive} / 3 人` },
                 { label: '路线', value: state.route ? ROUTE_LABEL[state.route] : '未选定' },
                 { label: '队长', value: CHARACTER_BY_ID[state.captain]?.name ?? '—' },
@@ -207,7 +247,7 @@ export default function EndingPage() {
                         {member.alive ? '活着' : member.fled ? '自己走了' : '死了'}
                       </p>
                       <p className="truncate text-[9px] text-[#5d7386]">
-                        士气 {member.morale} · 生命 {member.hp}
+                        SAN {member.san} · 生命 {member.hp}
                         {Object.keys(member.statuses).length ? ` · 带伤 ${Object.keys(member.statuses).length} 处` : ''}
                       </p>
                     </div>

@@ -31,6 +31,29 @@ const shot = async (name) => {
   console.log(`  · ${name}.png`);
 };
 
+/** 开场分镜：等四格出齐可先截图，然后跳过；没有开场时直接返回 */
+const passOpening = async (shotName) => {
+  await page.waitForSelector('[data-opening]', { timeout: 4000 }).catch(() => {});
+  const overlay = page.locator('[data-opening]');
+  if ((await overlay.count()) === 0) return false;
+  await page
+    .waitForFunction(
+      () => {
+        const panels = document.querySelectorAll('[data-opening-panel]');
+        const shown = document.querySelectorAll('[data-opening-panel][data-shown="1"]');
+        return panels.length > 0 && shown.length === panels.length;
+      },
+      null,
+      { timeout: 20000 },
+    )
+    .catch(() => {});
+  await page.waitForTimeout(600);
+  if (shotName) await shot(shotName);
+  await page.locator('[data-opening-skip]').click();
+  await overlay.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  return true;
+};
+
 console.log('1) 注册进入');
 await page.goto(BASE, { waitUntil: 'networkidle' });
 await page.getByRole('button', { name: '注册', exact: true }).click();
@@ -67,6 +90,10 @@ await page.locator('[data-difficulty="normal"]').click();
 
 await page.getByRole('button', { name: /就这样出发/ }).click();
 await page.waitForURL(/\/game\/?$/, { timeout: 15000 });
+
+// 开场分镜：等四格全部出齐再截图，然后跳过
+await passOpening('00b-opening');
+
 await page.waitForTimeout(1200);
 await shot('01-day-backdrop');
 
@@ -151,12 +178,6 @@ while (guard < 220 && !page.url().includes('/ending')) {
     continue;
   }
 
-  const judge = page.locator('button:visible:not([disabled])', { hasText: '进入终局判定' }).first();
-  if ((await judge.count()) > 0) {
-    await clickMaybe(judge);
-    await page.waitForTimeout(460);
-    continue;
-  }
   const routeCard = page.locator('button:visible:not([disabled])', { hasText: /爬上高地，发出求救信号|砍树扎筏，自己划出去/ }).first();
   if ((await routeCard.count()) > 0) {
     await clickMaybe(routeCard);
@@ -182,7 +203,24 @@ while (guard < 220 && !page.url().includes('/ending')) {
 
 console.log('5) 结局 + 收录解锁态');
 if (page.url().includes('/ending')) {
-  await page.waitForTimeout(700);
+  // 结局页会先播一页结局漫画：等它全部显影后留一张，再跳过看卡片
+  await page.waitForSelector('[data-ending-comic]', { timeout: 4000 }).catch(() => {});
+  if ((await page.locator('[data-ending-comic]').count()) > 0) {
+    await page.waitForFunction(
+      () => {
+        const panels = document.querySelectorAll('[data-ending-panel]');
+        const shown = document.querySelectorAll('[data-ending-panel][data-shown="1"]');
+        return panels.length > 0 && shown.length === panels.length;
+      },
+      null,
+      { timeout: 20000 },
+    ).catch(() => {});
+    await page.waitForTimeout(600);
+    await shot('08a-ending-comic');
+    await page.locator('[data-ending-comic-skip]').click();
+    await page.waitForTimeout(450);
+  }
+  await page.waitForTimeout(500);
   await shot('08-ending');
   await page.goto(`${BASE}/collection`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(500);
@@ -207,7 +245,9 @@ if (page.url().includes('/ending')) {
     if ((await go.count()) > 0) {
       await go.click();
       await page.waitForURL(/\/game\/?$/, { timeout: 15000 }).catch(() => {});
-      await page.waitForTimeout(1200);
+      // 新一局 = 新 seed，开场会再播一次
+      await passOpening();
+      await page.waitForTimeout(900);
     }
   }
 }

@@ -8,6 +8,9 @@ import type { Verdict } from '../state';
 
 export interface EffectOp {
   add?: Record<string, number>;
+  san?: number;
+  san_one?: { who?: string; value?: number; why?: string };
+  /** 旧剧本键名：改名前的存档 / 外部数据包仍可能带来，解释器会等效处理 */
   morale?: number;
   morale_one?: { who?: string; value?: number; why?: string };
   hurt?: { who?: string; amount?: number; reason?: string };
@@ -42,6 +45,10 @@ export interface ActionDef {
   lock?: Record<string, number>;
   lockText?: string;
   workers?: number;
+  /** 最少几个人才能开工（默认 = workers）；用于「两个人最稳、一个人也能勉强」的卡 */
+  minWorkers?: number;
+  /** 人数不足（只有 1 人）时的成功率惩罚 */
+  soloPenalty?: number;
   ok: ActionBranch;
   bad?: ActionBranch;
   /** v4 随机池元数据（老卡没有，由 actionPool 表补齐） */
@@ -106,8 +113,7 @@ export interface DifficultyDef {
   dayEventChance: number;
   badEventWeight: number;
   hurtScale: number;
-  nightRation: number;
-  moraleScale: number;
+  sanScale: number;
 }
 
 /** 随机行动池里的一条：id + 分类 + 权重 + 出现天数窗口 */
@@ -125,6 +131,15 @@ export interface PoolConfig {
   generalPerFinalDay: number;
   guaranteeTags: string[];
   stayFromDay: number;
+  /** 满足全部前置条件后，每天偶遇「？？？」的概率 */
+  stayChance: number;
+  /** 想「留下」的最低团队SAN */
+  stayMinSan: number;
+  /** 想「留下」的最低食物 / 淡水存量 */
+  stayMinFood: number;
+  stayMinWater: number;
+  /** 主线至少推进到这一步，才谈得上「走得掉但选择不走」 */
+  stayMinProgress: number;
 }
 
 interface Scenario {
@@ -142,6 +157,8 @@ interface Scenario {
   difficulties?: DifficultyDef[];
   actionPool?: PoolEntry[];
   actionPoolConfig?: PoolConfig;
+  /** 末期加压：Day 9 起坏事件权重上调 */
+  lateGame?: { fromDay: number; nightBadWeight: number; dayBadWeight: number; nightFoodExtra?: number };
   dayEventIds?: string[];
   nightEventIds?: string[];
 }
@@ -160,8 +177,17 @@ export const TOTAL_DAYS = scenario.totalDays;
 export const ROUTE_LOCK_DAY = scenario.routeLockDay;
 export const DIFFICULTIES = scenario.difficulties ?? [];
 export const ACTION_POOL = scenario.actionPool ?? [];
+export const LATE_GAME = scenario.lateGame ?? { fromDay: 9, nightBadWeight: 1.5, dayBadWeight: 1.3, nightFoodExtra: 1 };
 export const ACTION_POOL_CONFIG = scenario.actionPoolConfig ?? {
-  generalPerDay: 4, generalPerFinalDay: 3, guaranteeTags: ['water', 'food'], stayFromDay: 8,
+  generalPerDay: 4,
+  generalPerFinalDay: 3,
+  guaranteeTags: ['water', 'food'],
+  stayFromDay: 10,
+  stayChance: 0.12,
+  stayMinSan: 64,
+  stayMinFood: 6,
+  stayMinWater: 6,
+  stayMinProgress: 1,
 };
 export const DAY_EVENTS = EVENTS.filter((event) => !event.night);
 export const NIGHT_EVENTS = EVENTS.filter((event) => Boolean(event.night));

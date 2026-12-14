@@ -2,9 +2,13 @@ package com.example.survival.service;
 
 import com.example.survival.dto.EndingCollectionResponse;
 import com.example.survival.dto.EndingUnlockResponse;
+import com.example.survival.dto.RunHistoryRequest;
+import com.example.survival.dto.RunHistoryResponse;
 import com.example.survival.entity.EndingUnlock;
+import com.example.survival.entity.RunHistory;
 import com.example.survival.exception.ApiException;
 import com.example.survival.repository.EndingUnlockRepository;
+import com.example.survival.repository.RunHistoryRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -13,12 +17,14 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class EndingService {
 
     private final EndingUnlockRepository endingUnlockRepository;
+    private final RunHistoryRepository runHistoryRepository;
 
     @Transactional(readOnly = true)
     public EndingCollectionResponse list(Long userId) {
@@ -51,5 +57,28 @@ public class EndingService {
                     .orElseThrow(() -> ApiException.conflict("结局收录写入冲突，请重试"));
             return EndingUnlockResponse.from(record, false);
         }
+    }
+
+    /** 记一条对局历史（结局时间线）：每局一条，允许重复结局 */
+    @Transactional
+    public RunHistoryResponse record(Long userId, RunHistoryRequest request) {
+        RunHistory record = new RunHistory();
+        record.setUserId(userId);
+        record.setSlot(request.getSlot() == null ? 1 : request.getSlot());
+        record.setEndingId(request.getEndingId().trim());
+        record.setDay(request.getDay());
+        record.setAlive(request.getAlive());
+        record.setDifficulty(request.getDifficulty());
+        String route = request.getRoute();
+        record.setRoute(route == null || route.trim().isEmpty() ? null : route.trim());
+        return RunHistoryResponse.from(runHistoryRepository.save(record));
+    }
+
+    /** 最近 30 局，新的在前 */
+    @Transactional(readOnly = true)
+    public List<RunHistoryResponse> history(Long userId) {
+        return runHistoryRepository.findTop30ByUserIdOrderByFinishedAtDescIdDesc(userId).stream()
+                .map(RunHistoryResponse::from)
+                .collect(Collectors.toList());
     }
 }

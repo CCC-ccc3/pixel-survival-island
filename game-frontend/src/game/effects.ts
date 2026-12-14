@@ -4,13 +4,13 @@
  */
 
 import type { Rng } from './rng';
-import { charName, type MemberId } from './data/roster';
+import { charName, minusKey, type MemberId } from './data/roster';
 import {
   addStatus,
   aliveMembers,
   captainOf,
-  changeMorale,
-  changeMoraleAll,
+  changeSan,
+  changeSanAll,
   clamp,
   cureStatus,
   gainFood,
@@ -26,11 +26,11 @@ import type { EffectOp } from './data/script';
 export interface EffectTuning {
   /** 伤害倍率 */
   hurt: number;
-  /** 负面士气倍率（正值不放大） */
-  morale: number;
+  /** 负面 SAN 倍率（正值不放大） */
+  san: number;
 }
 
-export const NO_TUNING: EffectTuning = { hurt: 1, morale: 1 };
+export const NO_TUNING: EffectTuning = { hurt: 1, san: 1 };
 
 export class EffectCtx {
   state: GameState;
@@ -38,6 +38,8 @@ export class EffectCtx {
   rng: Rng;
   route: string | null;
   tuning: EffectTuning;
+  /** 【巧手】生效时，建造类行动每份木材/藤蔓消耗少 1 */
+  materialDiscount: number;
 
   constructor(
     state: GameState,
@@ -45,18 +47,20 @@ export class EffectCtx {
     rng: Rng,
     route: string | null = null,
     tuning: EffectTuning = NO_TUNING,
+    materialDiscount = 0,
   ) {
     this.state = state;
     this.assigned = assigned.filter((id) => getMember(state, id)?.alive);
     this.rng = rng;
     this.route = route;
     this.tuning = tuning;
+    this.materialDiscount = materialDiscount;
   }
 }
 
-function scaleMorale(value: number, tuning: EffectTuning): number {
-  if (value >= 0 || tuning.morale === 1) return value;
-  return -Math.max(1, Math.round(-value * tuning.morale));
+function scaleSan(value: number, tuning: EffectTuning): number {
+  if (value >= 0 || tuning.san === 1) return value;
+  return -Math.max(1, Math.round(-value * tuning.san));
 }
 
 function scaleHurt(value: number, tuning: EffectTuning): number {
@@ -109,6 +113,38 @@ function applyFlag(state: GameState, key: string, value: unknown): void {
   if (field in state) (state as unknown as Record<string, boolean>)[field] = Boolean(value);
 }
 
+/**
+ * 负面体质的「概率翻倍」：体弱 → 生病判定；贪凉 → 中暑判定。
+ * 这两条以前只写在角色页上，引擎里根本没判过，玩家却会拿它当决策依据。
+ * 只放大「带概率的状态判定」，确定性扣血 / 直接加状态不受影响，所以不会平白多死人。
+ */
+function statusRiskBoost(
+  state: GameState,
+  subEffects: EffectOp[] | undefined,
+): { factor: number; note: string | null } {
+  let factor = 1;
+  let note: string | null = null;
+  for (const sub of subEffects ?? []) {
+    const add = sub?.status?.add;
+    if (!add) continue;
+    if (add === 'sick') {
+      const frail = aliveMembers(state).find((member) => minusKey(member.id) === 'frail');
+      if (frail) {
+        factor = Math.max(factor, 2);
+        note = `【体弱】${charName(frail.id)} 一受凉就撑不住（生病判定翻倍）`;
+      }
+    }
+    if (add === 'heatstroke') {
+      const chill = aliveMembers(state).find((member) => minusKey(member.id) === 'chill');
+      if (chill) {
+        factor = Math.max(factor, 2);
+        note = `【贪凉】${charName(chill.id)} 被太阳晒得发晕（中暑判定翻倍）`;
+      }
+    }
+  }
+  return { factor, note };
+}
+
 export interface EffectResult {
   notes: string[];
   forcedEnding: string | null;
@@ -127,19 +163,26 @@ export function applyEffects(state: GameState, effects: EffectOp[] | undefined, 
         if (key === 'food' && value > 0) {
           gainFood(state, value);
         } else if (key === 'wood' || key === 'vine' || key === 'mirror') {
-          state.inventory[key] += value;
+          // 【巧手】只对建造消耗生效：每笔木材/藤蔓少扣 1（至少扣到 0）
+          let delta = value;
+          if (delta < 0 && ctx.materialDiscount && (key === 'wood' || key === 'vine')) {
+            delta = Math.min(0, delta + ctx.materialDiscount);
+          }
+          state.inventory[key] += delta;
         } else if (key in state) {
           (state as unknown as Record<string, number>)[key] = ((state as unknown as Record<string, number>)[key] ?? 0) + value;
         }
       }
     }
 
-    if (effect.morale !== undefined) changeMoraleAll(state, scaleMorale(effect.morale, ctx.tuning));
+    // 旧数据包写的是 morale / morale_one，和新键完全等效
+    const sanChange = effect.san ?? effect.morale;
+    if (sanChange !== undefined) changeSanAll(state, scaleSan(sanChange, ctx.tuning));
 
-    if (effect.morale_one) {
-      const payload = effect.morale_one;
-      for (const id of targets(ctx, payload.who ?? 'assigned0')) {
-        changeMorale(state, id, scaleMorale(Number(payload.value ?? 0), ctx.tuning));
+    const sanOne = effect.san_one ?? effect.morale_one;
+    if (sanOne) {
+      for (const id of targets(ctx, sanOne.who ?? 'assigned0')) {
+        changeSan(state, id, scaleSan(Number(sanOne.value ?? 0), ctx.tuning));
       }
     }
 
@@ -185,8 +228,10 @@ export function applyEffects(state: GameState, effects: EffectOp[] | undefined, 
     }
 
     if (effect.chance) {
-      const p = Number(effect.chance.p ?? 0.5);
+      const boost = statusRiskBoost(state, effect.chance.effects);
+      const p = Math.min(1, Number(effect.chance.p ?? 0.5) * boost.factor);
       if (ctx.rng.chance(p)) {
+        if (boost.note) notes.push(boost.note);
         const sub = applyEffects(state, effect.chance.effects, ctx);
         notes.push(...sub.notes);
         forcedEnding = forcedEnding ?? sub.forcedEnding;

@@ -56,14 +56,14 @@ describe('v4 剧本数据', () => {
   it('内容版本为 4，存档版本仍为 3（兼容旧存档）', () => {
     expect(SCENARIO.contentVersion).toBe(4);
     expect(SCENARIO.version).toBe(3);
-    expect(TOTAL_DAYS).toBe(12);
+    expect(TOTAL_DAYS).toBe(10);
   });
 
   it('行动 / 事件 / 结局 / 随机池规模达标', () => {
     expect(ACTIONS).toHaveLength(70);
     expect(EVENTS).toHaveLength(58);
     expect(Object.keys(ENDINGS)).toHaveLength(10);
-    expect(ACTION_POOL).toHaveLength(50);
+    expect(ACTION_POOL).toHaveLength(54);
     expect(DAY_EVENTS.length).toBeGreaterThanOrEqual(30);
     expect(NIGHT_EVENTS.length).toBeGreaterThanOrEqual(15);
   });
@@ -103,7 +103,7 @@ describe('v4 剧本数据', () => {
     // normal 是基线：所有倍率为 1 / 0，保证旧存档行为完全不变
     expect(normal.successBonus).toBe(0);
     expect(normal.hurtScale).toBe(1);
-    expect(normal.moraleScale).toBe(1);
+    expect(normal.sanScale).toBe(1);
     expect(normal.badEventWeight).toBe(1);
   });
 
@@ -176,23 +176,68 @@ describe('v4 每日随机行动池', () => {
     }
   });
 
-  it('隐藏结局线索卡只在第 8 天起偶遇，且被标记为 secret', () => {
-    const state = fresh(66);
+  /** 「本来走得掉」的局面：三个人都在、SAN高、物资有余、主线已开工 */
+  const stayReady = (seed: number, day = 11): GameState => {
+    const state = fresh(seed);
+    state.day = day;
+    state.food = 12;
+    state.water = 12;
+    state.signalProgress = Math.max(1, ACTION_POOL_CONFIG.stayMinProgress);
+    state.crew.forEach((member) => {
+      member.san = 78;
+    });
+    return state;
+  };
+
+  it('隐藏结局线索卡门槛更严：不到日子、条件不满足都不会出现', () => {
+    const state = stayReady(66);
+    // 1) 天数不到
     for (let day = 1; day < ACTION_POOL_CONFIG.stayFromDay; day += 1) {
       expect(routeActionIds({ ...state, day })).not.toContain('g-stay');
     }
-    let seen = 0;
-    for (let seed = 1; seed <= 80; seed += 1) {
-      const snapshot = { ...fresh(seed), day: 9 };
-      const ids = routeActionIds(snapshot);
-      if (!ids.includes('g-stay')) continue;
-      seen += 1;
-      const card = availableActions(snapshot).find((action) => action.id === 'g-stay');
-      expect(card?.secret).toBe(true);
-      expect(card?.tagLabel).toBe('？？？');
+    // 2) 少一个人 —— 不是「三个人，够了」
+    const short = stayReady(66);
+    short.crew[2].alive = false;
+    for (let day = ACTION_POOL_CONFIG.stayFromDay; day <= TOTAL_DAYS; day += 1) {
+      expect(routeActionIds({ ...short, day })).not.toContain('g-stay');
     }
-    expect(seen).toBeGreaterThan(0);
-    expect(seen).toBeLessThan(80);
+    // 3) SAN不足
+    const lowSan = stayReady(66);
+    lowSan.crew.forEach((member) => {
+      member.san = ACTION_POOL_CONFIG.stayMinSan - 2;
+    });
+    for (let day = ACTION_POOL_CONFIG.stayFromDay; day <= TOTAL_DAYS; day += 1) {
+      expect(routeActionIds({ ...lowSan, day })).not.toContain('g-stay');
+    }
+    // 4) 物资见底 / 主线没动工
+    const starving = stayReady(66);
+    starving.food = ACTION_POOL_CONFIG.stayMinFood - 1;
+    const idle = stayReady(66);
+    idle.signalProgress = 0;
+    for (let day = ACTION_POOL_CONFIG.stayFromDay; day <= TOTAL_DAYS; day += 1) {
+      expect(routeActionIds({ ...starving, day })).not.toContain('g-stay');
+      expect(routeActionIds({ ...idle, day })).not.toContain('g-stay');
+    }
+  });
+
+  it('隐藏结局线索卡只偶遇：条件全满足也只有小概率出现，且标记为 secret', () => {
+    let seen = 0;
+    let attempts = 0;
+    for (let seed = 1; seed <= 200; seed += 1) {
+      for (let day = ACTION_POOL_CONFIG.stayFromDay; day <= TOTAL_DAYS; day += 1) {
+        const snapshot = stayReady(seed, day);
+        attempts += 1;
+        if (!routeActionIds(snapshot).includes('g-stay')) continue;
+        seen += 1;
+        const card = availableActions(snapshot).find((action) => action.id === 'g-stay');
+        expect(card?.secret).toBe(true);
+        expect(card?.tagLabel).toBe('？？？');
+      }
+    }
+    // 每一「天」的偶遇率应接近配置值，而不是以前那种 40%
+    const rate = seen / attempts;
+    expect(rate).toBeGreaterThan(0.04);
+    expect(rate).toBeLessThan(ACTION_POOL_CONFIG.stayChance + 0.08);
   });
 });
 
@@ -215,9 +260,10 @@ describe('v4 三档难度', () => {
 
   it('成功率：简单 > 适中 > 困难', () => {
     const action = getAction('d1-a')!;
-    const easy = successChance(fresh(1, 'easy'), action, ['naiwa']);
-    const normal = successChance(fresh(1, 'normal'), action, ['naiwa']);
-    const hard = successChance(fresh(1, 'hard'), action, ['naiwa']);
+    // 奶蛙取水走【两栖】必成（恒 1），难度差异要用别人来比
+    const easy = successChance(fresh(1, 'easy'), action, ['naifen']);
+    const normal = successChance(fresh(1, 'normal'), action, ['naifen']);
+    const hard = successChance(fresh(1, 'hard'), action, ['naifen']);
     expect(easy).toBeGreaterThan(normal);
     expect(normal).toBeGreaterThan(hard);
   });

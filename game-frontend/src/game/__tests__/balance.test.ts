@@ -1,9 +1,10 @@
 /**
  * 平衡性回归 —— 替代已删除的桌面版 tools/simulate.py。
  *
- * 用两种打法各跑 N 局：
+ * 用三种打法各跑 N 局：
  *   chain  = 目标导向：优先推主线、派最对口的人、安排值夜、口粮优先给弱者
  *   random = 乱点：随机行动、随机派人、听天由命值夜、口粮平分
+ *   secret = 想留下的那条路：其余同 chain，但「？？？」一出现就选它
  *
  * 两者的好结局率差距，就是「这个游戏有没有策略空间」的量化答案。
  * 全部基于前端 TS 引擎，不再依赖 Python / pygame。
@@ -27,7 +28,7 @@ import type { GameState } from '../state';
 import type { EndingTier } from '../state';
 import type { MemberId } from '../data/roster';
 
-type Policy = 'chain' | 'random';
+type Policy = 'chain' | 'random' | 'secret';
 
 /** 通用池行动能补什么，用于「主线被材料卡住时先去补材料」 */
 const YIELD: Record<string, string[]> = {
@@ -44,6 +45,12 @@ function chooseAction(state: GameState, policy: Policy, rng: Rng): Action | null
   const usable = all.filter((action) => !lockReason(state, action));
   if (!usable.length) return null;
   if (policy === 'random') return rng.pick(usable);
+
+  // 想走隐藏结局的玩家：线索卡一出现就选它
+  if (policy === 'secret') {
+    const stay = usable.find((action) => action.id === 'g-stay');
+    if (stay) return stay;
+  }
 
   // 能推主线就推主线（d / s / r 开头的都是剧情卡）
   const story = usable.filter((action) => /^[srd]/.test(action.id));
@@ -107,9 +114,9 @@ function playOne(seed: number, policy: Policy): RunResult {
   const rng = createRng(seed, 0);
   const ids = autoTrio(seed);
   let state = createRun(seed, ids, ids[0]);
-  const route = policy === 'chain'
-    ? (seed % 2 ? 'signal' : 'raft')
-    : (seed % 2 ? 'raft' : 'signal');
+  const route = policy === 'random'
+    ? (seed % 2 ? 'raft' : 'signal')
+    : (seed % 2 ? 'signal' : 'raft');
 
   let steps = 0;
   while (state.phase !== 'ending' && steps < 60) {
@@ -122,8 +129,8 @@ function playOne(seed: number, policy: Policy): RunResult {
       break;
     }
 
-    const nightWatch = policy === 'chain' ? 'watch' : 'random';
-    const ration = policy === 'chain' ? 'weak' : 'fair';
+    const nightWatch = policy === 'random' ? 'random' : 'watch';
+    const ration = policy === 'random' ? 'fair' : 'weak';
 
     const action = chooseAction(state, policy, rng);
     if (!action) {
@@ -198,10 +205,11 @@ function runBatch(policy: Policy, n: number): Batch {
 const N = 200;
 const CHAIN = runBatch('chain', N);
 const RANDOM = runBatch('random', N);
-const ALL = [...CHAIN.results, ...RANDOM.results];
+const SECRET = runBatch('secret', N);
+const ALL = [...CHAIN.results, ...RANDOM.results, ...SECRET.results];
 
 describe('平衡性回归（前端引擎）', () => {
-  it('每种打法都能稳定跑完 12 天并给出结局', () => {
+  it('每种打法都能稳定跑完 10 天并给出结局', () => {
     expect(CHAIN.none).toBe(0);
     expect(RANDOM.none).toBe(0);
     expect(ALL.every((r) => r.ending)).toBe(true);
@@ -224,7 +232,8 @@ describe('平衡性回归（前端引擎）', () => {
   });
 
   it('v4 隐藏结局在真实对局中可达，且必须 3 人全存活', () => {
-    expect(CHAIN.secret + RANDOM.secret).toBeGreaterThan(0);
+    // 隐藏线本来就要「刻意不留退路」，因此专门用 secret 打法验证可达性
+    expect(SECRET.secret).toBeGreaterThan(0);
     for (const result of ALL) {
       if (result.tier === 'secret') expect(result.alive).toBe(3);
     }

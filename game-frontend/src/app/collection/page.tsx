@@ -15,7 +15,9 @@ import { ENDING_ILLUST, FALLBACK_ILLUST } from '@/game/data/illusts';
 import { asset } from '@/lib/asset';
 import { hasSession } from '@/lib/auth';
 import { isEndingUnlocked, syncEndingCollection } from '@/lib/endingCollection';
-import type { EndingId, EndingTier } from '@/game/state';
+import { DIFFICULTY_BY_ID, TOTAL_DAYS, type EndingId, type EndingTier } from '@/game/state';
+import { fetchRunHistory } from '@/lib/api';
+import type { RunHistoryRecord } from '@/lib/types';
 
 const TIER_COLOR: Record<EndingTier, string> = {
   good: '#6fbf73',
@@ -30,10 +32,18 @@ export default function CollectionPage() {
   const router = useRouter();
   const [unlocked, setUnlocked] = useState<Set<string>>(new Set());
   const [source, setSource] = useState<'local' | 'server'>('local');
+  const [history, setHistory] = useState<RunHistoryRecord[]>([]);
 
   useEffect(() => {
     document.body.classList.add('backdrop-on');
     return () => document.body.classList.remove('backdrop-on');
+  }, []);
+
+  // 结局时间线：最近 30 局，读不到就当作空（演示模式会走本地兜底）
+  useEffect(() => {
+    void fetchRunHistory()
+      .then((list) => setHistory(list))
+      .catch(() => setHistory([]));
   }, []);
 
   useEffect(() => {
@@ -72,7 +82,7 @@ export default function CollectionPage() {
     <>
       <PixelBackdrop weather="day" />
       <div className="pointer-events-none fixed inset-0 -z-10 bg-[#05080b]/45" />
-      <main className="mx-auto w-full max-w-5xl px-3 py-6 pb-24 sm:px-6 sm:pb-6">
+      <main className="mx-auto w-full max-w-5xl px-3 py-6 pb-24 sm:px-6 sm:pb-12">
         {/* 页头 */}
         <header className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-line-soft pb-3">
           <div>
@@ -198,6 +208,55 @@ export default function CollectionPage() {
         <footer className="pt-6 text-center text-[10px] text-[#4f6373]">
           共 {total} 个结局 · 隐藏结局 {ENDING_LIST.filter((e) => e.secret).length} 个
         </footer>
+
+        {/* 结局时间线：每局一条，和上面的「收录」互补 —— 收录看有没有，这里看怎么打的 */}
+        <section className="mt-5" data-run-timeline>
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+            <span className="eyebrow">结局时间线</span>
+            <span className="text-[10px] text-[#5f6d77]">
+              {history.length ? `最近 ${history.length} 局 · 新的在前` : '还没有记录'}
+            </span>
+          </div>
+          {history.length === 0 ? (
+            <p className="border border-line-soft bg-[#080d12]/60 px-3 py-2.5 text-[11px] text-[#5f6d77]">
+              打通一局之后，这里会记下是哪一局、什么结局、活下来几个。
+            </p>
+          ) : (
+            <ol className="space-y-1.5">
+              {history.map((item) => {
+                const ending = ENDING_LIST.find((entry) => entry.id === item.endingId);
+                const color = ending ? TIER_COLOR[ending.tier] : '#8e9ba5';
+                return (
+                  <li
+                    key={item.id}
+                    data-history-row
+                    className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border border-line-soft bg-[#080d12]/60 px-2.5 py-1.5 text-[11px]"
+                  >
+                    <span className="tabular-nums text-[10px] text-[#4f5d67]">
+                      {new Date(item.finishedAt).toLocaleString('zh-CN', {
+                        hour12: false,
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                    <span className="text-[10px] text-[#4f5d67]">槽位 {item.slot}</span>
+                    <span className="font-bold" style={{ color }}>
+                      {ending?.title ?? item.endingId}
+                    </span>
+                    <span className="text-[#8e9ba5] tabular-nums">Day {Math.min(item.day, TOTAL_DAYS)}</span>
+                    <span className="text-[#8e9ba5] tabular-nums">活下来 {item.alive} / 3</span>
+                    <span className="text-[10px] text-[#5f6d77]">
+                      {DIFFICULTY_BY_ID[item.difficulty ?? 'normal']?.label ?? item.difficulty}
+                      {item.route ? ` · ${item.route === 'signal' ? '信号线' : '木筏线'}` : ' · 未选路线'}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </section>
       </main>
     </>
   );

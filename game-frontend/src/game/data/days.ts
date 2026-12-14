@@ -9,7 +9,7 @@
  * 具体派谁去、成功率多少，由 engine 结合角色能力算。
  */
 
-import type { GameState, Route } from '../state';
+import { captainOf, hasPlus, teamSan, type GameState, type Route } from '../state';
 import { createRng, type Rng } from '../rng';
 import { charName, SKILL_LABELS } from './roster';
 import {
@@ -62,7 +62,7 @@ export const DAY_META: Record<number, DayDef> = DAYS.reduce((acc, day) => {
   return acc;
 }, {} as Record<number, DayDef>);
 
-export const TOTAL_DAYS = DAYS.length ? DAYS[DAYS.length - 1].day : 12;
+export const TOTAL_DAYS = DAYS.length ? DAYS[DAYS.length - 1].day : 10;
 
 export interface Action {
   id: string;
@@ -81,6 +81,8 @@ export interface Action {
   lockText: string;
   minWorkers: number;
   maxWorkers: number;
+  /** 只有 1 个人时的成功率惩罚（0 表示不罚） */
+  soloPenalty: number;
   costText: string;
   /** 随机池分类标签（water/food/material/care/risk/build/stay） */
   tag: string;
@@ -119,8 +121,9 @@ function toAction(raw: ScriptAction): Action {
     bad: raw.bad ?? raw.ok,
     lock: raw.lock ?? {},
     lockText: raw.lockText ?? '',
-    minWorkers: Math.max(1, workers),
-    maxWorkers: Math.max(1, raw.workers ?? 2),
+    minWorkers: Math.max(1, raw.minWorkers ?? workers),
+    maxWorkers: Math.max(1, raw.workers ?? 2, raw.minWorkers ?? 1),
+    soloPenalty: Math.max(0, raw.soloPenalty ?? 0),
     costText: staminaCost ? `体力 -${staminaCost}` : '无消耗',
     tag: raw.tag || POOL_TAG[raw.id] || 'story',
   };
@@ -163,7 +166,8 @@ function storyAnchorIds(state: GameState): string[] {
   const route = state.route ?? 'signal';
   const table = meta.routeActions ?? {};
   const list = table[route] ?? table.signal ?? [];
-  // 只保留剧情主线卡（s/r 开头），table 里其余的 p-* 补给卡交给随机池
+  // 只保留剧情主线卡（s/r 开头），table 里其余的 p-* 补给卡交给随机池。
+  // 每天固定保留 1 张，保证主线进度可按；其他的剧情卡（抢修 / 最后调试）走随机池。
   return list.filter((id) => /^[sr]\d/.test(id)).slice(0, 1);
 }
 
@@ -196,8 +200,21 @@ function drawGeneralIds(state: GameState): string[] {
     }
   }
 
-  // 2) 其余名额按权重加权补足（不重复）
+  // 2) 先补到三种分类：否则会抽出「两张食物 + 三张取水」这种一天，
+  //    筏子线当天连一块木材都拿不到，主线只能干等（e2e 也按 3 类做断言）
   let guard = 0;
+  while (picked.length < count && guard++ < 200) {
+    const tags = new Set(picked.map((id) => POOL_TAG[id] ?? 'story'));
+    if (tags.size >= 3) break;
+    const rest = eligible.filter((entry) => !used.has(entry.id));
+    if (!rest.length) break;
+    const fresh = rest.filter((entry) => !tags.has(entry.tag));
+    const entry = rng.weighted(fresh.length ? fresh : rest);
+    picked.push(entry.id);
+    used.add(entry.id);
+  }
+
+  // 3) 其余名额按权重加权补足（不重复）
   while (picked.length < count && guard++ < 200) {
     const rest = eligible.filter((entry) => !used.has(entry.id));
     if (!rest.length) break;
@@ -206,7 +223,7 @@ function drawGeneralIds(state: GameState): string[] {
     used.add(entry.id);
   }
 
-  // 3) 洗牌：让主线卡与随机卡的排列也随天变化
+  // 4) 洗牌：让主线卡与随机卡的排列也随天变化
   for (let i = picked.length - 1; i > 0; i -= 1) {
     const j = rng.int(i + 1);
     [picked[i], picked[j]] = [picked[j], picked[i]];
@@ -214,16 +231,36 @@ function drawGeneralIds(state: GameState): string[] {
   return picked;
 }
 
-/** 隐藏结局线索：第 8 天起以 40% 概率偶遇一张「？？？」卡 */
+/**
+ * 隐藏结局线索卡「？？？」的出现条件。
+ *
+ * 这张卡只有在「本来走得掉」的局面里才有人动这个念头，所以门槛比结局本身更严：
+ *   - 第 8 天起才可能偶遇（前几天连想都不敢想；见 ACTION_POOL_CONFIG.stayFromDay，
+ *     与 g-stay 的 minDay 保持一致，别一边写 8 一边写 10）
+ *   - 三个人都还活着（少一个就不叫「三个人，够了」）
+ *   - 团队SAN ≥ stayMinSan，食物 / 淡水都还有余量（活着且不狼狈）
+ *   - 主线已经动工（signalProgress / raftProgress ≥ stayMinProgress）——
+ *     手里握着能走的方案，才谈得上「选择不走」
+ *   - 满足以上条件后，每天只有 stayChance 的概率偶遇，第 8–10 天最多三次机会
+ */
 function hiddenStayId(state: GameState): string | null {
   const cfg = ACTION_POOL_CONFIG;
   const day = Math.min(state.day, TOTAL_DAYS);
   if (day < cfg.stayFromDay || state.stayForever) return null;
+
+  const alive = state.crew.filter((member) => member.alive);
+  if (alive.length < 3) return null;
+  if (teamSan(state) < cfg.stayMinSan) return null;
+  if (state.food < cfg.stayMinFood || state.water < cfg.stayMinWater) return null;
+
+  const progress = state.route === 'raft' ? state.raftProgress : state.signalProgress;
+  if (progress < cfg.stayMinProgress) return null;
+
   const rng = dayRng(state);
   // 用几次抽样消耗，避免与常规抽卡共用同一个随机值导致强相关
   rng.next();
   rng.next();
-  return rng.chance(0.4) ? 'g-stay' : null;
+  return rng.chance(cfg.stayChance) ? 'g-stay' : null;
 }
 
 export function routeActionIds(state: GameState): string[] {
@@ -246,13 +283,22 @@ export function getDayActions(state: GameState): Action[] {
     .filter((action): action is Action => Boolean(action));
 }
 
+/** 【巧手】建造类行动少花 1 份木材 / 藤蔓（至少 0） */
+function craftDiscount(state: GameState, action: Action, key: string, need: number): number {
+  if (action.skill !== 'build') return need;
+  if (key !== 'wood' && key !== 'vine') return need;
+  if (!hasPlus(state, 'craft')) return need;
+  return Math.max(0, need - 1);
+}
+
 /** 材料/资源不够时返回一句「需要 …」，够则返回 null */
 export function lockReason(state: GameState, action: Action): string | null {
   const missing: string[] = [];
   for (const [key, need] of Object.entries(action.lock)) {
+    const effectiveNeed = craftDiscount(state, action, key, need);
     const have = resourceValue(state, key);
-    if (have < need) {
-      missing.push(`${RESOURCE_LABELS[key] ?? key} ${Math.max(0, have)}/${need}`);
+    if (have < effectiveNeed) {
+      missing.push(`${RESOURCE_LABELS[key] ?? key} ${Math.max(0, have)}/${effectiveNeed}`);
     }
   }
   return missing.length ? `需要 ${missing.join('、')}` : null;
@@ -315,7 +361,8 @@ export interface RouteChoice {
 
 /** Day3 的两条主线卡，文案里拼上队长的名字，显得是「他在说话」 */
 export function routeChoices(state: GameState): RouteChoice[] {
-  const captain = charName(state.captain ?? 'naiwa');
+  // 队长可能已经阵亡，这里要跟当前领队走（否则第 3 天是一句死人在说话）
+  const captain = charName(captainOf(state).id);
   return [
     {
       route: 'signal',

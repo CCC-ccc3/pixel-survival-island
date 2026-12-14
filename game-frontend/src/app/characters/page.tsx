@@ -28,7 +28,7 @@ export default function CharactersPage() {
     <>
       <PixelBackdrop weather="day" />
       <div className="pointer-events-none fixed inset-0 -z-10 bg-[#05080b]/45" />
-      <main className="mx-auto w-full max-w-6xl px-3 py-6 pb-24 sm:px-6 sm:pb-6">
+      <main className="mx-auto w-full max-w-6xl px-3 py-6 pb-24 sm:px-6 sm:pb-12">
         <header className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-line-soft pb-3">
           <div>
             <p className="eyebrow">SURVIVOR FILES</p>
@@ -100,7 +100,7 @@ export default function CharactersPage() {
         </section>
 
         <footer className="pt-6 text-center text-[10px] text-[#4f6373]">
-          共 {CAST.length} 名可选角色 · 每局挑 3 人，其中 1 人为队长（士气 +15，负责口粮与人员调动）
+          共 {CAST.length} 名可选角色 · 每局挑 3 人，其中 1 人为队长（SAN +15，负责口粮与人员调动）
         </footer>
       </main>
     </>

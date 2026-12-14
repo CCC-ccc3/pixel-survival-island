@@ -9,6 +9,7 @@
  *   images/bg/<name>.webp             1920px 宽，q80   —— 全屏背景
  *   images/illust/<name>.webp         1400px 宽，q80   —— 结算弹窗 / 结局页插图
  *   images/illust/<name>-thumb.webp    640px 宽，q76   —— 收录页卡片缩略图
+ *   images/comic/<id>.webp            1400px 宽，q78   —— 漫画过场的分镜（一格一张）
  *   images/characters/<id>.webp        1024px 内，q88  —— 人物立绘（保留透明）
  *   images/characters/<id>-bust.webp    360px 内，q88  —— 头像（保留透明）
  *
@@ -27,6 +28,8 @@ const JOBS = [
   { dir: 'bg', suffix: '', width: 1920, quality: 80 },
   { dir: 'illust', suffix: '', width: 1400, quality: 80 },
   { dir: 'illust', suffix: '-thumb', width: 640, quality: 76 },
+  // 漫画分镜：一格一张，最大显示到 900px 宽左右
+  { dir: 'comic', suffix: '', width: 1100, quality: 72, kernel: 'nearest' },
   { dir: 'characters', suffix: '', width: 1024, quality: 88 },
   { dir: 'characters', suffix: '-bust', width: 360, quality: 88 },
 ];
@@ -59,7 +62,12 @@ for (const job of JOBS) {
       continue;
     }
 
-    const pipeline = sharp(source).resize({ width: job.width, withoutEnlargement: true });
+    // comic 的源图是 320×200，要放大：用最近邻保住像素颗粒
+    const pipeline = sharp(source).resize({
+      width: job.width,
+      withoutEnlargement: !job.kernel,
+      kernel: job.kernel,
+    });
     const buffer = await pipeline.webp({ quality: job.quality, alphaQuality: 90, effort: 6 }).toBuffer();
     await writeFile(target, buffer);
     totalAfter += buffer.length;

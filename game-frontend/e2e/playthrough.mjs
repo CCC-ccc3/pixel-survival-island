@@ -51,12 +51,38 @@ const check = (name, ok, detail = '') => {
   console.log(`  ${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
 };
 
+/** 开场分镜：等四格出齐（可截图留证），再跳进游戏页 */
+const passOpening = async (shotName) => {
+  // 开场是客户端挂载后才出现的，直接 count 会撞上竞态
+  await page.waitForSelector('[data-opening]', { timeout: 4000 }).catch(() => {});
+  const overlay = page.locator('[data-opening]');
+  if ((await overlay.count()) === 0) return false;
+  // 分镜数量会随脚本变，按 DOM 里的实际格数等，而不是写死 4
+  await page
+    .waitForFunction(
+      () => {
+        const panels = document.querySelectorAll('[data-opening-panel]');
+        const shown = document.querySelectorAll('[data-opening-panel][data-shown="1"]');
+        return panels.length > 0 && shown.length === panels.length;
+      },
+      null,
+      { timeout: 20000 },
+    )
+    .catch(() => {});
+  await page.waitForTimeout(500);
+  if (shotName) await shot(shotName);
+  await page.locator('[data-opening-skip]').click();
+  await overlay.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  return true;
+};
+
 const CAST_NAMES = ['奶蛙', '奶粉', '奶察', '奶狗', '奶鼠', '奶蛋', '奶鸡'];
 
 console.log('1) 注册并登录');
 await page.goto(BASE, { waitUntil: 'networkidle' });
 await page.waitForTimeout(500);
 check('登录页标题为「奶岛生存」', /奶岛生存/.test(await page.locator('body').innerText()));
+check('登录页提供「忘记密码」入口', (await page.locator('[data-forgot-password]').count()) === 1);
 await shot('00-login');
 await page.getByRole('button', { name: '注册', exact: true }).click();
 const inputs = page.locator('input');
@@ -91,16 +117,51 @@ check(
 );
 const menuActionsText = await page.locator('[data-menu-actions]').innerText();
 check(
-  '主菜单保留当前存档 / 新游戏 / 继续游戏 / 退出',
+  '主菜单保留三个存档槽与退出',
   (await page.locator('[data-save-slot]').count()) === 1 &&
-    ['新游戏', '继续游戏', '退出'].every((label) => menuActionsText.includes(label)),
+    (await page.locator('[data-slot-card]').count()) === 3 &&
+    menuActionsText.includes('退出'),
 );
 check(
-  '主菜单新增结局收录与角色介绍按钮',
+  '主菜单不再平铺「新游戏 / 继续游戏」两个大按钮',
+  !(await page.locator('[data-menu-new]').count()) && !(await page.locator('[data-menu-continue]').count()),
+);
+check(
+  '主菜单新增结局收录 / 成就收集 / 角色介绍按钮',
   (await page.locator('[data-menu-collection]').count()) === 1 &&
+    (await page.locator('[data-menu-achievements]').count()) === 1 &&
     (await page.locator('[data-menu-characters]').count()) === 1,
 );
 check('主菜单横幅标出 v4 内容规模', /70 张行动卡/.test(menuText) && /58 个随机事件/.test(menuText));
+check('主菜单列出 3 个存档槽', (await page.locator('[data-slot-card]').count()) === 3);
+
+console.log('2.4) 玩法说明页');
+await page.locator('[data-menu-rules]').click();
+await page.waitForURL(/\/rules\/?$/, { timeout: 15000 });
+await page.waitForTimeout(250);
+const rulesText = await page.locator('[data-rules]').innerText();
+check('玩法说明页可达', page.url().includes('/rules'));
+check('规则页给出成功率公式', /成功率\s*=\s*（卡面基础值/.test(rulesText));
+check('规则页给出服从度公式', /服从度\s*=\s*（SAN/.test(rulesText));
+check('规则页列出伤病与结局判定', /受伤/.test(rulesText) && /结局/.test(rulesText) && /隐藏结局/.test(rulesText));
+await shot('01d-rules');
+await page.goto(`${BASE}/menu`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(300);
+
+console.log('2.4) 成就收集页');
+await page.locator('[data-menu-achievements]').click();
+await page.waitForURL(/\/achievements\/?$/, { timeout: 15000 });
+await page.waitForTimeout(400);
+const achievementCards = await page.locator('[data-achievement-card]').count();
+check('成就收集是独立页面', page.url().includes('/achievements'));
+check('成就墙铺出 12 枚奖章', achievementCards === 12, `实际 ${achievementCards} 枚`);
+check(
+  '新账号的成就全部未解锁',
+  (await page.locator('[data-achievement-card][data-unlocked="true"]').count()) === 0,
+);
+await shot('01e-achievements');
+await page.goto(`${BASE}/menu`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(300);
 
 console.log('2.5) 结局收录页：首次进入全部未解锁');
 await page.goto(`${BASE}/collection`, { waitUntil: 'networkidle' });
@@ -145,7 +206,7 @@ await page.getByRole('button', { name: /返回菜单/ }).click();
 await page.waitForURL(/\/menu\/?$/, { timeout: 15000 });
 
 console.log('3) 新游戏：先进选人页');
-await page.getByRole('button', { name: /新游戏/ }).click();
+await page.locator('[data-slot-new="1"]').click();
 await page.waitForURL(/\/crew\/?$/, { timeout: 15000 });
 await page.waitForTimeout(500);
 await shot('02-crew-select');
@@ -160,7 +221,7 @@ check('底部有三个队伍槽位', slotText.filter((text) => text.includes('�
 
 const crewText = await page.locator('body').innerText();
 check('选人页显示正面与负面能力', /＋/.test(crewText) && /−/.test(crewText));
-check('选人页提示队长士气 +15', /15/.test(crewText));
+check('选人页提示队长SAN +15', /15/.test(crewText));
 
 // 点第一个槽位换队长，验证可以指名
 const firstSlot = page.locator('main section.pixel-panel button').filter({ hasText: /队长|空位/ }).first();
@@ -189,6 +250,9 @@ await goBtn.click();
 await page.waitForURL(/\/game\/?$/, { timeout: 15000 });
 await page.waitForTimeout(500);
 check('进入游戏页', true);
+const firstOpening = await passOpening('03a-opening');
+check('首次开局播放漫画分镜（四格逐格渐入）', firstOpening);
+await page.waitForTimeout(400);
 await shot('03-game-day1');
 
 // 主动写一次存档：真实后端模式下游戏页不会自动落库（只有点「保存进度」才写），
@@ -216,6 +280,7 @@ check('随机行动覆盖多个分类', new Set(day1Tags).size >= 3, day1Tags.jo
 // 同一局同一天：刷新后随机行动完全不变（抽卡随机序列与 seed/day 绑定，不消耗主 rng）
 await page.reload({ waitUntil: 'networkidle' });
 await page.waitForTimeout(500);
+check('同一局刷新后不再重播开场', (await page.locator('[data-opening]').count()) === 0);
 if ((await page.locator('.story-layer').count()) > 0) {
   await clickMaybe(page.locator('.story-layer button.pixel-btn-primary').first());
   await page.waitForTimeout(650);
@@ -253,7 +318,7 @@ while (steps < 320) {
     }
     const dialogText = await dialog.innerText();
     if (!sawVerdict) sawVerdict = /成了|有得有失|没成|致命/.test(dialogText);
-    if (!sawStatus) sawStatus = /士气/.test(dialogText) && /生命/.test(dialogText);
+    if (!sawStatus) sawStatus = /SAN/.test(dialogText) && /生命/.test(dialogText);
     if (!sawDayEvent) sawDayEvent = (await dialog.locator('[data-day-event]').count()) > 0;
     if (!sawPortrait) {
       const portraits = dialog.locator('img[data-portrait]');
@@ -282,6 +347,14 @@ while (steps < 320) {
   const nightBtn = page.locator('button:visible:not([disabled])', { hasText: '睡过去' }).first();
   if ((await nightBtn.count()) > 0) {
     if (!sawNightPlan) {
+      const tip = page.locator('[data-watch-tip]');
+      const hasTip = (await tip.count()) > 0;
+      check('首局夜里给一次「夜里有事就值夜」提示', hasTip);
+      if (hasTip) {
+        await tip.getByRole('button', { name: '知道了' }).click();
+        await page.waitForTimeout(250);
+        check('点「知道了」后提示收起', (await page.locator('[data-watch-tip]').count()) === 0);
+      }
       await shot('06-nightplan');
       sawNightPlan = true;
     }
@@ -301,7 +374,7 @@ while (steps < 320) {
     continue;
   }
 
-  const continueBtn = page.locator('button:visible:not([disabled])', { hasText: /查看结局|进入终局判定/ }).first();
+  const continueBtn = page.locator('button:visible:not([disabled])', { hasText: /查看结局/ }).first();
   if ((await continueBtn.count()) > 0) {
     await clickMaybe(continueBtn);
     await page.waitForTimeout(520);
@@ -330,7 +403,7 @@ while (steps < 320) {
 }
 
 check('每次选择后都显示结论条', sawVerdict);
-check('弹窗里能看到三个人的士气 / 生命', sawStatus);
+check('弹窗里能看到三个人的SAN / 生命', sawStatus);
 check('结果弹窗展示出场人物立绘', sawPortrait);
 check('结果弹窗出现白天随机事件插曲', sawDayEvent);
 check('派遣卡片显示人物头像', sawDispatchAvatar);
@@ -341,6 +414,18 @@ check('走完一整局（到达结局页或安全停下）', true, `共 ${steps}
 
 console.log('5) 结局页 + 自动记入结局收录');
 if (page.url().includes('/ending')) {
+  await page.waitForSelector('[data-ending-comic]', { timeout: 4000 }).catch(() => {});
+  const endingComic = page.locator('[data-ending-comic]');
+  const hasEndingComic = (await endingComic.count()) > 0;
+  check('结局页先播漫画式过场', hasEndingComic);
+  if (hasEndingComic) {
+    await shot('08a-ending-comic');
+    const endingPanelCount = await page.locator('[data-ending-panel]').count();
+    check('结局漫画按结局出分镜', endingPanelCount >= 2, `${endingPanelCount} 格`);
+    await page.locator('[data-ending-comic-skip]').click();
+    await page.waitForTimeout(350);
+    check('跳过后回到结局卡', (await page.locator('[data-ending-comic]').count()) === 0);
+  }
   await page.waitForTimeout(400);
   const title = await page.locator('h1').first().innerText();
   check('结局页展示结局标题', Boolean(title), title);
@@ -350,6 +435,49 @@ if (page.url().includes('/ending')) {
   check('结局页显示本局难度', /难度/.test(endingText));
   check('结局页提示已记入结局收录', /已记入/.test(endingText));
   await shot('08-ending');
+
+  // 回归：矮窗口（1087×755）下结局页曾被 flex 压扁 —— 卡片裁掉下半截、整页又不能滚
+  await page.setViewportSize({ width: 1087, height: 755 });
+  await page.waitForTimeout(350);
+  const short = await page.evaluate(() => {
+    const card = document.querySelector('.pixel-panel');
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    return {
+      scrollable: document.documentElement.scrollHeight > window.innerHeight + 2,
+      clipped: card.scrollHeight > card.clientHeight + 4,
+    };
+  });
+  await page.waitForTimeout(350);
+  const restartBtn = page.getByRole('button', { name: /再来一局/ });
+  await restartBtn.scrollIntoViewIfNeeded();
+  const btnBox = await restartBtn.boundingBox();
+  const dockBox = await page.locator('[data-audio-control]').boundingBox();
+  check('矮窗口下结局页可以滚到底', short.scrollable);
+  check('结局卡片不再压扁裁掉内容', !short.clipped);
+  check(
+    '矮窗口下「再来一局」完整可见',
+    Boolean(btnBox) && btnBox.y >= 0 && btnBox.y + btnBox.height <= 756,
+    btnBox ? `bottom=${Math.round(btnBox.y + btnBox.height)}` : '未取到按钮',
+  );
+  check(
+    '音乐开关不压住结局页按钮',
+    Boolean(btnBox && dockBox) &&
+      (dockBox.x >= btnBox.x + btnBox.width ||
+        dockBox.y >= btnBox.y + btnBox.height ||
+        dockBox.x + dockBox.width <= btnBox.x ||
+        dockBox.y + dockBox.height <= btnBox.y),
+  );
+  await page.evaluate(() => window.scrollTo(0, 0));
+
+  // 音量条默认折起，悬停才展开：常驻一整块浮层会压住页面右下角
+  const rangeInput = page.locator('.audio-dock input[type="range"]');
+  check('音量条默认折叠（不占页面）', !(await rangeInput.isVisible()));
+  await page.locator('.audio-dock-chip').hover();
+  await page.waitForTimeout(250);
+  check('悬停后音量条展开', await rangeInput.isVisible());
+  await page.mouse.move(4, 4);
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.waitForTimeout(300);
 
   // v4：一局打完自动解锁，进入收录页核对，并刷新确认本地持久化
   await page.locator('[data-ending-to-collection]').click();
@@ -364,6 +492,14 @@ if (page.url().includes('/ending')) {
     '已解锁卡片带小插图',
     (await page.locator('[data-ending-card][data-unlocked="true"] [data-ending-illust]').count()) >= 1,
   );
+  await page.goto(`${BASE}/achievements`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(500);
+  const unlockedAchievements = await page.locator('[data-achievement-card][data-unlocked="true"]').count();
+  check('打完一局后至少点亮一枚成就', unlockedAchievements >= 1, `${unlockedAchievements} 枚`);
+  await page.goto(`${BASE}/collection`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(400);
+  const historyRows = await page.locator('[data-history-row]').count();
+  check('结局时间线记下这一局', historyRows >= 1, `${historyRows} 条`);
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForTimeout(300);
   check(
@@ -432,11 +568,14 @@ try {
 }
 await shot('09-menu-with-save');
 const saveText = await page.locator('body').innerText();
-check('主菜单显示存档摘要', /Day \d+ \/ 12/.test(saveText));
+check('主菜单显示存档摘要', /Day \d+ \/ 10/.test(saveText));
 check('主菜单显示结局收录进度', /已解锁 \d+ \/ 10/.test(saveText));
-await page.getByRole('button', { name: /继续游戏/ }).click();
-await page.waitForURL(/\/game\/?$/, { timeout: 15000 }).catch(() => {});
-check('继续游戏可恢复进度', page.url().includes('/game'), page.url());
+await page.locator('[data-slot-continue]').first().click();
+await page.waitForURL(/\/(game|ending)\/?$/, { timeout: 15000 }).catch(() => {});
+await passOpening();
+const resumedUrl = page.url();
+// 打完的局读档会落到结局页，这也是「恢复进度」的合法结果
+check('继续游戏可恢复进度', /\/game\/?$|\/ending\/?$/.test(resumedUrl), resumedUrl);
 
 console.log('7) 窄屏适配');
 await page.setViewportSize({ width: 390, height: 844 });

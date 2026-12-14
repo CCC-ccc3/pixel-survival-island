@@ -7,6 +7,8 @@ export interface User {
 
 export interface SaveRecord {
   id: number;
+  /** 槽位 1–3 */
+  slot?: number;
   day: number;
   phase: 'day' | 'night' | 'ending';
   route: 'signal' | 'raft' | null;
@@ -24,6 +26,18 @@ export interface SavePayload {
   phase: 'day' | 'night' | 'ending';
   route: 'signal' | 'raft' | null;
   stateJson: string;
+}
+
+/** 后端返回的一条对局历史（结局时间线） */
+export interface RunHistoryRecord {
+  id: number;
+  endingId: string;
+  day: number;
+  alive: number;
+  difficulty: 'easy' | 'normal' | 'hard';
+  route: 'signal' | 'raft' | null;
+  slot: number;
+  finishedAt: string;
 }
 
 /** 后端返回的一条结局解锁记录 */
