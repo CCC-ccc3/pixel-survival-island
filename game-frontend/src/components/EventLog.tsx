@@ -37,7 +37,7 @@ export default function EventLog({ entries }: EventLogProps) {
           {ordered.map((entry) => {
             const expanded = open === entry.id;
             return (
-              <li key={entry.id}>
+              <li key={entry.id} className="fx-log">
                 <button
                   type="button"
                   onClick={() => setOpen(expanded ? null : entry.id)}

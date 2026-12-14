@@ -175,7 +175,7 @@ export default function EndingPage() {
               <span className="pixel-tag">活下来 {ending.alive} / 3</span>
               <span className="text-[10px] tracking-wider text-muted">撑到第 {Math.min(state.day, TOTAL_DAYS)} 天</span>
             </div>
-            <h1 className="text-shadow-hard mt-2 text-3xl font-black tracking-[0.12em]" style={{ color: accent }}>
+            <h1 className="fx-stamp-lg text-shadow-hard mt-2 text-3xl font-black tracking-[0.12em]" style={{ color: accent }}>
               {ending.title}
             </h1>
             <p className="mt-1 text-[11px] tracking-[0.15em] text-muted">{ending.subtitle}</p>

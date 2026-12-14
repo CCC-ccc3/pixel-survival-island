@@ -8,6 +8,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import CharacterAvatar from '@/components/CharacterAvatar';
 import PixelBackdrop from '@/components/PixelBackdrop';
@@ -150,7 +151,8 @@ export default function CrewPage() {
               key={character.id}
               type="button"
               onClick={() => toggle(character.id)}
-              className={`pixel-panel relative flex gap-2.5 p-2.5 text-left transition-colors hover:border-[#43545f] ${
+              style={{ '--i': CAST.indexOf(character) } as CSSProperties}
+              className={`pixel-panel fx-rise fx-press relative flex gap-2.5 p-2.5 text-left hover:border-[#43545f] ${
                 picked ? 'bg-[#141c24] ring-1 ring-inset ring-amber/35' : ''
               }`}
             >

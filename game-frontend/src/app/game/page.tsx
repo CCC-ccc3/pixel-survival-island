@@ -11,6 +11,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import CharacterAvatar from '@/components/CharacterAvatar';
 import StatusBar from '@/components/StatusBar';
@@ -203,6 +204,9 @@ export default function GamePage() {
   const [tutorialOpen, setTutorialOpen] = useState(false);
   /** 当前正在弹的情境提示（派遣 / 夜晚 / 结算），null = 没有 */
   const [tip, setTip] = useState<TipKey | null>(null);
+  /** 昼夜切换时的一层薄色过场：只是视觉，播完自己卸掉，不参与任何逻辑 */
+  const [wash, setWash] = useState<{ id: number; kind: 'day' | 'night' } | null>(null);
+  const phaseRef = useRef<string | null>(null);
   const openingSeedRef = useRef<number | null>(null);
 
   // 派遣
@@ -403,6 +407,17 @@ export default function GamePage() {
     if (state.phase === 'night' && unseen('night')) setTip('night');
   }, [ready, state, scene, pending, opening, tutorialOpen, tip, busy]);
 
+  // 白天 ↔ 夜晚换场时闪一层色，替掉「场景硬切」的突兀感
+  useEffect(() => {
+    if (!state) return;
+    const prev = phaseRef.current;
+    phaseRef.current = state.phase;
+    if (!prev || prev === state.phase) return;
+    if (state.phase === 'night' || state.phase === 'day') {
+      setWash({ id: Date.now(), kind: state.phase });
+    }
+  }, [state]);
+
   const meta = state ? dayMeta(state) : null;
   const headerMeta = state ? dayMeta({ ...state, day: Math.min(scene?.day ?? state.day, TOTAL_DAYS) }) ?? meta : null;
   const atRouteChoice = Boolean(state && state.day === 3 && state.route === null && state.phase === 'day');
@@ -411,7 +426,14 @@ export default function GamePage() {
   if (!ready || !state || !meta) {
     return (
       <main className="flex min-h-screen items-center justify-center">
-        <p className="text-xs tracking-[0.3em] text-muted">正在登上孤岛…</p>
+        <p className="text-xs tracking-[0.3em] text-muted">
+          正在登上孤岛
+          <span className="fx-dots ml-1" aria-hidden>
+            <span>·</span>
+            <span>·</span>
+            <span>·</span>
+          </span>
+        </p>
       </main>
     );
   }
@@ -475,7 +497,7 @@ export default function GamePage() {
 
         <div className="grid gap-3 lg:grid-cols-[300px_1fr]">
           {/* 左：人物栏 + 状态（窄屏时排到行动区后面，先把今天能做的事摆出来） */}
-          <aside className="order-2 space-y-3 lg:order-1" data-tut-team>
+          <aside className="order-2 min-w-0 space-y-3 lg:order-1" data-tut-team>
             <section className="pixel-panel px-3.5 py-3">
               <div className="mb-2 flex items-baseline justify-between">
                 <h2 className="eyebrow">队伍</h2>
@@ -513,7 +535,7 @@ export default function GamePage() {
           </aside>
 
           {/* 右：剧情 / 行动 */}
-          <section className="order-1 space-y-3 lg:order-2">
+          <section className="order-1 min-w-0 space-y-3 lg:order-2">
             {scene ? null : pending ? (
               /* ---------------- 派遣面板 ---------------- */
               <article className="pixel-panel p-4 sm:p-5">
@@ -549,7 +571,7 @@ export default function GamePage() {
 
                 <p className="mt-3 text-[10px] tracking-[0.2em] text-muted">{captainGone ? '代队长' : '队长'} {captain?.name} 派人 · 点人加进来</p>
                 <div className="mt-1.5 grid gap-2 sm:grid-cols-3" data-tut-dispatch>
-                  {dispatchOptions(state, pending).map((option) => {
+                  {dispatchOptions(state, pending).map((option, optionIndex) => {
                     const picked = assigned.includes(option.id);
                     const character = CHARACTER_BY_ID[option.id];
                     const ob = option.obedience;
@@ -558,7 +580,8 @@ export default function GamePage() {
                         key={option.id}
                         type="button"
                         onClick={() => toggleDispatch(option.id)}
-                        className={`border p-2.5 text-left transition-colors ${
+                        style={{ '--i': optionIndex } as CSSProperties}
+                        className={`fx-rise fx-press border p-2.5 text-left ${
                           picked ? 'border-amber/70 bg-[#141c24]' : 'border-line-soft bg-transparent hover:border-line'
                         }`}
                       >
@@ -628,7 +651,7 @@ export default function GamePage() {
                 )}
 
                 <div className="mt-3 grid gap-2 sm:grid-cols-3" data-tut-watch>
-                  {WATCH_OPTIONS.map((option) => {
+                  {WATCH_OPTIONS.map((option, optionIndex) => {
                     const picked = watch === option.id;
                     return (
                       <button
@@ -638,7 +661,8 @@ export default function GamePage() {
                           setWatch(option.id as WatchMode);
                           if (option.id === 'watch' && !watcher) setWatcher(alive[0]?.id ?? null);
                         }}
-                        className={`border p-2.5 text-left transition-colors ${
+                        style={{ '--i': optionIndex } as CSSProperties}
+                        className={`fx-rise fx-press border p-2.5 text-left ${
                           picked ? 'border-amber/70 bg-[#141c24]' : 'border-line-soft bg-transparent hover:border-line'
                         }`}
                       >
@@ -675,14 +699,15 @@ export default function GamePage() {
                 )}
 
                 <div className="mt-3 grid gap-2 sm:grid-cols-3" data-tut-ration>
-                  {RATION_OPTIONS.map((option) => {
+                  {RATION_OPTIONS.map((option, optionIndex) => {
                     const picked = ration === option.id;
                     return (
                       <button
                         key={option.id}
                         type="button"
                         onClick={() => setRation(option.id as RationMode)}
-                        className={`border p-2.5 text-left transition-colors ${
+                        style={{ '--i': optionIndex } as CSSProperties}
+                        className={`fx-rise fx-press border p-2.5 text-left ${
                           picked ? 'border-amber/70 bg-[#141c24]' : 'border-line-soft bg-transparent hover:border-line'
                         }`}
                       >
@@ -711,8 +736,14 @@ export default function GamePage() {
               </article>
             ) : (
               <>
-                <article className="rule-quote bg-[#060a0e]/55 py-2.5 pr-2" data-day-intro>
-                  <p className="eyebrow">DAY {Math.min(state.day, TOTAL_DAYS)} · 今日</p>
+                <article key={state.day} className="rule-quote fx-rise bg-[#060a0e]/55 py-2.5 pr-2" data-day-intro>
+                  <p className="eyebrow">
+                    DAY{' '}
+                    <span key={state.day} className="fx-tick">
+                      {Math.min(state.day, TOTAL_DAYS)}
+                    </span>{' '}
+                    · 今日
+                  </p>
                   <p className="mt-1.5 whitespace-pre-line text-[13px] leading-[1.95] text-[#c9c4ba]">{dayIntro(state)}</p>
                 </article>
 
@@ -725,7 +756,8 @@ export default function GamePage() {
                         type="button"
                         onClick={() => handleRoute(choice.route)}
                         disabled={busy}
-                        className="group w-full border border-line bg-[#0b1116]/80 p-4 text-left transition-colors hover:border-[#43545f] hover:bg-[#101820]"
+                        style={{ '--i': index } as CSSProperties}
+                        className="group fx-rise fx-press w-full border border-line bg-[#0b1116]/80 p-4 text-left hover:border-[#43545f] hover:bg-[#101820]"
                       >
                         <div className="flex items-start gap-3">
                           <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border border-line text-[10px] font-bold text-[#8e9ba5] group-hover:border-amber group-hover:text-amber">
@@ -756,6 +788,9 @@ export default function GamePage() {
                         lockedReason={action.lockedReason}
                         disabled={busy}
                         tagLabel={action.tagLabel}
+                        tagKey={action.tag}
+                        index={index}
+                        illust={action.illust}
                         secret={action.secret}
                         onSelect={() => openDispatch(action.id)}
                       />
@@ -779,6 +814,15 @@ export default function GamePage() {
           busy={busy}
           locked={Boolean(tip)}
           footnote={state.phase === 'night' ? '点击 / 空格 进入夜晚安排' : undefined}
+        />
+      )}
+
+      {wash && (
+        <div
+          key={wash.id}
+          aria-hidden
+          onAnimationEnd={() => setWash(null)}
+          className={`fx-wash ${wash.kind === 'night' ? 'fx-wash-night' : 'fx-wash-day'}`}
         />
       )}
 

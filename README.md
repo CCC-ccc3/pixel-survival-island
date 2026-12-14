@@ -237,6 +237,24 @@ java -jar target/pixel-survival-backend-1.0.0.jar --spring.profiles.active=h2
 | 复盘页队长没换人 | 游玩中已叫「代队长」，结局页仍按最初选的队长显示 ★ 与名字 | 结局页改用 `captainOf()`，队长阵亡时标签变「代队长」 |
 | 数据库迁移 | 单槽老库升级后 `slot_no` 加不上、三槽全 500 | 实体加 `default 1`，`saveAndFlush` 让唯一键冲突返回 409 而不是 500；旧库迁移步骤写进 `db/schema-mysql.sql` |
 
+### 动效层（v4.9）
+
+界面原本几乎全是静态文字，一眼扫过去分不出哪里能点、哪里变了。这一版补了一层**只做有信息量的动作**的动效，全部由 CSS 驱动，不引入动画库、不写 JS 计时器：
+
+| 场合 | 效果 | 想解决的问题 |
+| --- | --- | --- |
+| 行动卡 / 派遣人选 / 值夜口粮 / 路线卡 | 错峰上浮入场（`--i` × 55ms）、悬停抬 1px + 扫光 | 一列条目同时出现时像一堵墙 |
+| 行动卡 | 每张卡一枚分类像素图标 + 左侧 2px 分类色条 + 56×32 场景缩略图（`*-mini.webp`，平均 2.7KB） | 纯文字分不清「取水」和「食物」 |
+| 结算结论条 | 盖章式落定（1.06 → 1，微转 1.2°） | 结论是整幕最重要的信息，原来只是「出现」 |
+| 资源变动 / 三人状态 | 逐条弹出（45ms 错峰） | 数值变化容易被正文盖过去 |
+| 致命 / 没成 | 全屏一层红雾（640ms）+ 弹窗横向抖 320ms | 受击需要身体感 |
+| 白天 ↔ 夜晚 | 整屏薄色过场（620ms，`pointer-events: none`） | 场景硬切太突兀 |
+| 状态栏数值 | 数字变化时弹一下、见底条形缓慢呼吸 | 「什么时候掉的」看不出来 |
+| 事件日志 | 新条目从左滑入并短暂亮底 | 新记录混在旧记录里 |
+| 结局页标题 | 盖章落定 | 结局揭晓要有一个「落定」的瞬间 |
+
+所有效果都在 `prefers-reduced-motion: reduce` 下一键关闭（位移与动画归零，只保留最终位置）。动效只改视觉，不参与任何结算，也不改 DOM 文本——端到端断言因此不需要为它让步。
+
 ### 新手教程与结局档位（v4.7）
 
 - **新手教程**：第一局进入游戏页时，开场漫画播完后自动弹出一段 8 步聚光引导——左栏队伍与状态、今日行动卡、派遣、夜晚、结算、事件日志、玩法入口，最后一步用一句话讲完整流程。每步把对应区域高亮、其余压暗，卡片里有「上一步 / 下一步 / 跳过」；键盘 `→` `Enter` 下一步、`←` 上一步、`Esc` 跳过。看过（或跳过）一次后记在 `localStorage.psi.tutorial.v1`，以后不再自动弹；想重看随时点顶栏的「教程」。
@@ -298,7 +316,7 @@ pixel-survival-island/
 │   ├── src/lib/                # api.ts auth.ts runStore.ts localBackend.ts
 │   │                           # endingCollection.ts（收录：账号存后端 + 本地缓存）
 │   ├── src/game/__tests__/     # engine.test.ts(23) balance.test.ts(5) v4.test.ts(22)
-│   ├── e2e/playthrough.mjs     # Playwright 端到端验收（102 项）
+│   ├── e2e/playthrough.mjs     # Playwright 端到端验收（103 项）
 │   ├── e2e/pixel-shots.mjs     # 像素视觉截图（含 v4 新页面 / 难度 / 随机事件 / 收录解锁态）
 │   ├── scripts/prepare-characters.mjs   # 立绘抠图 / 裁特写
 │   └── public/images/          # characters/ 头像，bg/ 三态背景，illust/ 14 张剧情插图
@@ -449,7 +467,7 @@ npx tsc --noEmit              # 类型检查
 npm run build                 # 生产构建（12 个路由，含 /rules /achievements /collection /characters）
 
 npm run dev                   # 另开一个终端
-node e2e/playthrough.mjs      # 端到端 102 项（新菜单 / 结局收录 / 角色介绍 / 三档难度 / 新手教程 + 三段情境提示 / 随机行动不漂移 /
+node e2e/playthrough.mjs      # 端到端 103 项（新菜单 / 结局收录 / 角色介绍 / 三档难度 / 新手教程 + 三段情境提示 / 随机行动不漂移 /
                               #  随机事件 / 自动解锁并同步账号 / 清缓存仍解锁 / 派遣 / 值夜 / 结局 / 立绘 / BGM / 0 控制台错误）
 node e2e/pixel-shots.mjs      # 像素视觉验收 31 张（含 v4 新页面 / 难度 / 随机事件 / 收录解锁态 / 移动端）
 node e2e/perf.mjs             # 流畅度体检：桌面 / 手机（4× CPU + 快 3G）两套场景，

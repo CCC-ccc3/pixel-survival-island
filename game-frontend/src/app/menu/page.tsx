@@ -380,7 +380,7 @@ export default function MenuPage() {
               <button
                 type="button"
                 onClick={() => router.push('/collection')}
-                className="group flex items-center justify-between gap-3 border border-line bg-[#0a0f14]/60 px-4 py-3 text-left transition-colors hover:border-[#43545f] hover:bg-[#0e151b]"
+                className="group fx-press flex items-center justify-between gap-3 border border-line bg-[#0a0f14]/60 px-4 py-3 text-left hover:border-[#43545f] hover:bg-[#0e151b]"
                 data-menu-collection
               >
                 <span className="flex items-center gap-2.5">
@@ -395,7 +395,7 @@ export default function MenuPage() {
               <button
                 type="button"
                 onClick={() => router.push('/achievements')}
-                className="group flex items-center justify-between gap-3 border border-line bg-[#0a0f14]/60 px-4 py-3 text-left transition-colors hover:border-[#43545f] hover:bg-[#0e151b]"
+                className="group fx-press flex items-center justify-between gap-3 border border-line bg-[#0a0f14]/60 px-4 py-3 text-left hover:border-[#43545f] hover:bg-[#0e151b]"
                 data-menu-achievements
               >
                 <span className="flex items-center gap-2.5">
@@ -410,7 +410,7 @@ export default function MenuPage() {
               <button
                 type="button"
                 onClick={() => router.push('/characters')}
-                className="group flex items-center justify-between gap-3 border border-line bg-[#0a0f14]/60 px-4 py-3 text-left transition-colors hover:border-[#43545f] hover:bg-[#0e151b]"
+                className="group fx-press flex items-center justify-between gap-3 border border-line bg-[#0a0f14]/60 px-4 py-3 text-left hover:border-[#43545f] hover:bg-[#0e151b]"
                 data-menu-characters
               >
                 <span className="flex items-center gap-2.5">
@@ -423,7 +423,7 @@ export default function MenuPage() {
               <button
                 type="button"
                 onClick={() => router.push('/rules')}
-                className="group flex items-center justify-between gap-3 border border-line bg-[#0a0f14]/60 px-4 py-3 text-left transition-colors hover:border-[#43545f] hover:bg-[#0e151b]"
+                className="group fx-press flex items-center justify-between gap-3 border border-line bg-[#0a0f14]/60 px-4 py-3 text-left hover:border-[#43545f] hover:bg-[#0e151b]"
                 data-menu-rules
               >
                 <span className="flex items-center gap-2.5">

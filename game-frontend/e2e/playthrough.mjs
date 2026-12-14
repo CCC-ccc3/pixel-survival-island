@@ -322,6 +322,17 @@ check(
   `${day1Tags.length} 张 → ${day1TagsAfterReload.length} 张`,
 );
 
+// 游戏页本身也要检查窄屏：行动卡带缩略图后，网格列容易被最小宽度撑出来
+const desktopViewport = page.viewportSize();
+await page.setViewportSize({ width: 375, height: 780 });
+await page.waitForTimeout(420);
+const gameOverflow = await page.evaluate(
+  () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+);
+check('游戏页窄屏无横向滚动（行动卡缩略图不撑破布局）', gameOverflow <= 0, `overflow=${gameOverflow}px`);
+await page.setViewportSize(desktopViewport ?? { width: 1280, height: 900 });
+await page.waitForTimeout(260);
+
 console.log('4) 依次推进：行动 → 派遣 → 夜晚安排');
 let steps = 0;
 let sceneShot = false;

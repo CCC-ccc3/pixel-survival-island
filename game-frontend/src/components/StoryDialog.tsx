@@ -11,6 +11,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import type { Scene } from '@/game/engine';
 import { MENTAL_LABELS, type Delta, type Verdict } from '@/game/state';
 import { TIER_LABEL } from '@/game/data/endings';
@@ -77,17 +78,20 @@ function DeltaChips({ deltas }: { deltas: Delta[] }) {
   if (deltas.length === 0) return null;
   return (
     <div className="flex flex-wrap gap-1.5">
-      {deltas.map((delta) => {
+      {deltas.map((delta, index) => {
         const positive = delta.value > 0;
         return (
           <span
             key={delta.label}
-            className="border px-1.5 py-0.5 text-[11px] font-bold tabular-nums"
-            style={{
-              color: positive ? '#6d9878' : '#bb4c43',
-              borderColor: positive ? '#2f4136' : '#482a26',
-              backgroundColor: positive ? 'rgba(109,152,120,0.08)' : 'rgba(187,76,67,0.08)',
-            }}
+            className="fx-pop border px-1.5 py-0.5 text-[11px] font-bold tabular-nums"
+            style={
+              {
+                '--i': index,
+                color: positive ? '#6d9878' : '#bb4c43',
+                borderColor: positive ? '#2f4136' : '#482a26',
+                backgroundColor: positive ? 'rgba(109,152,120,0.08)' : 'rgba(187,76,67,0.08)',
+              } as CSSProperties
+            }
           >
             {delta.label} {positive ? `+${delta.value}` : delta.value}
           </span>
@@ -218,9 +222,14 @@ export default function StoryDialog({
     return () => window.removeEventListener('keydown', onKey);
   }, [advance, close, reelOn]);
 
+  // 致命 / 没成：整幕给一次受击感（红雾 + 轻微抖动），成了 / 有得有失不加
+  const hit = scene.verdict === 'fatal' || scene.verdict === 'fail';
+
   return (
     <div
-      className="story-layer fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
+      className={`story-layer fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 ${
+        hit ? 'fx-shake' : ''
+      }`}
       data-phase={phase}
       role="dialog"
       aria-modal="true"
@@ -230,6 +239,8 @@ export default function StoryDialog({
           这里不加 backdrop-blur：全屏模糊叠加 300ms 透明度动画会让桌面端掉到 30fps，
           而 1.5px 的模糊在 62% 暗底上肉眼几乎看不出来。 */}
       <div className="story-veil absolute inset-0 bg-[#06090e]/62" data-phase={phase} onClick={advance} />
+
+      {hit && <div className="fx-hit-bad" aria-hidden data-verdict-hit={scene.verdict} />}
 
       <div
         className="story-dialog relative max-h-[92vh] w-full max-w-5xl overflow-y-auto border bg-panel shadow-[0_50px_90px_-40px_rgba(0,0,0,0.95)]"
@@ -317,7 +328,11 @@ export default function StoryDialog({
             {scene.notes.length > 0 && (
               <ul className="hidden shrink-0 space-y-0.5 px-4 py-2.5 sm:block">
                 {scene.notes.map((note, index) => (
-                  <li key={index} className="text-[11px] leading-relaxed text-[#7e8d99]">
+                  <li
+                    key={index}
+                    style={{ '--i': index } as CSSProperties}
+                    className="fx-rise text-[11px] leading-relaxed text-[#7e8d99]"
+                  >
                     · {note}
                   </li>
                 ))}
@@ -332,7 +347,7 @@ export default function StoryDialog({
               const style = VERDICT_STYLE[scene.verdict];
               return (
                 <div
-                  className="mb-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-l px-2.5 py-1.5"
+                  className="fx-stamp mb-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-l px-2.5 py-1.5"
                   data-tut-verdict
                   style={{ borderColor: style.color, backgroundColor: style.bg }}
                 >
@@ -372,7 +387,7 @@ export default function StoryDialog({
 
             {scene.event && (
               <div
-                className="mb-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-l px-2.5 py-1.5"
+                className="fx-rise mb-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-l px-2.5 py-1.5"
                 data-day-event
                 style={{
                   borderColor: scene.event.tone === 'bad' ? '#5c2d29' : '#4a3a22',
@@ -405,12 +420,15 @@ export default function StoryDialog({
                   return (
                     <div
                       key={member.id}
-                      className="flex items-start gap-1 border px-1.5 py-1"
-                      style={{
-                        borderColor: member.alive ? (low ? '#5a2020' : '#2b3f52') : '#2f3742',
-                        backgroundColor: member.alive ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.35)',
-                        opacity: member.alive ? 1 : 0.6,
-                      }}
+                      className="fx-rise flex items-start gap-1 border px-1.5 py-1"
+                      style={
+                        {
+                          '--i': scene.crewStatus?.indexOf(member) ?? 0,
+                          borderColor: member.alive ? (low ? '#5a2020' : '#2b3f52') : '#2f3742',
+                          backgroundColor: member.alive ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.35)',
+                          opacity: member.alive ? 1 : 0.6,
+                        } as CSSProperties
+                      }
                     >
                       {/* 窄屏隐藏小头像，避免把「SAN / 生命」挤到折行；人物图由左侧立绘带承担 */}
                       <div className="mt-0.5 hidden h-7 w-7 shrink-0 overflow-hidden border border-line-soft bg-[#0a1119] sm:block">
@@ -462,7 +480,11 @@ export default function StoryDialog({
               <ul className="mt-3 border-t border-line-soft pt-2.5 sm:hidden">
                 <li className="mb-1 list-none text-[9px] tracking-[0.2em] text-[#5f6d77]">结果与代价</li>
                 {scene.notes.map((note, index) => (
-                  <li key={index} className="text-[11px] leading-relaxed text-[#7e8d99]">
+                  <li
+                    key={index}
+                    style={{ '--i': index } as CSSProperties}
+                    className="fx-rise text-[11px] leading-relaxed text-[#7e8d99]"
+                  >
                     · {note}
                   </li>
                 ))}

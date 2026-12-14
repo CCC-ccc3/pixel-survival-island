@@ -78,13 +78,15 @@ export default function StatusBar({ state }: StatusBarProps) {
                   {stat.label}
                 </span>
                 <span className="text-[13px] font-bold tabular-nums" style={{ color: danger ? '#bb4c43' : stat.color }}>
-                  {value}
+                  <span key={value} className="fx-num">
+                    {value}
+                  </span>
                   <span className="text-[9px] font-normal text-[#3f4a53]"> /{stat.max}</span>
                 </span>
               </div>
               <div className="mt-1 h-[4px] w-full bg-white/10">
                 <div
-                  className="h-full transition-[width] duration-300"
+                  className={`h-full transition-[width] duration-[420ms] ${danger ? 'fx-warn' : ''}`}
                   style={{
                     width: `${Math.max(0, Math.min(100, (value / stat.max) * 100))}%`,
                     backgroundColor: danger ? '#bb4c43' : stat.color,
@@ -165,12 +167,14 @@ export default function StatusBar({ state }: StatusBarProps) {
                   <span className="shrink-0 text-[9px] tracking-[0.08em] text-[#5f6d77]">SAN</span>
                   <div className="h-[4px] flex-1 bg-white/10">
                     <div
-                      className="h-full transition-[width] duration-300"
+                      className={`h-full transition-[width] duration-[420ms] ${mental === 'dementia' ? 'fx-warn' : ''}`}
                       style={{ width: `${Math.max(0, Math.min(100, member.san))}%`, backgroundColor: color }}
                     />
                   </div>
                   <span className="w-6 shrink-0 text-right text-[9px] tabular-nums" style={{ color }}>
-                    {member.san}
+                    <span key={member.san} className="fx-num">
+                      {member.san}
+                    </span>
                   </span>
                 </div>
 

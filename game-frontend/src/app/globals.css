@@ -734,3 +734,334 @@ body.backdrop-on::before {
     animation: none;
   }
 }
+
+/* ================================================================
+   v4.9 动效层
+   原则：只做「有信息量」的动作 —— 东西进来了、按下去了、数值变了、
+   结论落定了。不做无意义的漂浮与弹跳；所有效果都能被
+   prefers-reduced-motion 一键关掉。
+   ================================================================ */
+
+/* 条目入场：错峰上浮。--i 由列表下标传入 */
+@keyframes fx-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.fx-rise {
+  animation: fx-rise 300ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+
+/* 可点条目：悬停抬 1px + 阶梯阴影，按下回弹（像素 UI 的「手感」） */
+.fx-press {
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.fx-press:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px -16px rgba(0, 0, 0, 0.95);
+}
+
+.fx-press:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+/* 悬停扫光：一条极淡的高光扫过，只用在行动卡上 */
+@keyframes fx-sweep {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(120%);
+  }
+}
+
+.fx-sweep {
+  position: relative;
+  overflow: hidden;
+}
+
+.fx-sweep::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 22%, rgba(240, 232, 214, 0.07) 48%, transparent 72%);
+  transform: translateX(-120%);
+}
+
+.fx-sweep:hover::after {
+  animation: fx-sweep 720ms ease-out;
+}
+
+/* 结论条：盖章式落定（略放大 + 微转，落回原位） */
+@keyframes fx-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.06) rotate(-1.2deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.995) rotate(0.4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.fx-stamp {
+  animation: fx-stamp 380ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+.fx-stamp-lg {
+  animation: fx-stamp 560ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+/* 数值小标签：错峰弹出 */
+@keyframes fx-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.94);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(0) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.fx-pop {
+  animation: fx-pop 260ms ease-out both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+
+/* 数字变化时弹一下：靠 key 变化重新挂载触发 */
+@keyframes fx-num {
+  0% {
+    transform: translateY(-3px);
+    filter: brightness(1.7);
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
+}
+
+.fx-num {
+  display: inline-block;
+  animation: fx-num 340ms ease-out both;
+}
+
+/* 见底的条形：缓慢呼吸，提示但不刺眼 */
+@keyframes fx-warn {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.fx-warn {
+  animation: fx-warn 1.9s ease-in-out infinite;
+}
+
+/* 事件日志新条目：从左滑入并短暂亮一下底色 */
+@keyframes fx-log {
+  0% {
+    opacity: 0;
+    transform: translateX(-6px);
+    background-color: rgba(208, 160, 92, 0.1);
+  }
+  60% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.fx-log {
+  animation: fx-log 560ms ease-out both;
+}
+
+/* 昼夜切换：整屏一层薄色，不拦点击，620ms 自己退掉 */
+@keyframes fx-wash {
+  0% {
+    opacity: 0;
+  }
+  22% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.fx-wash {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  pointer-events: none;
+  animation: fx-wash 620ms ease-out both;
+}
+
+.fx-wash-night {
+  background: radial-gradient(circle at 50% 38%, rgba(32, 55, 82, 0.5), rgba(4, 8, 12, 0.88));
+}
+
+.fx-wash-day {
+  background: radial-gradient(circle at 50% 26%, rgba(208, 160, 92, 0.22), transparent 68%);
+}
+
+/* 天数翻动 */
+@keyframes fx-tick {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.fx-tick {
+  display: inline-block;
+  animation: fx-tick 280ms ease-out both;
+}
+
+/* 加载中的三个点 */
+@keyframes fx-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.2;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+.fx-dots span {
+  animation: fx-dot 1.25s infinite;
+}
+
+.fx-dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.fx-dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+/* 按钮：补上位移过渡（只改过渡与位移，不改配色） */
+.pixel-btn {
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 120ms ease;
+}
+
+.pixel-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.pixel-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-rise,
+  .fx-pop,
+  .fx-stamp,
+  .fx-stamp-lg,
+  .fx-num,
+  .fx-log,
+  .fx-tick,
+  .fx-wash,
+  .fx-warn,
+  .fx-dots span,
+  .fx-sweep:hover::after {
+    animation: none;
+  }
+
+  .fx-press:hover:not(:disabled),
+  .fx-press:active:not(:disabled),
+  .pixel-btn:hover:not(:disabled),
+  .pixel-btn:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* 结算受击：致命 / 没成时整屏压一层红雾，640ms 自己退掉 */
+@keyframes fx-hit {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.fx-hit-bad {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, rgba(187, 76, 67, 0.28), rgba(60, 12, 10, 0.42) 70%, transparent);
+  animation: fx-hit 640ms ease-out both;
+}
+
+/* 致命：整个弹窗横向抖一下（320ms，幅度很小，不做廉价震屏） */
+@keyframes fx-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-3px);
+  }
+  45% {
+    transform: translateX(3px);
+  }
+  70% {
+    transform: translateX(-2px);
+  }
+  85% {
+    transform: translateX(1px);
+  }
+}
+
+.fx-shake {
+  animation: fx-shake 320ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-hit-bad,
+  .fx-shake {
+    animation: none;
+  }
+}
