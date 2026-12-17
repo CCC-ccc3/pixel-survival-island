@@ -252,7 +252,7 @@ export default function StoryDialog({
           <div className="min-w-0">
             <h2 className="truncate text-[15px] font-bold tracking-[0.1em] text-sand sm:text-base">{scene.title}</h2>
             <p className="text-[9px] tracking-[0.2em] text-[#5f6d77]">
-              DAY {scene.day} · {KIND_LABEL[scene.kind]}
+              第 {scene.day} 天 · {KIND_LABEL[scene.kind]}
             </p>
           </div>
           <span className="pixel-tag shrink-0">
@@ -403,6 +403,22 @@ export default function StoryDialog({
                 <span className="min-w-0 text-[11px] leading-snug text-[#d6d1c6]">
                   {scene.event.title} · {scene.event.headline}
                 </span>
+              </div>
+            )}
+
+            {scene.reactions && scene.reactions.length > 0 && (
+              <div
+                className="fx-rise mb-2.5 space-y-1 border-l-2 border-amber/50 pl-2.5"
+                data-captain-reactions
+              >
+                <p className="text-[9px] tracking-[0.2em] text-[#5f6d77]">队伍里有人开口了</p>
+                {scene.reactions.map((reaction) => (
+                  <p key={reaction.id} className="text-[11.5px] leading-relaxed text-[#d6d1c6]">
+                    <span className="font-bold text-amber">{reaction.name}</span>
+                    <span className="text-[#7e8d99]">：</span>
+                    {reaction.line}
+                  </p>
+                ))}
               </div>
             )}
 

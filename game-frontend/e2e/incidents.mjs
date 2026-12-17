@@ -69,6 +69,12 @@ let loaded = false;
 let steps = 0;
 while (steps < 320 && !page.url().includes('/ending')) {
   steps += 1;
+  const moment = page.locator('[data-personal-moment]');
+  if (await moment.count()) {
+    await clickMaybe(moment.locator('button').first());
+    await page.waitForTimeout(240);
+    continue;
+  }
   const dialog = page.locator('.story-layer');
   if (await dialog.count()) {
     const reel = page.locator('[data-incident-reel]');

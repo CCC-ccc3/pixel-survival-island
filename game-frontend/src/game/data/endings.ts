@@ -70,3 +70,20 @@ export function endingTier(endingId: EndingId, state: GameState): EndingTier {
   if (ESCAPED_ENDINGS.has(endingId)) return alive >= 3 ? 'good' : alive > 0 ? 'regret' : 'bad';
   return 'bad';
 }
+
+/**
+ * 结局收录页的「模糊线索」：玩家至少通关过一局之后，
+ * 未解锁的普通结局会显示一句不剧透的提示；隐藏结局永远不给线索。
+ */
+export const ENDING_HINTS: Record<EndingId, string> = {
+  rescue: '三个人一起走，让岛的另一头有人看见光。',
+  raft_escape: '自己造一条能扛住第一道浪的路。',
+  signal_lost: '离被看见只差一点——装置还立着吗？',
+  raft_lost: '木筏离岸了，却没能划到航线上。',
+  split: '队伍不是输给风暴，是输给了彼此。',
+  dehydration: '水先见了底。',
+  starvation: '粮袋先见了底。',
+  injury_death: '小伤别拖，药别省。',
+  all_dead: '风暴过去了，岛上没有留下声音。',
+  island_forever: '？？？',
+};

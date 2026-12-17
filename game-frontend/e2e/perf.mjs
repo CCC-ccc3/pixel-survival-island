@@ -213,8 +213,9 @@ async function runScenario(browser, scenario) {
   await phase('注册并进入主菜单', async () => {
     await page.getByRole('button', { name: '注册', exact: true }).click();
     const inputs = page.locator('input');
-    await inputs.nth(0).fill(`perf${suffix}${scenario.key.replace(/-/g, '')}`);
-    await inputs.nth(1).fill(`perf${suffix}@example.com`);
+    const perfUser = `perf${suffix}${scenario.key.replace(/-/g, '')}`;
+    await inputs.nth(0).fill(perfUser);
+    await inputs.nth(1).fill(`${perfUser}@example.com`);
     await inputs.nth(2).fill('123456');
     await page.getByRole('button', { name: /注 册 并 登 录/ }).click();
     await page.waitForURL(/\/menu\/?$/, { timeout: 20000 });
@@ -224,7 +225,7 @@ async function runScenario(browser, scenario) {
 
   // 3) 新游戏 → 选人
   await phase('新游戏 → 选人页', async () => {
-    await page.getByRole('button', { name: /新游戏/ }).click();
+    await page.locator('[data-slot-new="1"]').first().click();
     await page.waitForURL(/\/crew\/?$/, { timeout: 20000 });
     await page.waitForTimeout(500);
   });
@@ -238,6 +239,12 @@ async function runScenario(browser, scenario) {
     await page.getByRole('button', { name: /就这样出发/ }).click();
     await page.waitForURL(/\/game\/?$/, { timeout: 20000 });
     await page.waitForTimeout(600);
+    // 新开局的漫画开场会盖住界面，先跳过再采样
+    await page.waitForSelector('[data-opening]', { timeout: 2500 }).catch(() => {});
+    if (await page.locator('[data-opening]').count()) {
+      await page.locator('[data-opening-skip]').click().catch(() => {});
+      await page.waitForTimeout(400);
+    }
     // 情境提示会盖住面板，测帧率时先标记为已看过
     await page.evaluate(() => {
       for (const key of ['psi.tip.dispatch.v1', 'psi.tip.night.v1', 'psi.tip.result.v1']) {
@@ -261,6 +268,13 @@ async function runScenario(browser, scenario) {
     while (steps < 90 && daysSeen < 5) {
       steps += 1;
       if (page.url().includes('/ending')) break;
+
+      const moment = page.locator('[data-personal-moment]');
+      if ((await moment.count()) > 0) {
+        await clickMaybe(moment.locator('button').first());
+        await page.waitForTimeout(260);
+        continue;
+      }
 
       const dialog = page.locator('.story-layer');
       if ((await dialog.count()) > 0) {

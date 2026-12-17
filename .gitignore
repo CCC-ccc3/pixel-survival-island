@@ -36,3 +36,6 @@ tmpcheck/
 # 预览面板生成的旁挂文件与临时截图
 *.miora
 game-frontend/e2e/shots/_*.png
+
+# 本机启动 MySQL 的辅助脚本（各人服务名不同，不纳入仓库）
+启动 MySQL.bat

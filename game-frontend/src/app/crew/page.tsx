@@ -16,7 +16,6 @@ import { CAST, CHARACTER_BY_ID } from '@/game/data/characters';
 import { CAPTAIN_SAN_BONUS, type MemberId } from '@/game/data/roster';
 import { autoTrio, createRun } from '@/game/engine';
 import { randomSeed } from '@/game/rng';
-import { TOTAL_DAYS } from '@/game/state';
 import { DIFFICULTY_LIST, type Difficulty } from '@/game/state';
 import { saveGame } from '@/lib/api';
 import { hasSession } from '@/lib/auth';
@@ -122,18 +121,16 @@ export default function CrewPage() {
     <>
       <PixelBackdrop weather="day" />
       <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-3 py-5 pb-16 sm:px-4 lg:px-8">
-      <header className="mb-3 flex flex-wrap items-end justify-between gap-3 border-b border-line-soft pb-3">
+      <header className="fx-page-in mb-3 flex flex-wrap items-end justify-between gap-3 border-b border-line-soft pb-3">
         <div>
-          <p className="eyebrow">CHOOSE YOUR CREW</p>
-          <h1 className="font-display mt-1.5 text-[26px] font-black tracking-[0.08em] text-sand sm:text-3xl">
-            挑三个人，定一个队长
+          <p className="eyebrow">组建队伍</p>
+          <h1 className="font-display fx-title-in mt-1.5 text-[26px] font-black tracking-[0.08em] text-sand sm:text-3xl">
+            选择你的队伍
           </h1>
-          <p className="mt-1.5 text-[11.5px] text-[#8e9ba5]">
-            每个角色都带一个正面能力和一个负面能力。队长 SAN 比队员高 {CAPTAIN_SAN_BONUS} 点，负责分配物资与派人干活。
-          </p>
+          <p className="mt-1.5 text-[11.5px] text-[#8e9ba5]">从七名角色中挑选三人，指定一名队长。</p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="pixel-tag">Day 1 / {TOTAL_DAYS} · 风暴倒计时</span>
+          <span className="pixel-tag">生存 10 天</span>
           <button type="button" onClick={() => router.push('/menu')} className="pixel-btn px-2 py-1 text-[11px]">
             ← 菜单
           </button>
@@ -172,7 +169,7 @@ export default function CrewPage() {
               </div>
               {picked && (
                 <span
-                  className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center text-[11px] font-black text-[#0b141d]"
+                  className="fx-sel absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center text-[11px] font-black text-[#0b141d]"
                   style={{ backgroundColor: isCaptain ? '#f2b544' : character.glow }}
                 >
                   {isCaptain ? '★' : order + 1}
@@ -186,8 +183,8 @@ export default function CrewPage() {
       {/* 难度选择 */}
       <section className="pixel-panel mt-3 p-3" data-difficulty-select>
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-1">
-          <h2 className="text-[11px] tracking-[0.25em] text-muted">选择难度 · 影响开局物资、成功率与随机事件</h2>
-          <span className="text-[10px] text-[#5d7386]">一局之内不可更改</span>
+          <h2 className="text-[11px] font-semibold tracking-[0.18em] text-muted">选择难度</h2>
+          <span className="text-[10px] text-[#5d7386]">开局后不可更改</span>
         </div>
         <div className="grid gap-2 sm:grid-cols-3">
           {DIFFICULTY_LIST.map((option) => {
@@ -219,8 +216,8 @@ export default function CrewPage() {
       {/* 三个槽位：点一下换队长 */}
       <section className="pixel-panel mt-3 p-3">
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-1">
-          <h2 className="text-[11px] tracking-[0.25em] text-muted">队伍槽位 · 点槽位指名队长</h2>
-          <span className="text-[10px] text-[#5d7386]">队长 SAN {62 + CAPTAIN_SAN_BONUS} · 队员 SAN 62</span>
+          <h2 className="text-[11px] font-semibold tracking-[0.18em] text-muted">队伍</h2>
+          <span className="text-[10px] text-[#5d7386]">点击槽位指定队长 · 队长 SAN +{CAPTAIN_SAN_BONUS}</span>
         </div>
         <div className="grid gap-2 sm:grid-cols-3">
           {Array.from({ length: TEAM_SIZE }).map((_, index) => {
@@ -233,7 +230,8 @@ export default function CrewPage() {
                 type="button"
                 disabled={!character}
                 onClick={() => id && setCaptain(id)}
-                className={`flex min-h-[64px] items-center gap-2 border p-2 text-left transition-colors ${
+                style={{ '--i': index } as CSSProperties}
+                className={`fx-rise flex min-h-[64px] items-center gap-2 border p-2 text-left transition-colors ${
                   character
                     ? isCaptain
                       ? 'border-amber/70 bg-[#141c24]'
@@ -250,12 +248,12 @@ export default function CrewPage() {
                         {isCaptain && <span className="text-[10px] text-amber">★ 队长</span>}
                       </p>
                       <p className="truncate text-[10px] text-muted">
-                        {isCaptain ? `SAN +${CAPTAIN_SAN_BONUS} · 掌握分配与调动` : '点一下让他当队长'}
+                        {isCaptain ? `SAN +${CAPTAIN_SAN_BONUS} · 负责分配与指挥` : '点击设为队长'}
                       </p>
                     </div>
                   </>
                 ) : (
-                  <p className="text-[11px] text-[#5d7386]">空位 · 从上面挑一个</p>
+                  <p className="text-[11px] text-[#5d7386]">空位</p>
                 )}
               </button>
             );
@@ -264,12 +262,10 @@ export default function CrewPage() {
       </section>
 
       {/* 底部操作 */}
-      <section className="pixel-panel mt-3 flex flex-wrap items-center justify-between gap-3 p-3">
+      <section className="pixel-panel fx-rise-lg mt-3 flex flex-wrap items-center justify-between gap-3 p-3">
         <div className="min-w-0">
           <p className="text-[12px] font-bold text-sand">{hint}</p>
-          <p className="mt-0.5 text-[10px] text-[#5d7386]">
-            种子 {seed} · 同一个种子 + 同一套队伍，随机结果完全可复现
-          </p>
+          <p className="mt-0.5 font-mono text-[10px] tabular-nums text-[#5d7386]">种子 {seed}</p>
           {error && <p className="mt-1 text-[11px] text-danger">{error}</p>}
         </div>
         <div className="flex items-center gap-2">

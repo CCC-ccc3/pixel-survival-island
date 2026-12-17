@@ -22,7 +22,7 @@ type Mode = 'login' | 'register' | 'reset';
 const AUTH_TABS: Mode[] = ['login', 'register'];
 
 const STATS = [
-  { label: '天数', value: '12' },
+  { label: '天数', value: String(TOTAL_DAYS) },
   { label: '难度', value: '3 档' },
   { label: '结局', value: '10 种' },
   { label: '角色', value: '7 名' },
@@ -109,18 +109,18 @@ export default function LoginPage() {
               MILK ISLAND · SURVIVAL
             </span>
           </div>
-          <span className="eyebrow hidden sm:block">PROLOGUE / 10 DAYS</span>
+          <span className="eyebrow hidden sm:block">序章 · 十天</span>
         </header>
 
         <div className="grid flex-1 items-center gap-10 py-10 lg:grid-cols-[1fr_380px] lg:gap-20 lg:py-4">
           {/* 左：封面文案 */}
-          <section className="max-w-2xl">
+          <section className="fx-page-in max-w-2xl">
             <div className="flex items-center gap-2.5">
-              <span className="h-1 w-1 animate-pulse bg-amber" />
+              <span className="fx-glow h-1 w-1 bg-amber" />
               <p className="eyebrow">距风暴登陆，还有 {TOTAL_DAYS} 天</p>
             </div>
 
-            <h1 className="font-display mt-5 text-[44px] font-black leading-[1.06] tracking-[0.08em] text-sand sm:text-6xl lg:text-[68px]">
+            <h1 className="font-display fx-title-in mt-5 text-[44px] font-black leading-[1.06] tracking-[0.08em] text-sand sm:text-6xl lg:text-[68px]">
               奶岛生存
             </h1>
 
@@ -160,10 +160,10 @@ export default function LoginPage() {
 
           {/* 右：登录卡 */}
           <section className="w-full">
-            <div className="border border-line bg-[#070b0f]/82 p-6 backdrop-blur-md sm:p-7">
+            <div className="pixel-panel fx-rise-lg border p-6 backdrop-blur-md sm:p-7">
               <div className="flex items-baseline justify-between">
                 <p className="eyebrow">{mode === 'reset' ? '找回密码' : '登录 / 注册'}</p>
-                <span className="text-[9px] tracking-[0.24em] text-[#4d5a63]">SAVE ON ACCOUNT</span>
+                <span className="text-[9px] tracking-[0.2em] text-[#4d5a63]">账号存档</span>
               </div>
 
               {mode !== 'reset' && (
@@ -274,7 +274,7 @@ export default function LoginPage() {
               {mode === 'reset' ? (
                 <div className="mt-4 space-y-2">
                   <p className="text-[10px] leading-relaxed text-[#5f6d77]">
-                    用注册时填的用户名与邮箱核对身份。课程演示环境不发邮件，核对通过即可直接设置新密码。
+                    通过用户名与邮箱验证身份，验证成功后即可设置新密码。
                   </p>
                   <button
                     type="button"
@@ -286,20 +286,17 @@ export default function LoginPage() {
                 </div>
               ) : (
                 <p className="mt-4 text-[10px] leading-relaxed text-[#5f6d77]">
-                  存档挂在这个账号下，换设备登录可接着上一次的进度。
+                  存档绑定账号，可跨设备继续。
                 </p>
               )}
             </div>
 
-            <p className="mt-4 text-center text-[9px] tracking-[0.22em] text-[#46535c]">
-              课程设计 · NEXT.JS / SPRING BOOT / MYSQL
-            </p>
           </section>
         </div>
 
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft pt-4 text-[9px] tracking-[0.2em] text-[#46535c]">
-          <span>奶岛生存 · v4</span>
-          <span>每日随机行动 / 随机事件 / 三档难度 / 隐藏结局</span>
+          <span>奶岛生存 · v5</span>
+          <span>MILK ISLAND</span>
         </footer>
       </div>
     </main>

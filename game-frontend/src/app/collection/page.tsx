@@ -7,10 +7,11 @@
  */
 
 import { useEffect, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import PixelIcon from '@/components/PixelIcon';
 import PixelBackdrop from '@/components/PixelBackdrop';
-import { ENDING_LIST, TIER_LABEL } from '@/game/data/endings';
+import { ENDING_HINTS, ENDING_LIST, TIER_LABEL } from '@/game/data/endings';
 import { ENDING_ILLUST, FALLBACK_ILLUST } from '@/game/data/illusts';
 import { asset } from '@/lib/asset';
 import { hasSession } from '@/lib/auth';
@@ -84,15 +85,12 @@ export default function CollectionPage() {
       <div className="pointer-events-none fixed inset-0 -z-10 bg-[#05080b]/45" />
       <main className="mx-auto w-full max-w-5xl px-3 py-6 pb-24 sm:px-6 sm:pb-12">
         {/* 页头 */}
-        <header className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-line-soft pb-3">
+        <header className="fx-page-in mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-line-soft pb-3">
           <div>
-            <p className="eyebrow">ENDING ARCHIVE</p>
-            <h1 className="font-display mt-1.5 text-[26px] font-black tracking-[0.1em] text-sand sm:text-3xl">
+            <p className="eyebrow">结局档案</p>
+            <h1 className="font-display fx-title-in mt-1.5 text-[26px] font-black tracking-[0.1em] text-sand sm:text-3xl">
               结局收录
             </h1>
-            <p className="mt-1.5 max-w-xl text-[11.5px] leading-relaxed text-[#8e9ba5]">
-              每打完一局，抵达的结局就会被记在这里。没见过的结局只会留一个锁 —— 得自己走出来才知道写了什么。
-            </p>
           </div>
           <button type="button" onClick={() => router.push('/menu')} className="pixel-btn px-3 py-1.5 text-[11px]">
             ← 返回菜单
@@ -100,7 +98,7 @@ export default function CollectionPage() {
         </header>
 
         {/* 进度条 */}
-        <section className="pixel-panel mb-5 px-3.5 py-3" data-collection-progress data-collection-source={source}>
+        <section className="pixel-panel fx-rise-lg mb-5 px-3.5 py-3" data-collection-progress data-collection-source={source}>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="eyebrow">收录进度</h2>
             <p className="text-sm font-bold tabular-nums text-amber">
@@ -114,14 +112,11 @@ export default function CollectionPage() {
               data-progress-fill
             />
           </div>
-          <p className="mt-2 text-[10px] leading-relaxed text-[#5f6d77]">
-            解锁记录存在账号上，换设备登录同一个账号也在；离线时先记在本机，联网后自动同步。隐藏结局不会给提示。
-          </p>
         </section>
 
         {/* 卡片网格 */}
         <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4" data-ending-grid>
-          {ENDING_LIST.map((ending) => {
+          {ENDING_LIST.map((ending, index) => {
             const isOpen = unlocked.has(ending.id);
             const tier = (ending.tier ?? 'bad') as EndingTier;
             const accent = TIER_COLOR[tier];
@@ -132,8 +127,13 @@ export default function CollectionPage() {
                 key={ending.id}
                 data-ending-card={ending.id}
                 data-unlocked={isOpen ? 'true' : 'false'}
-                className="pixel-panel relative flex flex-col overflow-hidden transition-colors hover:border-[#43545f]"
-                style={!isOpen ? { filter: 'grayscale(1) brightness(0.62)' } : { borderColor: `${accent}88` }}
+                className="pixel-panel fx-rise relative flex flex-col overflow-hidden transition-colors hover:border-[#43545f]"
+                style={
+                  {
+                    '--i': index,
+                    ...(!isOpen ? { filter: 'grayscale(1) brightness(0.62)' } : { borderColor: `${accent}88` }),
+                  } as unknown as CSSProperties
+                }
               >
                 {/* 插图 */}
                 <div
@@ -195,7 +195,11 @@ export default function CollectionPage() {
                         {isSecret ? '？？？' : '尚未解锁'}
                       </h3>
                       <p className="mt-auto text-[10px] leading-snug text-[#5d7386]" data-ending-desc>
-                        {isSecret ? '这个结局不会给任何提示。' : '打通对应的一局，才会显出内容。'}
+                        {isSecret
+                          ? '这个结局不会给任何提示。'
+                          : unlocked.size > 0
+                            ? `线索：${ENDING_HINTS[ending.id as EndingId] ?? '还需要再走远一点。'}`
+                            : '打通对应的一局，才会显出内容。'}
                       </p>
                     </>
                   )}

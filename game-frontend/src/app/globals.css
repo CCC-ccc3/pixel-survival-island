@@ -16,8 +16,12 @@
   --color-sea: #6b93a8;
   --color-mirror: #9fb4c1;
 
-  --font-pixel: ui-monospace, "Consolas", "Menlo", "PingFang SC", "Microsoft YaHei", monospace;
-  --font-display: ui-sans-serif, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  /* 正文改用干净的无衬线，英文数字走系统 UI 字体；等宽只留给种子与少量数据 */
+  --font-pixel: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "HarmonyOS Sans SC",
+    "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-display: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "HarmonyOS Sans SC",
+    "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "JetBrains Mono", Consolas, "Menlo", monospace;
 }
 
 /* 只给「最小高度」，不给固定高度：
@@ -33,7 +37,7 @@ body {
   font-family: var(--font-pixel);
   font-size: 15px;
   line-height: 1.7;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -175,11 +179,12 @@ main {
   background-color: var(--color-line-soft);
 }
 
-/* 小标签：全大写 + 大字距，靠排版而不是靠框线做层次 */
+/* 小标签：全大写 + 适度字距，靠排版而不是靠框线做层次 */
 .eyebrow {
-  font-size: 10px;
-  line-height: 1.4;
-  letter-spacing: 0.3em;
+  font-size: 11px;
+  line-height: 1.5;
+  font-weight: 600;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: #97a5b0;
 }
@@ -742,34 +747,31 @@ body.backdrop-on::before {
    prefers-reduced-motion 一键关掉。
    ================================================================ */
 
-/* 条目入场：错峰上浮。--i 由列表下标传入 */
+/* 条目入场：错峰淡入。--i 由列表下标传入。
+   只做透明度不做位移：卡片与选项里往往有马上要点的按钮，位移动画会让点击等待落位。 */
 @keyframes fx-rise {
   from {
     opacity: 0;
-    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: none;
   }
 }
 
 .fx-rise {
-  animation: fx-rise 300ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
-  animation-delay: calc(var(--i, 0) * 55ms);
+  animation: fx-rise 280ms ease-out both;
+  animation-delay: calc(var(--i, 0) * 45ms);
 }
 
-/* 可点条目：悬停抬 1px + 阶梯阴影，按下回弹（像素 UI 的「手感」） */
+/* 可点条目：悬停用阴影与边框反馈，按下回弹（不用位移过渡，避免点击等待落位） */
 .fx-press {
   transition:
-    transform 150ms ease,
     box-shadow 150ms ease,
     border-color 150ms ease,
     background-color 150ms ease;
 }
 
 .fx-press:hover:not(:disabled) {
-  transform: translateY(-1px);
   box-shadow: 0 10px 22px -16px rgba(0, 0, 0, 0.95);
 }
 
@@ -973,17 +975,16 @@ body.backdrop-on::before {
   animation-delay: 0.3s;
 }
 
-/* 按钮：补上位移过渡（只改过渡与位移，不改配色） */
+/* 按钮：保留颜色与按下位移过渡；悬停不做位移过渡，点击反馈更快 */
 .pixel-btn {
   transition:
     background-color 140ms ease,
     border-color 140ms ease,
-    color 140ms ease,
-    transform 120ms ease;
+    color 140ms ease;
 }
 
 .pixel-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
+  box-shadow: 0 8px 18px -14px rgba(0, 0, 0, 0.9);
 }
 
 .pixel-btn:active:not(:disabled) {
@@ -1063,5 +1064,170 @@ body.backdrop-on::before {
   .fx-hit-bad,
   .fx-shake {
     animation: none;
+  }
+}
+
+/* ================================================================
+   v5.0 视觉整理：更干净的排版语气 + 更细的入场与反馈动效
+   仍然只做「有信息量」的动作：页面进来、标题落定、卡片被选中、
+   插画推近、分隔线展开、主按钮扫光。全部可被 reduced-motion 关闭。
+   ================================================================ */
+
+/* 页面/大区块入场：整体上浮一次，不循环 */
+@keyframes fx-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.fx-page-in {
+  animation: fx-page-in 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* 大标题：字距从松到正常，像定版一样落下来 */
+@keyframes fx-title-in {
+  0% {
+    opacity: 0;
+    letter-spacing: 0.24em;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    letter-spacing: 0.08em;
+    transform: none;
+  }
+}
+
+.fx-title-in {
+  animation: fx-title-in 680ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* 小圆点/指示灯：缓慢呼吸，比 animate-pulse 更柔 */
+@keyframes fx-glow {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.35);
+  }
+}
+
+.fx-glow {
+  animation: fx-glow 2.4s ease-in-out infinite;
+}
+
+/* 卡片被选中：轻弹一下，给一次明确的「拿起来了」的反馈 */
+@keyframes fx-sel {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.025);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.fx-sel {
+  animation: fx-sel 300ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+/* 整块面板入场：只做淡入，不做位移。
+   面板里通常放着马上要点的按钮（派出去 / 睡过去 / 继续），位移动画会让点击等待落位，
+   实测把自动化点击延迟从 ~150ms 抬到 400ms+；淡入保留层次感又不耽误操作。 */
+@keyframes fx-rise-lg {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.fx-rise-lg {
+  animation: fx-rise-lg 320ms ease-out both;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+
+/* 结局插画：缓慢推近，停住而不是来回晃 */
+@keyframes fx-kenburns {
+  from {
+    transform: scale(1.03);
+  }
+  to {
+    transform: scale(1.12);
+  }
+}
+
+.fx-kenburns {
+  animation: fx-kenburns 9s ease-out both;
+}
+
+/* 分隔线：从左向右展开 */
+@keyframes fx-divider {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.fx-divider {
+  transform-origin: left;
+  animation: fx-divider 700ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+
+/* 主按钮悬停扫光：骨白底上掠过一道高光 */
+.pixel-btn-primary {
+  position: relative;
+  overflow: hidden;
+}
+
+.pixel-btn-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, 0.55) 50%, transparent 68%);
+  transform: translateX(-130%);
+}
+
+.pixel-btn-primary:hover:not(:disabled)::after {
+  animation: fx-sweep 760ms ease-out;
+}
+
+/* 链接/小按钮的悬停：字距轻微收紧，读起来更利落 */
+.text-link {
+  transition: color 140ms ease, letter-spacing 140ms ease;
+}
+
+.text-link:hover {
+  letter-spacing: 0.06em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-page-in,
+  .fx-title-in,
+  .fx-glow,
+  .fx-sel,
+  .fx-rise-lg,
+  .fx-kenburns,
+  .fx-divider,
+  .pixel-btn-primary:hover:not(:disabled)::after {
+    animation: none;
+  }
+
+  .text-link:hover {
+    letter-spacing: inherit;
   }
 }

@@ -354,6 +354,14 @@ while (steps < 320) {
   const url = page.url();
   if (url.includes('/ending')) break;
 
+  // 角色个人小事件：结算后偶尔弹出，先关掉再继续
+  const moment = page.locator('[data-personal-moment]');
+  if ((await moment.count()) > 0) {
+    await clickMaybe(moment.locator('button').first());
+    await page.waitForTimeout(260);
+    continue;
+  }
+
   // 情境提示：首次走到派遣 / 夜晚 / 结算时自动弹，先记一笔再关掉，否则挡住后面的点击
   const tipLayer = page.locator('[data-tutorial][data-tip-key]');
   if ((await tipLayer.count()) > 0) {
@@ -624,7 +632,7 @@ try {
 }
 await shot('09-menu-with-save');
 const saveText = await page.locator('body').innerText();
-check('主菜单显示存档摘要', /Day \d+ \/ 10/.test(saveText));
+check('主菜单显示存档摘要', /第 \d+ 天 \/ 10/.test(saveText));
 check('主菜单显示结局收录进度', /已解锁 \d+ \/ 10/.test(saveText));
 await page.locator('[data-slot-continue]').first().click();
 await page.waitForURL(/\/(game|ending)\/?$/, { timeout: 15000 }).catch(() => {});

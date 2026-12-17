@@ -10,10 +10,11 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import PixelIcon from '@/components/PixelIcon';
 import PixelBackdrop from '@/components/PixelBackdrop';
-import { CAST } from '@/game/data/characters';
+import { CAST, CHARACTER_BY_ID } from '@/game/data/characters';
 import { DIFFICULTY_BY_ID, TOTAL_DAYS, type Difficulty, type GameState } from '@/game/state';
 import { collectionProgress, isEndingUnlocked, syncEndingCollection } from '@/lib/endingCollection';
 import { achievementCount } from '@/game/achievements';
@@ -39,6 +40,7 @@ export default function MenuPage() {
   const [progress, setProgress] = useState({ unlocked: 0, total: ENDING_LIST.length });
   const [achievements, setAchievements] = useState({ unlocked: 0, total: 12 });
   const [slotDifficulty, setSlotDifficulty] = useState<Record<number, Difficulty>>({});
+  const [slotCrew, setSlotCrew] = useState<Record<number, string[]>>({});
   /** 本机实时快照（按槽位）：服务端存档只在「保存进度」时写，没保存就回菜单时它可能是旧的 */
   const [runs, setRuns] = useState<Array<{ slot: number; snapshot: RunSnapshot | null }>>([]);
 
@@ -48,15 +50,21 @@ export default function MenuPage() {
       setSaves(list);
       setRuns(listRuns());
       const diffs: Record<number, Difficulty> = {};
+      const crews: Record<number, string[]> = {};
       for (const record of list) {
         try {
           const parsed = JSON.parse(record.stateJson) as GameState;
           diffs[record.slot ?? 1] = parsed.difficulty ?? 'normal';
+          crews[record.slot ?? 1] = (parsed.crew ?? []).map(
+            (member) => CHARACTER_BY_ID[member.id]?.name ?? member.id,
+          );
         } catch {
           diffs[record.slot ?? 1] = 'normal';
+          crews[record.slot ?? 1] = [];
         }
       }
       setSlotDifficulty(diffs);
+      setSlotCrew(crews);
     } catch (err) {
       setError(err instanceof Error ? err.message : '读取存档失败');
     } finally {
@@ -122,7 +130,7 @@ export default function MenuPage() {
   const startInSlot = (slot: number) => {
     if (busy) return;
     const view = slotViews.find((item) => item.slot === slot);
-    if (view?.day != null && !window.confirm(`槽位 ${slot} 已有存档（Day ${view.day}），开始新游戏会覆盖它，确定吗？`)) return;
+    if (view?.day != null && !window.confirm(`槽位 ${slot} 已有存档（第 ${view.day} 天），开始新游戏会覆盖它，确定吗？`)) return;
     setCurrentSlot(slot);
     // 先去选人页挑三个人、定队长、选难度，队伍定下来才创建存档
     router.push('/crew');
@@ -197,6 +205,9 @@ export default function MenuPage() {
         local && (!record || new Date(local.updatedAt).getTime() > new Date(record.updatedAt).getTime()),
       );
       const fromLocal = localNewer && local;
+      const localCrewNames = local
+        ? (local.state.crew ?? []).map((member) => CHARACTER_BY_ID[member.id]?.name ?? member.id)
+        : [];
       return {
         slot,
         // 第 10 夜结算后 day 会进位到 11，展示时压回 10，免得出现「Day 11 / 10」
@@ -208,11 +219,12 @@ export default function MenuPage() {
           : record
             ? slotDifficulty[slot] ?? 'normal'
             : null,
+        crewNames: fromLocal ? localCrewNames : record ? slotCrew[slot] ?? [] : [],
         updatedAt: fromLocal ? local!.updatedAt : record ? record.updatedAt : null,
         localNewer,
       };
     });
-  }, [saves, runs, slotDifficulty]);
+  }, [saves, runs, slotDifficulty, slotCrew]);
 
   const activeSlot = getCurrentSlot();
 
@@ -264,19 +276,19 @@ export default function MenuPage() {
 
         <div className="flex flex-1 flex-col justify-center py-10 lg:py-12">
           {/* 标题封面 */}
-          <section data-menu-hero>
+          <section className="fx-page-in" data-menu-hero>
             <div className="flex items-center gap-2.5">
-              <span className="h-1 w-1 animate-pulse bg-amber" />
+              <span className="fx-glow h-1 w-1 bg-amber" />
               <p className="eyebrow">距风暴登陆，还有 {TOTAL_DAYS} 天</p>
             </div>
 
-            <h1 className="font-display mt-4 text-[40px] font-black leading-[1.08] tracking-[0.08em] text-sand sm:text-5xl">
+            <h1 className="font-display fx-title-in mt-4 text-[40px] font-black leading-[1.08] tracking-[0.08em] text-sand sm:text-5xl">
               奶岛生存
             </h1>
 
             <p className="mt-4 max-w-xl text-[12.5px] leading-[1.95] text-[#b3bec7]">
               每天能做什么都是随机的，能派谁去也要看他们还听不听你的。
-              先挑三个人、定一名队长、选一个难度 —— 或者，试着找出那条不打算离开的路。
+              带着三人的小队，在风暴登陆前活下去。
             </p>
 
             <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1.5 border-t border-line-soft pt-3.5">
@@ -299,7 +311,7 @@ export default function MenuPage() {
             </div>
 
             <div className="grid gap-2 sm:grid-cols-3">
-              {slotViews.map((view) => {
+              {slotViews.map((view, index) => {
                 const filled = view.day !== null;
                 const isActive = view.slot === activeSlot && filled;
                 return (
@@ -307,7 +319,8 @@ export default function MenuPage() {
                     key={view.slot}
                     data-slot-card={view.slot}
                     data-slot-filled={filled ? '1' : '0'}
-                    className={`border px-3 py-2.5 ${
+                    style={{ '--i': index } as CSSProperties}
+                    className={`fx-rise border px-3 py-2.5 ${
                       isActive ? 'border-amber/60 bg-[#141c24]' : 'border-line bg-[#070b0f]/70'
                     }`}
                   >
@@ -319,13 +332,16 @@ export default function MenuPage() {
                     {filled ? (
                       <>
                         <p className="mt-1 text-[12px] tabular-nums text-[#c9c4ba]">
-                          Day {view.day} <span className="text-[#5f6d77]">/ {TOTAL_DAYS}</span>
+                          <span className="tabular-nums">第 {view.day} 天</span> <span className="text-[#5f6d77]">/ {TOTAL_DAYS}</span>
                           <span className="ml-2 text-[10px] text-[#8e9ba5]">
                             {view.phase === 'night' ? '夜晚' : view.phase === 'ending' ? '已结束' : '白天'}
                           </span>
                         </p>
+                        <p className="mt-0.5 truncate text-[10px] text-[#8e9ba5]" data-slot-crew>
+                          队伍：{view.crewNames.length ? view.crewNames.join(' / ') : '—'}
+                        </p>
                         <p className="mt-0.5 truncate text-[10px] text-[#6f7d87]">
-                          {view.route ? ROUTE_TEXT[view.route] : '未选路线'}
+                          路线：{view.route ? ROUTE_TEXT[view.route] : '未选路线'}
                           {view.difficulty ? ` · ${DIFFICULTY_BY_ID[view.difficulty].label}` : ''}
                           {view.localNewer ? ' · 本机较新' : ''}
                         </p>
@@ -380,7 +396,8 @@ export default function MenuPage() {
               <button
                 type="button"
                 onClick={() => router.push('/collection')}
-                className="group fx-press flex items-center justify-between gap-3 border border-line bg-[#0a0f14]/60 px-4 py-3 text-left hover:border-[#43545f] hover:bg-[#0e151b]"
+                style={{ '--i': 0 } as CSSProperties}
+                className="group fx-rise fx-press flex items-center justify-between gap-3 border border-line bg-[#0a0f14]/60 px-4 py-3 text-left hover:border-[#43545f] hover:bg-[#0e151b]"
                 data-menu-collection
               >
                 <span className="flex items-center gap-2.5">
@@ -395,7 +412,8 @@ export default function MenuPage() {
               <button
                 type="button"
                 onClick={() => router.push('/achievements')}
-                className="group fx-press flex items-center justify-between gap-3 border border-line bg-[#0a0f14]/60 px-4 py-3 text-left hover:border-[#43545f] hover:bg-[#0e151b]"
+                style={{ '--i': 1 } as CSSProperties}
+                className="group fx-rise fx-press flex items-center justify-between gap-3 border border-line bg-[#0a0f14]/60 px-4 py-3 text-left hover:border-[#43545f] hover:bg-[#0e151b]"
                 data-menu-achievements
               >
                 <span className="flex items-center gap-2.5">
@@ -410,7 +428,8 @@ export default function MenuPage() {
               <button
                 type="button"
                 onClick={() => router.push('/characters')}
-                className="group fx-press flex items-center justify-between gap-3 border border-line bg-[#0a0f14]/60 px-4 py-3 text-left hover:border-[#43545f] hover:bg-[#0e151b]"
+                style={{ '--i': 2 } as CSSProperties}
+                className="group fx-rise fx-press flex items-center justify-between gap-3 border border-line bg-[#0a0f14]/60 px-4 py-3 text-left hover:border-[#43545f] hover:bg-[#0e151b]"
                 data-menu-characters
               >
                 <span className="flex items-center gap-2.5">
@@ -423,7 +442,8 @@ export default function MenuPage() {
               <button
                 type="button"
                 onClick={() => router.push('/rules')}
-                className="group fx-press flex items-center justify-between gap-3 border border-line bg-[#0a0f14]/60 px-4 py-3 text-left hover:border-[#43545f] hover:bg-[#0e151b]"
+                style={{ '--i': 3 } as CSSProperties}
+                className="group fx-rise fx-press flex items-center justify-between gap-3 border border-line bg-[#0a0f14]/60 px-4 py-3 text-left hover:border-[#43545f] hover:bg-[#0e151b]"
                 data-menu-rules
               >
                 <span className="flex items-center gap-2.5">
@@ -447,14 +467,11 @@ export default function MenuPage() {
             {error && <p className="pt-1 text-center text-[11px] text-danger">{error}</p>}
           </section>
 
-          <p className="mt-6 text-[10px] leading-relaxed text-[#5b6871]">
-            提醒：存档挂在这个账号下，共三个槽位。打通一局会自动记入结局收录与成就，换设备登录也还在。
-          </p>
         </div>
 
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft pt-3 text-[9px] tracking-[0.2em] text-[#46535c]">
-          <span>奶岛生存 · v4</span>
-          <span>每日随机行动 / 大量随机事件 / 三档难度 / 隐藏结局</span>
+          <span>奶岛生存 · v5</span>
+          <span>MILK ISLAND</span>
         </footer>
       </main>
     </>

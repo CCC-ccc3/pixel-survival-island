@@ -22,6 +22,7 @@ import type {
   EndingTier,
   GameState,
   LogEntry,
+  MentalState,
   Route,
   Tone,
   Verdict,
@@ -32,6 +33,7 @@ import {
   aliveMembers,
   appendLog,
   applyToughSaves,
+  bumpDeed,
   captainOf,
   changeSan,
   changeSanAll,
@@ -52,6 +54,7 @@ import {
   plusOwner,
   SCORE,
   statusChanges,
+  statusLabelsOf,
   teamSan,
   TOTAL_DAYS,
   type Difficulty,
@@ -84,10 +87,17 @@ import { DAY_EVENTS, EVENTS, LATE_GAME, type EffectOp, type EventDef } from './d
 import { EffectCtx, applyEffects, type EffectTuning } from './effects';
 import { ENDING_ILLUST, FALLBACK_ILLUST } from './data/illusts';
 import { deriveIncidents, type Incident } from './incidents';
+import { pickPersonalMoments, type PersonalMoment } from './personalMoments';
 
 export interface StatusFlag {
   label: string;
   on: boolean;
+}
+
+export interface SceneReaction {
+  id: MemberId;
+  name: string;
+  line: string;
 }
 
 export interface Scene {
@@ -114,11 +124,15 @@ export interface Scene {
   event?: { title: string; headline: string; tone: string };
   /** 结算前后对比出的伤病 / 死亡事件，供剧情弹窗播放动画插图 */
   incidents?: Incident[];
+  /** 队长阵亡时，剩下的人各说一句 */
+  reactions?: SceneReaction[];
 }
 
 export interface StepResult {
   state: GameState;
   scene: Scene;
+  /** 本幕结算后触发的角色个人小事件（一局一次），由界面排队播放 */
+  moments?: PersonalMoment[];
 }
 
 /* -------------------------------- 开局 -------------------------------- */
@@ -165,6 +179,10 @@ export interface DispatchOption {
   /** 负面能力提醒，例如「体力 +1」 */
   warn: string;
   obedience: number;
+  /** 当前伤病标签与精神状态，供派遣卡直接展示 */
+  statuses: string[];
+  mental: MentalState;
+  san: number;
 }
 
 export function dispatchOptions(state: GameState, action: Action): DispatchOption[] {
@@ -180,6 +198,9 @@ export function dispatchOptions(state: GameState, action: Action): DispatchOptio
       points: skillScore(member.id, action.skill),
       warn: warn.join('、'),
       obedience: obedience(member),
+      statuses: statusLabelsOf(member),
+      mental: mentalOf(member),
+      san: member.san,
     };
   });
 }
@@ -277,6 +298,46 @@ function dispatchNote(action: Action, assigned: MemberId[]): string {
     return `${charName(id)}（${tag}）`;
   });
   return `派遣：${parts.join('、')} → 《${action.title}》`;
+}
+
+/** 本次结算里新掉血或新添伤病的人 */
+function newlyHurtIds(prev: GameState, state: GameState): MemberId[] {
+  return state.crew
+    .filter((member) => {
+      const before = getMember(prev, member.id);
+      if (!before) return false;
+      if (member.hp < before.hp) return true;
+      return (Object.keys(member.statuses) as Array<keyof typeof member.statuses>).some(
+        (key) => member.statuses[key] && !before.statuses[key],
+      );
+    })
+    .map((member) => member.id);
+}
+
+/** 队长阵亡时，每个幸存者说一句不同的话（按说话人自己的口吻） */
+const CAPTAIN_DEATH_LINES: Record<MemberId, string> = {
+  naiwa: '……他昨天还说，等回去了要好好洗个澡。',
+  naifen: '绳结我还没打完……他答应过要看着我打完的。',
+  nacha: '我尽力了。……你们别这么看着我。',
+  naigou: '我闻到血味的时候，已经晚了。',
+  naishu: '他口袋里还有半块饼，是留给谁的？',
+  naidan: '……我该替他挡那一下的。',
+  naiji: '天还没亮……他怎么能先睡。',
+};
+
+function captainDeathReactions(prev: GameState, state: GameState): SceneReaction[] | undefined {
+  const capBefore = getMember(prev, prev.captain);
+  const capNow = getMember(state, state.captain);
+  if (!capBefore?.alive || !capNow) return undefined;
+  // 只认「阵亡」，自己走掉不算
+  if (capNow.alive || capNow.fled) return undefined;
+  const survivors = aliveMembers(state).slice(0, 2);
+  if (!survivors.length) return undefined;
+  return survivors.map((member) => ({
+    id: member.id,
+    name: charName(member.id),
+    line: CAPTAIN_DEATH_LINES[member.id] ?? '……',
+  }));
 }
 
 /* -------------------------------- 行动 -------------------------------- */
@@ -393,13 +454,30 @@ export function performAction(prev: GameState, actionId: string, assigned?: Memb
     }
   }
 
-  autoMedic(state, picked, notes, rng);
+  const medicHelped = autoMedic(state, picked, notes, rng);
   // 【厚壳】必须在 reap 之前判定：hp 归零的人一旦被 reap 标记 alive=false，
   // applyToughSaves 的 `!member.alive` 就会跳过他，"保命一次"便永远不生效。
   applyToughSaves(state);
   reap(state, notes);
   clamp(state);
   state.rngCalls = rng.used;
+
+  // 本局事迹（结局复盘用）
+  for (const id of picked) {
+    bumpDeed(state, id, 'actions');
+    bumpDeed(state, id, good ? 'successes' : 'failures');
+    if (good && action.skill === 'treat') bumpDeed(state, id, 'heals');
+  }
+  const hurtIds = newlyHurtIds(prev, state);
+  const moments = pickPersonalMoments(prev, state, {
+    phase: 'day',
+    actionSkill: action.skill,
+    assigned: picked,
+    success: good,
+    medicHelped,
+    hurtIds,
+  });
+  const reactions = captainDeathReactions(prev, state);
 
   const deltas = diffDeltas(prev, state);
   const status = statusChanges(prev, state);
@@ -424,6 +502,7 @@ export function performAction(prev: GameState, actionId: string, assigned?: Memb
     crewStatus: crewSnapshot(state),
     event: eventTag,
     incidents: deriveIncidents(prev, state, mentalOf),
+    reactions,
   };
   state.phase = 'night';
 
@@ -434,34 +513,43 @@ export function performAction(prev: GameState, actionId: string, assigned?: Memb
     state.phase = 'ending';
     const endScene = endingScene(state, forced, deltas, notes);
     pushLog(state, 'day', 'ending', endScene);
-    return { state, scene: endScene };
+    return { state, scene: endScene, moments };
   }
 
   pushLog(state, 'day', 'action', scene);
 
   const early = earlyEnding(state, deltas, notes);
-  if (early) return early;
-  return { state, scene };
+  if (early) return { ...early, moments };
+  return { state, scene, moments };
 }
 
 /** 队里有【急救】就顺手处理一个伤员（25% 概率顾不过来；伤口、中毒、高烧都能压） */
-function autoMedic(state: GameState, picked: MemberId[], notes: string[], rng: Rng): void {
+function autoMedic(state: GameState, picked: MemberId[], notes: string[], rng: Rng): boolean {
   void picked;
   const medicId = crewIds(state).find((id) => getMember(state, id)?.alive && plusKey(id) === 'medic');
-  if (!medicId) return;
-  if (rng.chance(0.25)) return;
+  if (!medicId) return false;
+  if (rng.chance(0.25)) return false;
   const wounded = aliveMembers(state).filter((m) => m.statuses.injury || m.statuses.poisoned || m.statuses.fever);
-  if (!wounded.length) return;
+  if (!wounded.length) return false;
   const target = wounded[0];
+  let helped = false;
   for (const key of ['injury', 'poisoned', 'fever'] as const) {
     if (target.statuses[key]) {
       notes.push(...cureStatus(state, target.id, key));
       const what = key === 'injury' ? '伤口' : key === 'poisoned' ? '毒' : '高烧';
       notes.push(`【急救】${charName(medicId)} 把 ${charName(target.id)} 的${what}处理了，绷带没动`);
       if (key === 'injury') heal(state, target.id, 2);
+      bumpDeed(state, medicId, 'heals');
+      const deed = state.deeds?.[medicId];
+      if (deed) {
+        deed.helped = deed.helped ?? [];
+        deed.helped.push(charName(target.id));
+      }
+      helped = true;
       break;
     }
   }
+  return helped;
 }
 
 /* -------------------------------- 路线 -------------------------------- */
@@ -492,6 +580,130 @@ export function lockRoute(prev: GameState, route: Exclude<Route, null>): StepRes
 /* -------------------------------- 夜晚 -------------------------------- */
 
 const DETECTABLE = new Set(['night_beast', 'night_supply_loss', 'night_rat', 'night_storm']);
+
+/** 今晚的夜间事件权重池（结算与预报共用，保证口径一致） */
+function nightWeightedPool(state: GameState) {
+  const days = Math.min(state.day, TOTAL_DAYS);
+  const diff = difficultyOf(state);
+  let pool = EVENTS.filter(
+    (event) => event.night && Number(event.minDay ?? 1) <= days && days <= Number(event.maxDay ?? TOTAL_DAYS),
+  );
+  if (!pool.length) pool = EVENTS.filter((event) => event.id === 'night_safe');
+  const lateFactor = days >= LATE_GAME.fromDay ? LATE_GAME.nightBadWeight : 1;
+  return pool.map((event) => ({
+    ...event,
+    weight:
+      event.tone === 'bad' || event.tone === 'grim'
+        ? Math.max(1, Math.round(event.weight * diff.badEventWeight * lateFactor))
+        : event.weight,
+  }));
+}
+
+/**
+ * 听天由命模式下今晚轮到谁：真随机抽一个活人（每次调用重新掷，不绑种子 / 天数）。
+ * 界面先掷一次并记住，确认过夜时把同一个人传给 resolveNight，保证「看到谁就是谁」。
+ */
+export function rollRandomWatcher(state: GameState): MemberId | null {
+  const alive = aliveMembers(state);
+  if (!alive.length) return null;
+  return alive[Math.floor(Math.random() * alive.length)].id;
+}
+
+export interface NightOutlook {
+  /** 今晚出现坏 / 凶事件的概率（按当前难度与天数加权） */
+  dangerChance: number;
+  /** 今晚值守的人（随机模式为抽中的人） */
+  watcherId: MemberId | null;
+  watcherName: string | null;
+  /** 守夜人实际保持清醒的概率 */
+  effectiveChance: number;
+  /** 夜间事件被守夜拦下的综合概率 */
+  interceptChance: number;
+  isDawn: boolean;
+  /** 守夜者次日的大致体力代价（奶鸡报晓为 0） */
+  staminaCost: number;
+  /** 随机值守睡着的概率（听天由命为 15%） */
+  sleepChance: number;
+}
+
+export function nightOutlook(
+  state: GameState,
+  watch: 'watch' | 'none' | 'random',
+  watcher: MemberId | null = null,
+): NightOutlook {
+  const alive = aliveMembers(state);
+  const pool = nightWeightedPool(state);
+  const total = pool.reduce((sum, event) => sum + event.weight, 0);
+  const bad = pool
+    .filter((event) => event.tone === 'bad' || event.tone === 'grim')
+    .reduce((sum, event) => sum + event.weight, 0);
+  const dangerChance = total > 0 ? bad / total : 0;
+
+  if (watch === 'none' || !alive.length) {
+    return {
+      dangerChance,
+      watcherId: null,
+      watcherName: null,
+      effectiveChance: 0,
+      interceptChance: 0,
+      isDawn: false,
+      staminaCost: 0,
+      sleepChance: 0,
+    };
+  }
+
+  /** 听天由命：不提前公布人选（愿赌服输），被抽中的人获得「天选」buff：
+   *  拦下事件 +10%（普通 70% / 奶鸡 95%），但有 15% 概率睡着，次日体力照常扣。这里给期望值。 */
+  if (watch === 'random') {
+    const dawnCount = alive.filter((member) => plusKey(member.id) === 'dawn').length;
+    const expectedDawn = dawnCount / alive.length;
+    const effectiveChance = 1 - 0.15;
+    return {
+      dangerChance,
+      watcherId: null,
+      watcherName: null,
+      effectiveChance,
+      // 醒着时：普通人 60% + 天选 10% = 70%；奶鸡 85% + 10% = 95%，再乘 85% 的醒着概率
+      interceptChance: effectiveChance * (0.7 + expectedDawn * 0.25),
+      isDawn: false,
+      staminaCost: 4,
+      sleepChance: 0.15,
+    };
+  }
+
+  let picked = watcher ? getMember(state, watcher) : undefined;
+  if (!picked || !picked.alive) {
+    picked = [...alive].sort(
+      (a, b) => skillScore(b.id, 'watch') - skillScore(a.id, 'watch') || a.fatigue - b.fatigue,
+    )[0];
+  }
+  if (!picked) {
+    return {
+      dangerChance,
+      watcherId: null,
+      watcherName: null,
+      effectiveChance: 0,
+      interceptChance: 0,
+      isDawn: false,
+      staminaCost: 0,
+      sleepChance: 0,
+    };
+  }
+  const isDawn = plusKey(picked.id) === 'dawn';
+  const mental = mentalOf(picked);
+  const effectiveChance = isDawn ? 1 : mental === 'dementia' ? 0 : mental === 'confused' ? 0.5 : 1;
+  return {
+    dangerChance,
+    watcherId: picked.id,
+    watcherName: charName(picked.id),
+    effectiveChance,
+    interceptChance: effectiveChance * (isDawn ? 0.85 : 0.6),
+    isDawn,
+    // 相对全员睡觉，守夜者次日净少 4 点体力（少恢复 1 + 再扣 2 + 放弃不守夜的 +1）
+    staminaCost: isDawn ? 0 : 4,
+    sleepChance: 0,
+  };
+}
 
 export function resolveNight(
   prev: GameState,
@@ -532,18 +744,7 @@ export function resolveNight(
   state.nightWatch = watchResult.effective ? watchResult.watcherId : null;
 
   // 4. 夜间事件（坏事件权重受难度调节）
-  let pool = EVENTS.filter(
-    (event) => event.night && Number(event.minDay ?? 1) <= days && days <= Number(event.maxDay ?? TOTAL_DAYS),
-  );
-  if (!pool.length) pool = EVENTS.filter((event) => event.id === 'night_safe');
-  // 末期加压：风暴前的几晚更容易出事，Day 9 起坏事件权重上浮
-  const lateFactor = days >= LATE_GAME.fromDay ? LATE_GAME.nightBadWeight : 1;
-  const weightedPool = pool.map((event) => ({
-    ...event,
-    weight: event.tone === 'bad' || event.tone === 'grim'
-      ? Math.max(1, Math.round(event.weight * diff.badEventWeight * lateFactor))
-      : event.weight,
-  }));
+  const weightedPool = nightWeightedPool(state);
   const event = rng.weighted(weightedPool);
 
   let detected = false;
@@ -551,7 +752,9 @@ export function resolveNight(
   if (watchResult.effective && watchResult.watcherId && DETECTABLE.has(event.id)) {
     const watcherMember = getMember(state, watchResult.watcherId);
     const skilled = Boolean(watcherMember && plusKey(watcherMember.id) === 'dawn');
-    if (rng.chance(skilled ? 0.85 : 0.6)) {
+    // 听天由命的「天选」buff：拦下概率 +10%（奶鸡 85% → 95%，其他人 60% → 70%）
+    const watchChance = Math.min(1, (skilled ? 0.85 : 0.6) + (watchResult.lucky ? 0.1 : 0));
+    if (rng.chance(watchChance)) {
       detected = true;
       detectedBy = 'watch';
     }
@@ -565,6 +768,11 @@ export function resolveNight(
       detectedBy = 'sniff';
       notes.push(`【嗅探】${charName(sniffer.id)} 先闻到了那股味儿，把所有人叫了起来`);
     }
+  }
+
+  if (watchResult.effective && watchResult.watcherId) {
+    bumpDeed(state, watchResult.watcherId, 'watches');
+    if (detectedBy === 'watch') bumpDeed(state, watchResult.watcherId, 'saves');
   }
 
   const ctx = new EffectCtx(state, watchResult.watcherId ? [watchResult.watcherId] : [], rng, state.route, tuning);
@@ -671,6 +879,15 @@ export function resolveNight(
   clamp(state);
   state.rngCalls = rng.used;
 
+  const hurtIds = newlyHurtIds(prev, state);
+  const moments = pickPersonalMoments(prev, state, {
+    phase: 'night',
+    watcherId: watchResult.effective ? watchResult.watcherId : null,
+    detectedByWatch: detectedBy === 'watch',
+    hurtIds,
+  });
+  const reactions = captainDeathReactions(prev, state);
+
   const deltas = diffDeltas(prev, state);
   const status = statusChanges(prev, state);
   for (const line of state.procs) if (!notes.includes(line)) notes.push(line);
@@ -696,22 +913,23 @@ export function resolveNight(
     status,
     crewStatus: crewSnapshot(state),
     incidents: deriveIncidents(prev, state, mentalOf),
+    reactions,
   };
   pushLog(state, 'night', detected ? 'system' : 'event', scene);
 
   if (forced) {
     state.endingId = forced as EndingId;
     state.phase = 'ending';
-    return { state, scene: endingScene(state, forced as EndingId, deltas, notes) };
+    return { state, scene: endingScene(state, forced as EndingId, deltas, notes), moments };
   }
 
   const early = earlyEnding(state, deltas, notes);
-  if (early) return early;
+  if (early) return { ...early, moments };
 
   state.day = prev.day + 1;
   state.phase = 'day';
   if (state.day > TOTAL_DAYS) return judgeFinal(state, scene);
-  return { state, scene };
+  return { state, scene, moments };
 }
 
 /** 分口粮：够就人人有份，不够就按优先级有人挨饿 */
@@ -860,6 +1078,8 @@ interface WatchResult {
   effective: boolean;
   watcherId: MemberId | null;
   notes: string[];
+  /** 听天由命抽中的人今晚带「天选」buff：醒着时拦截 +10%，15% 概率睡着 */
+  lucky?: boolean;
 }
 
 function resolveWatch(state: GameState, watch: 'watch' | 'none' | 'random', watcher: MemberId | null, rng: Rng): WatchResult {
@@ -872,14 +1092,18 @@ function resolveWatch(state: GameState, watch: 'watch' | 'none' | 'random', watc
     const candidates = aliveMembers(state);
     // 夜里最后一个人可能因痴呆走失，此时没有可抽的守夜人
     if (!candidates.length) return { effective: false, watcherId: null, notes };
-    const picked = rng.pick(candidates);
-    if (rng.chance(0.3)) {
+    // 听天由命：确认过夜这一刻才真正掷骰子，不在面板上提前告知是谁；
+    // 被抽中的人获得「天选」（拦下事件 +10%），但有 15% 概率先睡着。
+    const rid = rollRandomWatcher(state);
+    const picked = (rid ? getMember(state, rid) : undefined) ?? rng.pick(candidates);
+    if (!picked) return { effective: false, watcherId: null, notes };
+    if (rng.chance(0.15)) {
       changeSan(state, picked.id, -3);
-      notes.push(`轮到 ${charName(picked.id)} 守夜，可他靠着棚柱睡着了（等于没人守）`);
+      notes.push(`【天选】轮到 ${charName(picked.id)} 守夜，可他靠着棚柱睡着了（等于没人守，SAN -3）`);
       return { effective: false, watcherId: picked.id, notes };
     }
-    notes.push(`轮到 ${charName(picked.id)} 守夜，他撑住了`);
-    return { effective: true, watcherId: picked.id, notes };
+    notes.push(`【天选】轮到 ${charName(picked.id)} 守夜 —— 今晚他格外精神（拦下事件 +10%）`);
+    return { effective: true, watcherId: picked.id, notes, lucky: true };
   }
   const alive = aliveMembers(state);
   let picked = watcher ? getMember(state, watcher) : undefined;

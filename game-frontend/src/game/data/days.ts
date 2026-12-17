@@ -190,6 +190,14 @@ function drawGeneralIds(state: GameState): string[] {
   const picked: string[] = [];
   const used = new Set<string>();
 
+  // 0) 每日保底一张免费休整卡（p-rest：不耗体力、无门槛），
+  //    防止资源见底时所有卡都被锁死，只剩硬撑。
+  const freeEntry = eligible.find((entry) => entry.id === 'p-rest');
+  if (freeEntry) {
+    picked.push(freeEntry.id);
+    used.add(freeEntry.id);
+  }
+
   // 1) 每个保证分类各抽 1 张（产水 / 产食物）
   for (const tag of cfg.guaranteeTags) {
     const group = eligible.filter((entry) => entry.tag === tag && !used.has(entry.id));

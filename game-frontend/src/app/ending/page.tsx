@@ -11,20 +11,23 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import CharacterAvatar from '@/components/CharacterAvatar';
 import PixelIcon from '@/components/PixelIcon';
 import PixelBackdrop from '@/components/PixelBackdrop';
 import ComicSequence from '@/components/ComicSequence';
 import { CHARACTER_BY_ID, crewOf } from '@/game/data/characters';
+import type { MemberId } from '@/game/data/roster';
 import { ROUTE_LABEL } from '@/game/data/days';
 import { TIER_EN, TIER_LABEL } from '@/game/data/endings';
-import { describeEnding } from '@/game/engine';
+import { createRun, describeEnding } from '@/game/engine';
+import { randomSeed } from '@/game/rng';
 import { asset } from '@/lib/asset';
-import { loadRun } from '@/lib/runStore';
+import { loadRun, saveRun } from '@/lib/runStore';
 import { hasSession } from '@/lib/auth';
 import { unlockEnding } from '@/lib/endingCollection';
-import { postRunHistory } from '@/lib/api';
+import { postRunHistory, saveGame } from '@/lib/api';
 import { getCurrentSlot } from '@/lib/runStore';
 import { DIFFICULTY_BY_ID, captainOf, originalCaptainAlive, TOTAL_DAYS, type EndingId, type EndingTier, type GameState } from '@/game/state';
 import { endingComic } from '@/game/data/comics';
@@ -58,11 +61,27 @@ function tierText(tier: EndingTier, alive: number): string {
   return '没能离开这座岛。风暴过后，它还在那里。';
 }
 
+/** 结局页里每个人的「这一局做过什么」 */
+function deedText(state: GameState, id: MemberId): string {
+  const deed = state.deeds?.[id];
+  if (!deed) return '这一局没留下记录';
+  const parts: string[] = [];
+  if (deed.actions) parts.push(`行动 ${deed.actions} 次`);
+  if (deed.failures) parts.push(`败 ${deed.failures} 次`);
+  if (deed.watches) parts.push(`守夜 ${deed.watches} 夜`);
+  const helped = Array.from(new Set(deed.helped ?? []));
+  if (helped.length) parts.push(`照护 ${helped.join('、')}`);
+  else if (deed.heals) parts.push(`照护 ${deed.heals} 次`);
+  if (deed.saves) parts.push(`救场 ${deed.saves} 次`);
+  return parts.length ? parts.join(' · ') : '这一局多半待在营地';
+}
+
 export default function EndingPage() {
   const router = useRouter();
   const [state, setState] = useState<GameState | null>(null);
   const [ending, setEnding] = useState<EndingView | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'crew' | 'same' | null>(null);
+  const [restartError, setRestartError] = useState<string | null>(null);
   /** 结局漫画：每局只播一次（同一颗种子刷新不重播），随时可跳过 */
   const [showComic, setShowComic] = useState(false);
 
@@ -108,8 +127,34 @@ export default function EndingPage() {
 
   const restart = () => {
     if (busy) return;
-    setBusy(true);
+    setBusy('crew');
+    setRestartError(null);
     router.push('/crew');
+  };
+
+  /** 原班人马再来一局：沿用三名角色、队长与难度，只换一颗新种子 */
+  const restartSame = async () => {
+    if (busy || !state) return;
+    setBusy('same');
+    setRestartError(null);
+    try {
+      const next = createRun(
+        randomSeed(),
+        state.crew.map((member) => member.id),
+        state.captain,
+        state.difficulty ?? 'normal',
+      );
+      const slot = getCurrentSlot();
+      await saveGame(
+        { day: next.day, phase: 'day', route: next.route, stateJson: JSON.stringify(next) },
+        slot,
+      );
+      saveRun(next, null, slot);
+      router.push('/game');
+    } catch (err) {
+      setRestartError(err instanceof Error ? err.message : '创建新一局失败');
+      setBusy(null);
+    }
   };
 
   const comicScript = useMemo(() => (ending ? endingComic(ending.id) : null), [ending]);
@@ -146,14 +191,14 @@ export default function EndingPage() {
         />
       )}
       <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col justify-start px-4 pt-10 pb-16 lg:justify-center">
-        <div className="pixel-panel shrink-0 overflow-hidden">
+        <div className="pixel-panel fx-rise-lg shrink-0 overflow-hidden">
           {/* 结局插图 */}
           <div className="relative h-44 w-full overflow-hidden border-b-2 border-line-soft bg-[#0a1119] sm:h-56">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={asset(`/images/illust/${ending.illust}.webp`)}
               alt=""
-              className="h-full w-full object-cover"
+              className="fx-kenburns h-full w-full object-cover"
               style={{ imageRendering: 'pixelated', filter: 'brightness(1.55) contrast(1.08) saturate(1.05)' }}
               draggable={false}
             />
@@ -184,7 +229,7 @@ export default function EndingPage() {
           <div className="px-5 py-5 sm:px-7">
             <p className="whitespace-pre-line text-[13px] leading-[2] text-[#d9d2c2]">{ending.text}</p>
 
-            <div className="pixel-divider my-5" />
+            <div className="pixel-divider fx-divider my-5" />
 
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
               {[
@@ -193,8 +238,12 @@ export default function EndingPage() {
                 { label: '路线', value: state.route ? ROUTE_LABEL[state.route] : '未选定' },
                 { label: captainGone ? '代队长' : '队长', value: CHARACTER_BY_ID[acting.id]?.name ?? '—' },
                 { label: '难度', value: DIFFICULTY_BY_ID[state.difficulty ?? 'normal'].label },
-              ].map((item) => (
-                <div key={item.label} className="pixel-panel-soft px-2 py-2 text-center">
+              ].map((item, index) => (
+                <div
+                  key={item.label}
+                  style={{ '--i': index } as CSSProperties}
+                  className="pixel-panel-soft fx-pop px-2 py-2 text-center"
+                >
                   <p className="text-[10px] tracking-widest text-muted">{item.label}</p>
                   <p className="mt-0.5 text-sm font-bold text-sand">{item.value}</p>
                 </div>
@@ -232,13 +281,14 @@ export default function EndingPage() {
 
             {/* 三个人的下场 */}
             <div className="mt-4 grid gap-2 sm:grid-cols-3">
-              {crewOf(state.crew.map((m) => m.id)).map((character) => {
+              {crewOf(state.crew.map((m) => m.id)).map((character, index) => {
                 const member = state.crew.find((m) => m.id === character.id);
                 if (!member) return null;
                 return (
                   <div
                     key={character.id}
-                    className={`flex items-center gap-2 border px-2 py-1.5 ${
+                    style={{ '--i': index } as CSSProperties}
+                    className={`fx-rise flex items-center gap-2 border px-2 py-1.5 ${
                       member.alive ? 'border-line-soft bg-transparent' : 'border-line-soft/60 bg-transparent opacity-55'
                     }`}
                   >
@@ -255,6 +305,9 @@ export default function EndingPage() {
                         SAN {member.san} · 生命 {member.hp}
                         {Object.keys(member.statuses).length ? ` · 带伤 ${Object.keys(member.statuses).length} 处` : ''}
                       </p>
+                      <p className="mt-0.5 truncate text-[9px] text-[#6f8395]" data-crew-deed>
+                        {deedText(state, character.id)}
+                      </p>
                     </div>
                   </div>
                 );
@@ -269,18 +322,32 @@ export default function EndingPage() {
                 <PixelIcon name="star" size={13} color="#c58bf2" />
                 结局收录
               </button>
-              <button type="button" onClick={restart} disabled={busy} className="pixel-btn pixel-btn-primary text-sm">
-                {busy ? '正在重启…' : '再来一局'}
+              <button
+                type="button"
+                onClick={() => void restartSame()}
+                disabled={busy !== null}
+                className="pixel-btn pixel-btn-primary text-sm"
+                data-ending-restart-same
+              >
+                {busy === 'same' ? '正在开新局…' : '原班人马再来一局'}
               </button>
-              <p className="ml-1 basis-full text-[10px] leading-relaxed text-muted">
-                ✓ 本结局已记入「结局收录」，下次打开菜单仍会保留。换一套队伍、换一条难度，结局档位会完全不同。
-              </p>
+              <button
+                type="button"
+                onClick={restart}
+                disabled={busy !== null}
+                className="pixel-btn text-sm"
+                data-ending-restart-crew
+              >
+                {busy === 'crew' ? '正在打开队伍…' : '重新组队'}
+              </button>
+              {restartError && <p className="basis-full text-[11px] text-danger">{restartError}</p>}
+              <p className="ml-1 basis-full text-[10px] leading-relaxed text-muted">✓ 已记入「结局收录」</p>
             </div>
           </div>
         </div>
 
-        <p className="mt-3 text-center text-[10px] text-[#4f6373]">
-          结局文案来自剧本原文，未做删改。本局随机种子：{state.seed}
+        <p className="mt-3 text-center font-mono text-[10px] tabular-nums text-[#4f6373]">
+          本局种子 {state.seed}
         </p>
       </main>
     </>

@@ -75,7 +75,7 @@ function Section({
   icon?: React.ReactNode;
 }) {
   return (
-    <section className="pixel-panel px-4 py-3.5 sm:px-5">
+    <section className="pixel-panel fx-rise px-4 py-3.5 sm:px-5">
       <div className="flex items-center gap-2">
         {icon}
         <p className="eyebrow">{eyebrow}</p>
@@ -111,11 +111,11 @@ export default function RulesPage() {
     <>
       <PixelBackdrop weather="day" />
       <main className="mx-auto w-full max-w-4xl px-3 py-6 pb-24 sm:px-6" data-rules>
-        <header className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-line-soft pb-3">
+        <header className="fx-page-in mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-line-soft pb-3">
           <div>
-            <p className="eyebrow">RULES · 数值都在这里</p>
-            <h1 className="text-lg font-black tracking-[0.14em] text-sand">玩法说明</h1>
-            <p className="mt-1 text-[11px] text-[#6f7d87]">{TOTAL_DAYS} 天、3 个人、1 条路。下面每一条都对应游戏里真实的结算。</p>
+            <p className="eyebrow">规则 · 数值说明</p>
+            <h1 className="mt-1 text-lg font-black tracking-[0.14em] text-sand">玩法说明</h1>
+            <p className="mt-1 text-[11px] text-[#6f7d87]">{TOTAL_DAYS} 天、3 个人、1 条路。</p>
           </div>
           <div className="flex gap-2">
             <button type="button" onClick={() => router.back()} className="pixel-btn px-3 py-1.5 text-[11px]">
@@ -210,10 +210,11 @@ export default function RulesPage() {
             </p>
             <p>
               不派人值夜：所有人都睡死，可被发现的夜间事件（野兽 / 偷粮 / 老鼠 / 风暴）一定生效，但次日恢复 +1。
-              派人值夜：60% 拦下这些事件（报晓 85%），守夜的人次日 −3 体力；随机轮值有 30% 概率睡着。
+              派人值夜：60% 拦下这些事件（报晓 85%），守夜的人次日相对少 4 点体力（恢复少 1、再扣 2、放弃不守夜的 +1）；
+              听天由命：不提前公布人选，随机抽一人，抽中者获得「天选」—— 拦下概率 +10%（普通 70% / 奶鸡 95%），但有 15% 概率睡着（睡着时 SAN -3、等于没人守），次日体力照常按守夜扣（奶鸡不扣）。
             </p>
             <p className="border-l-2 border-line pl-2.5">
-              夜间恢复 = 5 + 无值夜 1 + 有棚屋 1 + 报晓 2 − 守夜 1 − 体弱 1 − 神经质 1 − 生病 2 − 错乱 1 − 痴呆 2（中暑再减半）
+              夜间恢复 = 5 + 无值夜 1 + 有棚屋 1 + 报晓 2 − 守夜 1 − 体弱 1 − 神经质 1 − 生病 2 − 错乱 1 − 痴呆 2（中暑再减半；奶鸡报晓不扣守夜那 1 点与体力 2 点）
             </p>
             <p>
               这一夜如果<b className="text-sand">没出事</b>（平安夜，或值夜提前发现并拦下），全队 SAN +2；有棚屋 +3。

@@ -202,15 +202,19 @@ describe('夜晚结算', () => {
     expect(result.scene.notes.some((line) => line.includes('守') || line.includes('报晓') || line.includes('值夜'))).toBe(true);
   });
 
-  it('听天由命的值夜可能睡着', () => {
-    const results = Array.from({ length: 12 }, (_, index) => {
+  it('听天由命：抽中的人带「天选」，但仍有 15% 概率睡着', () => {
+    const results = Array.from({ length: 80 }, (_, index) => {
       const state = createRun(index + 1, TRIO, 'naiwa');
       state.phase = 'night';
       return resolveNight(state, 'random', 'fair');
     });
-    const slept = results.filter((scene) => scene.scene.notes.some((line) => line.includes('睡着')));
-    expect(results.length).toBe(12);
-    expect(slept.length).toBeGreaterThanOrEqual(0);
+    const slept = results.filter((scene) => scene.scene.notes.some((line) => line.includes('靠着棚柱睡着了')));
+    const lucky = results.filter((scene) =>
+      scene.scene.notes.some((line) => line.includes('【天选】') && !line.includes('靠着棚柱睡着了')),
+    );
+    expect(slept.length).toBeGreaterThan(0);
+    expect(lucky.length).toBeGreaterThan(0);
+    expect(slept.length + lucky.length).toBe(80);
   });
 
   it('服从度随SAN下降，低到会走人', () => {

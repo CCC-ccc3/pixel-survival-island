@@ -164,6 +164,21 @@ export interface LogEntry {
   headline?: string;
 }
 
+export interface MemberDeed {
+  /** 白天被派出去几次 */
+  actions: number;
+  successes: number;
+  failures: number;
+  /** 有效守夜几晚 */
+  watches: number;
+  /** 照护次数（急救 / 治疗） */
+  heals: number;
+  /** 被这名角色照护过的人（角色名，去重后展示） */
+  helped?: string[];
+  /** 救场次数（拦下夜袭 / 厚壳保命） */
+  saves: number;
+}
+
 export interface GameState {
   version: 3;
   day: number;
@@ -194,6 +209,10 @@ export interface GameState {
   procs: string[];
   nightWatch: MemberId | null;
   lastAssigned: MemberId[];
+  /** 每名角色这一局做过什么（结局复盘用）；老存档可缺省 */
+  deeds?: Partial<Record<MemberId, MemberDeed>>;
+  /** 已经触发过的角色个人小事件 id（一局只触发一次） */
+  seenMoments?: string[];
 }
 
 export const TOTAL_DAYS = 10;
@@ -250,6 +269,31 @@ export function makeCrew(ids: MemberId[], captain: MemberId): CrewMember[] {
   }));
 }
 
+export function emptyDeed(): MemberDeed {
+  return { actions: 0, successes: 0, failures: 0, watches: 0, heals: 0, helped: [], saves: 0 };
+}
+
+/** 取某人的本局事迹记录；老存档没有时补一份全 0 的 */
+export function ensureDeed(state: GameState, id: MemberId): MemberDeed {
+  if (!state.deeds) state.deeds = {};
+  if (!state.deeds[id]) state.deeds[id] = emptyDeed();
+  return state.deeds[id];
+}
+
+export type DeedCounter = 'actions' | 'successes' | 'failures' | 'watches' | 'heals' | 'saves';
+
+export function bumpDeed(state: GameState, id: MemberId, key: DeedCounter, amount = 1): void {
+  const deed = ensureDeed(state, id);
+  deed[key] += amount;
+}
+
+/** 某个成员当前身上的伤病标签（按固定顺序） */
+export function statusLabelsOf(member: CrewMember): string[] {
+  return (Object.keys(STATUS_LABELS) as StatusKey[])
+    .filter((key) => member.statuses[key])
+    .map((key) => STATUS_LABELS[key]);
+}
+
 export function createInitialState(
   seed: number,
   ids: MemberId[] = ['naiwa', 'naifen', 'nacha'],
@@ -288,10 +332,20 @@ export function createInitialState(
     procs: [],
     nightWatch: null,
     lastAssigned: [],
+    deeds: Object.fromEntries(crewIds.map((id) => [id, emptyDeed()])) as Partial<Record<MemberId, MemberDeed>>,
+    seenMoments: [],
   };
 }
 
 export function clone(state: GameState): GameState {
+  const deeds = state.deeds
+    ? (Object.fromEntries(
+        Object.entries(state.deeds).map(([id, deed]) => [
+          id,
+          deed ? { ...deed, helped: deed.helped ? [...deed.helped] : [] } : deed,
+        ]),
+      ) as Partial<Record<MemberId, MemberDeed>>)
+    : undefined;
   return {
     ...state,
     crew: state.crew.map((member) => ({ ...member, statuses: { ...member.statuses } })),
@@ -299,6 +353,8 @@ export function clone(state: GameState): GameState {
     log: state.log.map((entry) => ({ ...entry })),
     procs: [...state.procs],
     lastAssigned: [...state.lastAssigned],
+    deeds,
+    seenMoments: state.seenMoments ? [...state.seenMoments] : [],
   };
 }
 
@@ -534,6 +590,7 @@ export function applyToughSaves(state: GameState): string[] {
     if (plusKey(member.id) !== 'tough') continue;
     member.saved = true;
     member.hp = 1;
+    bumpDeed(state, member.id, 'saves');
     const line = `【厚壳】${charName(member.id)} 硬扛住了那一下，只剩最后一口气（生命 1）`;
     proc(state, line);
     lines.push(line);

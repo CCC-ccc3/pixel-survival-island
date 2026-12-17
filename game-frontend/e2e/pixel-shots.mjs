@@ -76,7 +76,7 @@ await shot('v4-03-characters');
 await page.goto(`${BASE}/menu`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(400);
 
-await page.getByRole('button', { name: /新游戏/ }).click();
+await page.locator('[data-slot-new="1"]').first().click();
 await page.waitForURL(/\/crew\/?$/, { timeout: 15000 });
 await page.waitForTimeout(900);
 await shot('00-crew-select');
@@ -151,6 +151,13 @@ const clickMaybe = async (locator) => {
 
 while (guard < 220 && !page.url().includes('/ending')) {
   guard += 1;
+
+  const moment = page.locator('[data-personal-moment]');
+  if ((await moment.count()) > 0) {
+    await clickMaybe(moment.locator('button').first());
+    await page.waitForTimeout(260);
+    continue;
+  }
 
   const dialogs = await page.locator('.story-layer').count();
   if (dialogs > 0) {
@@ -250,9 +257,9 @@ await page.setViewportSize({ width: 390, height: 844 });
 await page.goto(`${BASE}/game`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(600);
 
-// 如果上一局已经结束，/game 会重定向到 /ending；「再来一局」先去选人页
+// 如果上一局已经结束，/game 会重定向到 /ending；「重新组队」回到选人页
 if (page.url().includes('/ending')) {
-  const again = page.getByRole('button', { name: /再来一局/ }).first();
+  const again = page.getByRole('button', { name: /重新组队/ }).first();
   if ((await again.count()) > 0) {
     await again.click();
     await page.waitForURL(/\/crew\/?$/, { timeout: 15000 }).catch(() => {});

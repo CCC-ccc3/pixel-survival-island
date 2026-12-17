@@ -6,6 +6,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import PixelBackdrop from '@/components/PixelBackdrop';
 import PixelIcon from '@/components/PixelIcon';
@@ -58,13 +59,10 @@ export default function AchievementsPage() {
     <>
       <PixelBackdrop weather="day" />
       <main className="mx-auto w-full max-w-4xl px-3 py-6 pb-24 sm:px-6" data-achievements>
-        <header className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-line-soft pb-3">
+        <header className="fx-page-in mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-line-soft pb-3">
           <div>
-            <p className="eyebrow">ACHIEVEMENTS · 奖章墙</p>
-            <h1 className="text-lg font-black tracking-[0.14em] text-sand">成就收集</h1>
-            <p className="mt-1 text-[11px] text-[#6f7d87]">
-              每一枚都记在账号上：换设备登录同一账号，还会在这儿。
-            </p>
+            <p className="eyebrow">奖章墙</p>
+            <h1 className="mt-1 text-lg font-black tracking-[0.14em] text-sand">成就收集</h1>
           </div>
           <div className="flex gap-2">
             <button type="button" onClick={() => router.back()} className="pixel-btn px-3 py-1.5 text-[11px]">
@@ -76,7 +74,7 @@ export default function AchievementsPage() {
           </div>
         </header>
 
-        <section className="mb-4 border border-line bg-[#070b0f]/70 px-4 py-3" data-achievement-progress>
+        <section className="fx-rise-lg mb-4 border border-line bg-[#070b0f]/70 px-4 py-3" data-achievement-progress>
           <div className="flex items-baseline justify-between">
             <span className="text-[11px] tracking-[0.18em] text-[#8e9ba5]">已获得</span>
             <span className="text-[13px] font-bold tabular-nums text-amber">
@@ -92,14 +90,15 @@ export default function AchievementsPage() {
         </section>
 
         <section className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3" data-achievement-grid>
-          {list.map((item) => {
+          {list.map((item, index) => {
             const got = Boolean(item.unlockedAt);
             return (
               <article
                 key={item.id}
                 data-achievement-card={item.id}
                 data-unlocked={got ? 'true' : 'false'}
-                className={`flex gap-3 border px-3 py-3 transition-colors ${
+                style={{ '--i': index } as CSSProperties}
+                className={`fx-rise flex gap-3 border px-3 py-3 transition-colors ${
                   got ? 'border-line bg-[#0d1419]/85' : 'border-line-soft bg-[#070b0f]/60'
                 }`}
               >

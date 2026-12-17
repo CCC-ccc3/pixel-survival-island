@@ -6,6 +6,7 @@
  */
 
 import { useEffect } from 'react';
+import type { CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import CharacterAvatar from '@/components/CharacterAvatar';
 import PixelBackdrop from '@/components/PixelBackdrop';
@@ -29,15 +30,13 @@ export default function CharactersPage() {
       <PixelBackdrop weather="day" />
       <div className="pointer-events-none fixed inset-0 -z-10 bg-[#05080b]/45" />
       <main className="mx-auto w-full max-w-6xl px-3 py-6 pb-24 sm:px-6 sm:pb-12">
-        <header className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-line-soft pb-3">
+        <header className="fx-page-in mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-line-soft pb-3">
           <div>
-            <p className="eyebrow">SURVIVOR FILES</p>
-            <h1 className="font-display mt-1.5 text-[26px] font-black tracking-[0.1em] text-sand sm:text-3xl">
+            <p className="eyebrow">角色档案</p>
+            <h1 className="font-display fx-title-in mt-1.5 text-[26px] font-black tracking-[0.08em] text-sand sm:text-3xl">
               角色介绍
             </h1>
-            <p className="mt-1.5 max-w-xl text-[11.5px] leading-relaxed text-[#8e9ba5]">
-              七个人，每人一个帮得上忙的本事，和一个迟早会拖后腿的毛病。开局只能带三个 —— 挑谁，以及让谁当队长，从第一步就决定了这局的走向。
-            </p>
+            <p className="mt-1.5 text-[11.5px] text-[#8e9ba5]">七名角色，每人一项长处，一项短板。</p>
           </div>
           <button type="button" onClick={() => router.push('/menu')} className="pixel-btn px-3 py-1.5 text-[11px]">
             ← 返回菜单
@@ -49,7 +48,8 @@ export default function CharactersPage() {
             <article
               key={character.id}
               data-character-card={character.id}
-              className="pixel-panel relative overflow-hidden"
+              style={{ '--i': index } as CSSProperties}
+              className="pixel-panel fx-rise relative overflow-hidden"
             >
               {/* 角色主色光晕 */}
               <div
@@ -98,10 +98,6 @@ export default function CharactersPage() {
             </article>
           ))}
         </section>
-
-        <footer className="pt-6 text-center text-[10px] text-[#4f6373]">
-          共 {CAST.length} 名可选角色 · 每局挑 3 人，其中 1 人为队长（SAN +15，负责口粮与人员调动）
-        </footer>
       </main>
     </>
   );
